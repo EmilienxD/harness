@@ -1,4 +1,3 @@
--- Ten access attempts, then one further attempt every thirty minutes.
 create table public.grill_access_bucket (
   id boolean primary key default true check (id),
   tokens integer not null default 10 check (tokens >= 0 and tokens <= 10),
@@ -27,7 +26,6 @@ begin
   end if;
   update public.grill_access_bucket
   set tokens = available - 1,
-      -- A full bucket restarts the clock; otherwise only whole earned periods are consumed.
       refilled_at = case
         when bucket.tokens + earned >= 10 then now()
         else bucket.refilled_at + make_interval(secs => earned * 1800)

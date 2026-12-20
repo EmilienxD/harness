@@ -1,4 +1,3 @@
-"""Refresh one or more mirrored documentation reference sets."""
 
 from __future__ import annotations
 
@@ -18,7 +17,6 @@ REFERENCE_PATTERN = re.compile(
 PI_SOURCE_ROOT = "https://raw.githubusercontent.com/earendil-works/pi/main"
 PI_AGENT_ROOT = f"{PI_SOURCE_ROOT}/packages/coding-agent"
 
-# Keep upstream-relative paths so documentation links within the mirror work.
 PI_DOCS = (
     "index", "quickstart", "cli", "usage", "configuration", "settings",
     "skills", "extensions", "packages", "prompt-templates", "slash-commands",
@@ -86,7 +84,7 @@ REFERENCE_SETS = {
 
 
 class ReferenceUpdateError(Exception):
-    """A reference index is invalid or one of its sources could not be fetched."""
+    pass
 
 
 def fetch_text(url: str) -> str:

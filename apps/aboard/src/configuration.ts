@@ -14,7 +14,6 @@ export interface AboardConfiguration {
 export interface ConfigurationDiagnostic { readonly setting: string; readonly message: string; readonly severity: "warning" | "error"; }
 export interface ConfigurationResult { readonly value: AboardConfiguration; readonly diagnostics: readonly ConfigurationDiagnostic[]; }
 
-/** Every setting aboard reads, in the order it appears in the contributed schema. */
 export const ABOARD_SETTINGS = [
   "aboard.bridge.port",
   "aboard.launch.maxInlinePromptChars",
@@ -36,11 +35,9 @@ export const ABOARD_SETTINGS = [
 export type AboardSetting = (typeof ABOARD_SETTINGS)[number];
 const KNOWN_SETTINGS: ReadonlySet<string> = new Set(ABOARD_SETTINGS);
 
-/** Project-scoped override file, relative to the workspace root. */
 export const PROJECT_SETTINGS_PATH = ".abd/settings.json";
 
 export interface ProjectSettings {
-  /** Recognised settings, keyed by their fully qualified `aboard.*` name. */
   readonly values: ReadonlyMap<string, unknown>;
   readonly diagnostics: readonly ConfigurationDiagnostic[];
 }
@@ -70,8 +67,6 @@ export function parseProjectSettings(text: string): ProjectSettings {
   flatten(parsed, "", flat);
   const values = new Map<string, unknown>();
   for (const [key, value] of flat) {
-    // The `aboard.` prefix is redundant inside an aboard-owned file, so accept
-    // both spellings rather than failing on the natural one.
     const setting = KNOWN_SETTINGS.has(key) ? key : KNOWN_SETTINGS.has(`aboard.${key}`) ? `aboard.${key}` : undefined;
     if (setting === undefined) { diagnostics.push({ setting: PROJECT_SETTINGS_PATH, severity: "warning", message: `${PROJECT_SETTINGS_PATH}: unknown setting "${key}" is ignored. Known settings are ${ABOARD_SETTINGS.join(", ")}.` }); continue; }
     if (value !== null) values.set(setting, value);
@@ -80,11 +75,8 @@ export function parseProjectSettings(text: string): ProjectSettings {
 }
 
 export interface LayeredConfigurationSources {
-  /** Values VS Code resolves from user, profile, or default scope. */
   readonly user: ConfigurationReader;
-  /** Values VS Code resolves from an explicit workspace or folder scope (`.vscode/settings.json`). */
   readonly workspace?: ConfigurationReader;
-  /** Recognised values parsed from `.abd/settings.json`. */
   readonly project?: ReadonlyMap<string, unknown>;
 }
 

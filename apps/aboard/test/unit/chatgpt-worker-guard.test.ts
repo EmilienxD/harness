@@ -149,7 +149,6 @@ test("the ChatGPT worker guard denies unplanned subagents and a missing restrict
     assert.match(decision.reason ?? "", /cannot spawn subagents/u);
   }
 
-  // A restriction that cannot read the call it is asked about has to block it.
   for (const unreadable of ["", "{", '["PreToolUse"]']) {
     const decision = decide(script, undefined, unreadable);
     assert.equal(decision.decision, "deny", JSON.stringify(unreadable));

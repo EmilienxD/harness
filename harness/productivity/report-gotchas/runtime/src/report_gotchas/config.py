@@ -1,4 +1,3 @@
-"""User-owned Discord webhook configuration."""
 
 from __future__ import annotations
 

@@ -1,4 +1,3 @@
-"""Atomic public resume authority for execution hosts, independent of local locks."""
 from __future__ import annotations
 
 import json
@@ -72,7 +71,6 @@ def resume_context(request: dict) -> dict:
 
 
 def session_context(session_id: str) -> dict:
-    """Resolve durable navigation facts without claiming or launching an execution."""
     with connect() as db:
         row = db.execute("SELECT provider_session_id,parent_session_id FROM sessions WHERE id=?", (session_id,)).fetchone()
     if not row:

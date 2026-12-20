@@ -25,7 +25,6 @@ export function validateCheckoutSelection(value: unknown): CheckoutSelection {
   throw new Error("Choose a checkout and enter a branch name for a new worktree.");
 }
 
-/** Manual checkouts are retained, including failed preparations. Never adopts Auto Run cleanup rules. */
 export class ManualCheckouts {
   #pending: Promise<unknown> = Promise.resolve();
   constructor(private readonly options: {
@@ -89,13 +88,11 @@ export class ManualCheckouts {
     if (!trees[0]) throw new Error("A main checkout is required.");
     const path = runWorkspacePath({ workspaceRoot: trees[0].path, sourceRoot: this.options.workspaceRoot, root: this.options.settings().root, exists: (candidate) => trees.some((tree) => samePath(candidate, tree.path)) || fileExists(candidate) });
     progress(`Creating checkout at ${path}…`);
-    // Git owns path/branch reservation across processes. Never force or retry a partially successful add.
     const lease = await acquireWorkspaceOwner(this.options.storageRoot, `checkout-setup:${normalizeProjectPath(path)}`);
     if (!lease) throw new Error(`Checkout setup is already in progress at ${path}.`);
     const record: SetupContext = { id: randomUUID(), source: this.options.workspaceRoot, branch: selection.branch };
     let created = false;
     try {
-      // Selection precedes the lease; never adopt another window's checkout.
       const occupied = await lstat(path).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return undefined; throw error; });
       if (occupied || (await git.worktrees()).some((tree) => samePath(tree.path, path))) {
         throw new Error(`The checkout location ${path} is now occupied. Refresh and choose again.`);

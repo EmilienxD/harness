@@ -7,7 +7,6 @@ import { TextDecoder } from "node:util";
 export const LIMITS = { fileBytes: 256 * 1024, totalBytes: 1024 * 1024, mentions: 20, directoryEntries: 100, directoryBytes: 16 * 1024 };
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** Only scan user prose; examples and previously expanded context are not new references. */
 export function mentions(text: string): string[] {
   const excluded: [number, number][] = [];
   let fence: { start: number; character: string; length: number } | undefined;
@@ -25,7 +24,6 @@ export function mentions(text: string): string[] {
   for (const match of text.matchAll(/(`+)[\s\S]*?\1/g)) excluded.push([match.index!, match.index! + match[0].length]);
   for (const match of text.matchAll(/<(file-mentions|skill)\b[^>]*>[\s\S]*?<\/\1>/g)) excluded.push([match.index!, match.index! + match[0].length]);
   const result: string[] = [];
-  // Pi's path picker emits @"path with spaces". Backslashes stay literal for Windows paths.
   for (const match of text.matchAll(/(?:^|[\s([{=])@(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"'<>`]+))/g)) {
     const index = match.index! + match[0].indexOf("@");
     if (excluded.some(([start, end]) => start <= index && index < end)) continue;
@@ -43,7 +41,6 @@ async function locate(path: string, cwd: string): Promise<string> {
   const full = absolute(path, cwd);
   try { await stat(full); return full; }
   catch {
-    // Prefer an actual filename ending in punctuation over the prose interpretation.
     return absolute(path.replace(/[.,!?;:)\]}]+$/, ""), cwd);
   }
 }
@@ -54,7 +51,6 @@ async function directoryListing(path: string): Promise<{ content: string; trunca
   let truncated = false;
   for await (const entry of directory) {
     if (names.length === LIMITS.directoryEntries) { truncated = true; break; }
-    // JSON quoting keeps filenames containing newlines/control characters on one line.
     names.push(JSON.stringify(entry.name) + (entry.isDirectory() ? "/" : entry.isSymbolicLink() ? "@" : ""));
   }
   names.sort();
@@ -70,7 +66,6 @@ async function directoryListing(path: string): Promise<{ content: string; trunca
 }
 
 async function textFile(path: string, remaining: number): Promise<Buffer> {
-  // Nonblocking opens avoid hanging on a FIFO swapped in after the initial stat.
   const file = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
   try {
     if (!(await file.stat()).isFile()) throw new Error("not a regular text file");
@@ -90,7 +85,6 @@ async function textFile(path: string, remaining: number): Promise<Buffer> {
 const unescape = (text: string) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const snapshots = () => /\n\n<file-mentions source="harness-file-mentions">([\s\S]*?)<\/file-mentions>|\n\n<file-mentions>([\s\S]*?)<\/file-mentions>\s*$/g;
 
-/** Presentation only: the stored message and provider context retain the full snapshot. */
 export function displayMentions(text: string): string {
   return text.replace(snapshots(), "");
 }
@@ -114,8 +108,6 @@ export function mentionStatuses(text: string, cwd: string): string[] {
 
 export default function (pi: any): void {
   pi.registerMarkdownTransformer((text: string, context: any) => context.messageType === "user" ? displayMentions(text) : text);
-  // message_start has already drawn the user block; notify now puts the info beneath it.
-  // Rendering/replaying history stays pure and never re-emits notifications.
   pi.on("message_end", (event: any, ctx: any) => {
     if (event.message.role !== "user") return;
     const content = event.message.content;

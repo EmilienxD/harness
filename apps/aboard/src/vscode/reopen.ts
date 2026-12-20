@@ -15,7 +15,6 @@ export interface ReopenQuickPickItem {
 
 export interface ReopenCommandHost {
   registerCommand(command: string, callback: (...args: readonly unknown[]) => unknown): Disposable;
-  /** Returns the chosen item, or undefined when the user dismissed the picker. */
   pick(items: readonly ReopenQuickPickItem[], placeholder: string, load?: (publish: (items: readonly ReopenQuickPickItem[]) => void, signal: AbortSignal) => Promise<void>): Promise<ReopenQuickPickItem | undefined>;
   info(message: string): void;
   warning(message: string): void;
@@ -43,7 +42,6 @@ export function renderReopenItems(
   });
 }
 
-/** An exact pasted session ID bypasses VS Code's visible-text filter without displaying IDs. */
 export function reopenItemsForQuery(
   items: readonly ReopenQuickPickItem[],
   value: string,
@@ -68,7 +66,6 @@ function detailFor(option: ReopenOption, now: Date): string {
   }
 }
 
-/** Coarse on purpose: the picker sorts by recency, so this only has to place a row in time. */
 export function age(at: string, now: Date): string {
   const elapsed = now.getTime() - Date.parse(at);
   if (!Number.isFinite(elapsed) || elapsed < 0) return "recently";
@@ -98,8 +95,6 @@ export function registerReopenCommand(host: ReopenCommandHost, reopen: ReopenCoo
       };
       const update = (options: readonly ReopenOption[]) => {
         if (signal.aborted) return;
-        // Deliver the first useful rows immediately. Thereafter render only the newest
-        // snapshot once per interval, not every discovery batch over the extension bridge.
         if (!published) {
           if (options.length === 0) return;
           published = true;
@@ -114,7 +109,7 @@ export function registerReopenCommand(host: ReopenCommandHost, reopen: ReopenCoo
         if (signal.aborted) return;
         const items = await reopen.list(update, signal);
         pending = items;
-        flush(); // Always deliver the complete final list before clearing the loading indicator.
+        flush();
       } catch (error) {
         flush();
         if (!signal.aborted) host.error(error instanceof Error ? error.message : "Unable to list sessions");

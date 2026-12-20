@@ -1,15 +1,3 @@
-"""Idempotent, reversible management of the `.gitignore` entries a tool needs.
-
-Installing twice is a no-op, and removing a block never touches a line the user
-wrote themselves. Project rules live in the affected directory's `.gitignore`.
-The installer keeps a block's pattern past uninstall while a file it matches
-still exists.
-
-A tool's patterns live inside a fenced block tagged with the tool name. That
-fence is not decoration — `.gitignore` has no trailing-comment syntax, so
-`commit-ai.key  # harness` would make `# harness` part of the pattern and
-silently stop matching. Marking the block is the only place a marker can go.
-"""
 
 from __future__ import annotations
 
@@ -28,7 +16,6 @@ def _join(lines: list[str]) -> str:
 
 
 def existing_patterns(text: str) -> set[str]:
-    """Every active pattern in the file, whoever wrote it."""
     return {
         line.strip()
         for line in text.splitlines()
@@ -37,7 +24,6 @@ def existing_patterns(text: str) -> set[str]:
 
 
 def block_patterns(text: str, name: str) -> list[str]:
-    """Return active patterns inside `name`'s complete fenced block."""
     begin, end = _fence(name)
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if line.strip() == begin), None)
@@ -54,7 +40,6 @@ def block_patterns(text: str, name: str) -> list[str]:
 
 
 def strip_block(text: str, name: str) -> str:
-    """Remove `name`'s fenced block, leaving everything else byte-identical."""
     begin, end = _fence(name)
     lines = text.splitlines()
 
@@ -64,13 +49,10 @@ def strip_block(text: str, name: str) -> str:
 
     stop = next((i for i in range(start + 1, len(lines)) if lines[i].strip() == end), None)
     if stop is None:
-        # Hand-edited file with the closing fence deleted. Drop the marker only:
-        # swallowing everything to EOF would eat rules we never owned.
         del lines[start]
     else:
         del lines[start : stop + 1]
 
-    # Also take back the blank separator line we added ahead of the block.
     if start > 0 and not lines[start - 1].strip():
         del lines[start - 1]
 
@@ -78,12 +60,6 @@ def strip_block(text: str, name: str) -> str:
 
 
 def apply(text: str, name: str, patterns: Iterable[str]) -> str:
-    """Return `text` with `name`'s block holding exactly `patterns`.
-
-    Patterns the file already lists outside our block are skipped rather than
-    duplicated — the user's own line is theirs to keep, and uninstalling must
-    not delete it.
-    """
     base = strip_block(text, name)
     already = existing_patterns(base)
     wanted = [p for p in patterns if p not in already]
@@ -98,5 +74,4 @@ def apply(text: str, name: str, patterns: Iterable[str]) -> str:
 
 
 def remove(text: str, name: str) -> str:
-    """Back out whatever `apply` added for `name`."""
     return strip_block(text, name)

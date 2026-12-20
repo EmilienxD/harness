@@ -1,5 +1,3 @@
-// Run with node tests/unit/tool_inspector_host.mjs <installed pi package directory>.
-// Uses the real Pi loader, session registry and startup renderer; no inference.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -106,7 +104,6 @@ try {
   await session.prompt("/tools");
   assert.equal(session.messages.length, before);
   assert.equal(requests, 0);
-  // Rebinding the extension runtime must not stack the global presentation adapter.
   await session.reload();
   await session.bindExtensions({ mode: "rpc" });
   host.showLoadedResources();

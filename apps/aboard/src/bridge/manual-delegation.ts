@@ -15,7 +15,6 @@ import { promisify } from "node:util";
 import { realpath } from "node:fs/promises";
 import { normalizeProjectPath } from "./command-endpoint.js";
 
-/** A claim whose launch never reported an outcome: callers must verify, not retry. */
 class StartupUncertain extends Error {}
 export interface ManualDelegationLaunch {
   readonly model?: string;
@@ -36,7 +35,6 @@ export interface ManualDelegationLaunch {
   readonly provider: AgentPlatformId;
   readonly executionMode: Exclude<ExecutionMode, "auto-run">;
   readonly prompt: string;
-  /** Trusted skill selected by the delegation workflow, separate from user text. */
   readonly skill?: string;
   readonly cwd: string;
   readonly description: string;
@@ -64,7 +62,6 @@ export interface DelegationBinding {
   readonly parentSessionId?: string;
 }
 
-/** Only a live, bound interactive provider process can receive a continuation as input. */
 export async function resumeInOpenTerminal(
   request: ManualDelegationLaunch,
   binding: DelegationBinding,
@@ -92,7 +89,6 @@ function bindingPath(directory: string, sessionId: string): string {
 export type ResumeAction = "reopen" | "fork" | "reuse-terminal";
 export interface ResumeAuthority { readonly task: DelegationTask; readonly cwd: string; readonly action: ResumeAction; }
 
-/** Local history is a reuse hint, never authority to execute a continuation. */
 export async function resolveResumeBinding(
   request: ManualDelegationLaunch,
   local: DelegationBinding | undefined,
@@ -143,13 +139,11 @@ export async function readDelegationBinding(directory: string, sessionId: string
   catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined; throw error; }
 }
 
-/** Resolve a delegated child to the provider session owned by its parent terminal. */
 export async function delegationParentSession(directory: string, childSessionId: string): Promise<string | undefined> {
   const child = await readDelegationBinding(directory, childSessionId);
   return child?.parentSessionId === undefined ? undefined : providerSession(directory, child.parentSessionId, child);
 }
 
-/** A delegated Harness session runs under its own provider session; an observed one shares its ID. */
 export async function providerSession(directory: string, harnessSessionId: string,
   runtime?: Pick<ManualDelegationLaunch, "harnessPython" | "harnessRuntimePath" | "harnessStateDirectory">,
 ): Promise<string> {
@@ -186,7 +180,6 @@ export async function continueHarnessDelegation(
 }
 
 function parse(body: unknown): ManualDelegationLaunch | undefined {
-  // Validate the published subagents wire shape before claiming a launch.
   if (typeof body !== "object" || body === null || Array.isArray(body)) return undefined;
   const value = body as Record<string, unknown>;
   const identities = ["harnessSessionId", "executionId", "parentSessionId", "resumeAgentId", "resumeSessionId", "forkSessionId", "harnessStateDirectory", "harnessRuntimePath", "harnessPython"] as const;
@@ -237,16 +230,14 @@ async function registeredWorktree(root: string, candidate: string): Promise<bool
       if (!field.startsWith("worktree ")) continue;
       try {
         if (!contains(await realpath(field.slice(9)), canonical)) continue;
-        // Registrations outlive deleted worktrees. The candidate must still share
-        // this repository's metadata, not merely occupy one of its old paths.
         const commonDirectories = await Promise.all([root, canonical].map(async (cwd) => {
           const result = await git("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"], { windowsHide: true, timeout: 10_000 });
           return realpath(result.stdout.trim());
         }));
         return relative(commonDirectories[0]!, commonDirectories[1]!) === "";
-      } catch { /* Removed worktrees do not grant launch access. */ }
+      } catch {  }
     }
-  } catch { /* No usable repository/worktree fact: retain the workspace fence. */ }
+  } catch {  }
   return false;
 }
 
@@ -321,7 +312,6 @@ export function createDelegationRoutes(
       return { status: 201, body: { ok: true, ...launched } };
     } catch (error) {
       if (error instanceof StartupUncertain) return protocolError(409, "startup-uncertain", error.message);
-      // Keep host branding out of the neutral delegation diagnostics.
       const detail = error instanceof Error ? error.message.replace(/\baboard\b/giu, "the runtime") : "Delegation launch failed";
       return protocolError(409, "conflict", detail);
     }

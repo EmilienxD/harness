@@ -25,14 +25,9 @@ export interface GrillCloudRelayOptions {
   readonly imageCacheDirectory?: string;
   readonly activeIntervalMs?: number;
   readonly idleIntervalMs?: number;
-  /** Must stay inside the board's 30-second delivery expiry, including claim latency. */
   readonly confirmationTimeoutMs?: number;
 }
 
-/**
- * Mirror the publishing hook's `project_identity`: a home-relative display path
- * so the board can name the project without learning the user's home directory.
- */
 export function workspaceIdentity(workspaceRoot: string, home: string = homedir()): Workspace {
   const within = relative(home, workspaceRoot);
   const escapes = within === "" ? false : within.split(sep).includes("..") || parse(within).root !== "";
@@ -43,8 +38,6 @@ export function workspaceIdentity(workspaceRoot: string, home: string = homedir(
 }
 
 export class GrillCloudRelay {
-  // Workspace-derived so one presence row names its project, and per-activation
-  // so two windows on the same folder never overwrite each other's heartbeats.
   readonly #instanceId: string;
   readonly #workspace: Workspace;
   readonly #activeIntervalMs: number;
@@ -97,8 +90,6 @@ export class GrillCloudRelay {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body = await response.json() as { deliveries?: Delivery[] };
       this.#acknowledgements.splice(0, sent.length);
-      // Confirmation can take seconds; awaiting it here would stall the heartbeat
-      // and let this project's presence expire mid-delivery.
       for (const delivery of body.deliveries ?? []) void this.#deliver(delivery, deliveryDeadline);
     } catch (error) {
       this.options.log(`Grill relay sync failed: ${error instanceof Error ? error.message : "unknown error"}`);
@@ -110,7 +101,6 @@ export class GrillCloudRelay {
     }
   }
 
-  /** Report an outcome now instead of on the next heartbeat, so the board stops waiting sooner. */
   #wake(): void {
     if (this.#stopped) return;
     if (this.#running) { this.#wakeRequested = true; return; }
@@ -156,7 +146,6 @@ export class GrillCloudRelay {
           if (!delivery.snapshot_id) throw new Error("Missing snapshot identity");
           prompt = await prepareImages(prompt, delivery.snapshot_id, this.options.origin, this.options.code, AbortSignal.timeout(Math.max(1, Math.min(8_000, deadline - Date.now() - 5_000))), this.options.imageCacheDirectory ?? imageCache(process.env, this.options.workspaceRoot));
         } catch {
-          // Preserve the reviewed image IDs for the skill's download workflow.
           this.options.log("Grill image download failed; the reviewed image IDs were retained.");
         }
       }
@@ -210,25 +199,16 @@ function grillSection(path: string): GrillSection {
   return section;
 }
 
-/**
- * Mirror the publishing hook's `HostedClient.from_environment`, so the relay
- * heartbeats to the same board that received the project's rounds.
- */
 export function grillTarget(workspaceRoot: string, environment: NodeJS.ProcessEnv, home: string = homedir()): { readonly origin: unknown; readonly code: unknown } {
   const local = grillSection(join(workspaceRoot, ".harness", "config.local.json"));
   const shared = grillSection(join(workspaceRoot, ".harness", "config.json"));
   const user = grillSection(join(environment.HARNESS_STATE_DIR || join(home, ".harness"), "config.json"));
   return {
     origin: local.url || shared.url || user.url || environment.HARNESS_GRILL_URL || DEFAULT_GRILL_URL,
-    // The committed project config never supplies the code.
     code: local.code || user.code || environment.HARNESS_GRILL_CODE,
   };
 }
 
-/**
- * Callers create one relay per initialized lifetime of the workspace, so a
- * project that is not initialized never reports presence or polls the board.
- */
 export function createGrillCloudRelay(options: Omit<GrillCloudRelayOptions, "origin" | "code"> & { readonly environment?: NodeJS.ProcessEnv }): GrillCloudRelay | undefined {
   let target: ReturnType<typeof grillTarget>;
   try { target = grillTarget(options.workspaceRoot, options.environment ?? process.env, options.home); }

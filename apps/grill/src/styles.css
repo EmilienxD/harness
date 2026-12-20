@@ -61,7 +61,7 @@ button {
   }
 }
 
-/* Access gate */
+
 .gate {
   min-height: 100vh;
   display: grid;
@@ -156,7 +156,7 @@ button {
   }
 }
 
-/* Shell */
+
 .shell {
   display: flex;
   height: 100vh;
@@ -200,7 +200,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 7px;
-  /* Padding keeps the rows' hover lift inside the scroll box instead of clipped by it. */
+  
   padding: 2px;
   overflow-y: auto;
 }
@@ -436,7 +436,7 @@ kbd {
   display: flex;
   flex-direction: column;
 }
-/* Sits where the open rail's padding places its own toggle, so opening and closing never shifts it. */
+
 .rail-toggle {
   position: absolute;
   top: 14px;
@@ -446,7 +446,7 @@ kbd {
 .rail__brand .rail-toggle {
   position: static;
 }
-/* Top badges share one look; only their icon carries color. Centered on the 30px toggle beside them. */
+
 .session-id-badge,
 .aboard-badge,
 .save-badge__pill {
@@ -540,7 +540,7 @@ kbd {
 .aboard-badge.is-online .aboard-badge__dot {
   background: var(--success);
 }
-/* Floats over the page's top edge so it never competes with a card's own buttons. */
+
 .save-badge {
   position: absolute;
   top: 15px;
@@ -639,7 +639,7 @@ kbd {
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-  /* The deck's rotated back cards reach past narrow margins; they must not make the page pan sideways. */
+  
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -670,7 +670,7 @@ kbd {
   background: transparent;
   border: 0;
 }
-/* Rounds read like a conversation: oldest at the top, current round at the bottom. */
+
 .rounds.is-behind {
   filter: grayscale(0.08);
 }
@@ -683,7 +683,7 @@ kbd {
   align-items: center;
   margin: 34px 0 30px;
 }
-/* The label sits astride the rule, masking the span it covers with the page colour. */
+
 .round-split__label {
   position: relative;
   z-index: 1;
@@ -723,7 +723,7 @@ kbd {
   font: 600 19px/1.2 var(--font-head);
 }
 
-/* Deck */
+
 .deck-wrap {
   min-width: 0;
 }
@@ -732,9 +732,7 @@ kbd {
   display: grid;
   margin: 4px 16px 20px 12px;
 }
-/* Two rotated card faces peek out behind the active card, like a dealt stack
-   of paper. The stack thins as you move through the questions: one edge
-   disappears on the second-to-last question, both on the last. */
+
 .deck::before,
 .deck::after {
   content: "";
@@ -770,7 +768,7 @@ kbd {
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
-/* Hidden cards are removed from layout so the deck sizes to the active card, not the tallest one. */
+
 .question[hidden] {
   display: none;
 }
@@ -861,7 +859,7 @@ kbd {
   border-bottom: 1px solid var(--paper-3);
   text-align: left;
   vertical-align: top;
-  /* "anywhere" would let columns shrink to one character; whole words overflow into the scroller. */
+  
   overflow-wrap: normal;
   min-width: 6em;
 }
@@ -910,7 +908,7 @@ kbd {
 .explanation pre code {
   font-size: inherit;
 }
-/* highlight.js tokens, tuned to stay legible on the paper background. */
+
 .hljs-comment,
 .hljs-quote {
   color: var(--ink-faint);
@@ -1212,7 +1210,7 @@ kbd {
   align-items: center;
   justify-content: flex-start;
   gap: 7px;
-  /* A horizontal scroller also clips vertically, so pad it enough for the hover lift and focus ring. */
+  
   padding: 5px 4px 6px;
   margin: -5px -4px -6px;
   overflow-x: auto;
@@ -1257,7 +1255,7 @@ kbd {
   background: var(--success);
 }
 
-/* Prompt review, layered over the questions it was compiled from */
+
 .modal {
   position: fixed;
   inset: 0;
@@ -1368,7 +1366,7 @@ kbd {
   gap: 6px;
 }
 
-/* Shortcut reference is generated from the same registry used by the handlers. */
+
 .shortcut-modal {
   position: fixed;
   inset: 0;
@@ -1443,7 +1441,7 @@ kbd {
   line-height: 1.45;
 }
 
-/* Confirmation cards are separate from prompt review so their actions stay compact and unambiguous. */
+
 .delete-modal {
   position: fixed;
   inset: 0;
@@ -1622,7 +1620,7 @@ kbd {
     transition: none !important;
   }
 }
-/* iOS zooms into any focused text field under 16px and never zooms back out. */
+
 @media (pointer: coarse) {
   .freeform textarea,
   .explanation :is(input, select, textarea) {

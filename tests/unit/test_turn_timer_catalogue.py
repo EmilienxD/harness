@@ -1,4 +1,3 @@
-"""Turn timer is independently selectable and installed through native Pi packages."""
 
 import pytest
 

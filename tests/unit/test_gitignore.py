@@ -40,7 +40,6 @@ def test_a_pattern_the_user_already_had_is_not_duplicated():
     before = ".harness/config.local.json\n"
     out = gitignore.apply(before, "commit", PATTERNS)
     assert out.count(".harness/config.local.json") == 1
-    # And since we never owned their line, uninstalling must not take it away.
     assert ".harness/config.local.json" in gitignore.remove(out, "commit")
 
 

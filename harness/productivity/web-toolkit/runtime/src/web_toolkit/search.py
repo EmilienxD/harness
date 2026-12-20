@@ -1,9 +1,3 @@
-"""Web search through public engine result pages rendered in the shared browser.
-
-Each engine reads its own result page with a small DOM extractor.  Engines are
-tried in order and the first one that returns results answers the search, so a
-blocked or empty engine costs one page load before the next takes over.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +17,6 @@ LIMIT = 10
 EMPTY_AFTER_LOAD = 3.0
 STOPWORDS = {"the", "and", "for", "from", "with", "how", "what", "why", "when", "where", "who", "does", "are", "you", "your", "can", "not"}
 
-# Run only when an engine shows no results, so result snippets cannot trigger it.
 BLOCKED = r"""(() => {
   const text = (document.title + ' ' + (document.body ? document.body.innerText.slice(0, 3000) : '')).toLowerCase();
   return /\/sorry\/|captcha|challenge|blocked/.test(location.href)
@@ -54,7 +47,6 @@ def _host(url: str) -> str:
 
 
 def _direct(*internal_hosts: str) -> Callable[[str], str | None]:
-    """Keep result links as they are, dropping the engine's own ads and navigation."""
     def unwrap(url: str) -> str | None:
         host = _host(url)
         return None if any(host == domain or host.endswith(f".{domain}") for domain in internal_hosts) else url
@@ -79,7 +71,6 @@ def _bing(url: str) -> str | None:
 
 @functools.lru_cache(maxsize=256)
 def _follow(url: str) -> str | None:
-    """Resolve an opaque redirect link; cached because result pages are polled repeatedly."""
     target = download.redirect_target(url)
     return target if target and target.startswith(("http://", "https://")) else None
 
@@ -97,13 +88,11 @@ def _google(url: str) -> str | None:
         target = (query.get("q") or query.get("url") or [""])[0]
         return target if target.startswith(("http://", "https://")) else None
     if parts.path == "/goto":
-        # Result links carry an opaque token; only Google's redirect reveals the page.
         target = _follow(url)
         return target if target and not _is_google(target) else None
     return None
 
 
-# Engines are tried in this order, most reliable first.
 ENGINES: dict[str, Engine] = {
     engine.name: engine
     for engine in (
@@ -162,7 +151,6 @@ def _domain(value: str) -> str:
 
 
 def _filters(query: str) -> tuple[list[str], list[str]]:
-    """The domains a query's site: operators allow and its -site: operators exclude."""
     sites, excluded = [], []
     for negated, value in re.findall(r"(?:^|[\s(])(-?)site:([^\s()]+)", query, flags=re.IGNORECASE):
         (excluded if negated else sites).append(_domain(value))
@@ -172,13 +160,11 @@ def _filters(query: str) -> tuple[list[str], list[str]]:
 def _clean(engine: Engine, raw: list[dict], sites: list[str], excluded: list[str]) -> list[Result]:
     results: list[Result] = []
     seen: set[str] = set()
-    # Unwrapping may resolve redirects over the network; do a page's links at once.
     with ThreadPoolExecutor(max_workers=10) as pool:
         urls = list(pool.map(engine.unwrap, (str(item.get("url", "")) for item in raw)))
     for item, url in zip(raw, urls):
         if not url or not url.startswith(("http://", "https://")) or url in seen:
             continue
-        # Engines treat site: operators as hints; the filters are enforced here.
         if (sites and not _matches(url, sites)) or (excluded and _matches(url, excluded)):
             continue
         seen.add(url)
@@ -189,11 +175,6 @@ def _clean(engine: Engine, raw: list[dict], sites: list[str], excluded: list[str
 
 
 def _relevant(query: str, results: list[Result]) -> bool:
-    """Whether most results mention a query term.
-
-    Engines that suspect automation may answer with unrelated pages instead of a
-    challenge; those must fall through to the next engine like a block.
-    """
     words = [word for word in query.lower().split() if not word.startswith("-") and ":" not in word]
     terms = {term for term in re.findall(r"\w{3,}", " ".join(words)) if term not in STOPWORDS}
     if not terms:
@@ -215,7 +196,6 @@ def _run(tab: browser.Tab, engine: Engine, query: str, sites: list[str], exclude
         if not state:
             continue
         results = _clean(engine, state.get("results") or [], sites, excluded)
-        # Wait for one unchanged poll so streamed result lists are complete.
         if results and previous == results:
             return ("ok", results) if _relevant(query, results) else ("unrelated results", [])
         previous = results
@@ -229,7 +209,6 @@ def _run(tab: browser.Tab, engine: Engine, query: str, sites: list[str], exclude
 
 
 def search(query: str) -> tuple[list[Result], list[tuple[str, str]]]:
-    """Return the first answering engine's results, and why each engine failed when none answers."""
     sites, excluded = _filters(query)
     failures: list[tuple[str, str]] = []
     with browser.tab() as tab:

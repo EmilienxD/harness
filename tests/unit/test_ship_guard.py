@@ -1,4 +1,3 @@
-"""Loop policy through provider PreToolUse payloads."""
 import json
 import os
 import subprocess

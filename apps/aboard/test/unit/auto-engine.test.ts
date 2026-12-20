@@ -16,7 +16,6 @@ import type { DelegationLaunchInput } from "../../src/bridge/delegation.js";
 const WORKTREE_OFF = { enabled: false, root: "", keep: false, setupTimeoutSeconds: 600 } as const;
 const SETTINGS: AutoRunSettings = { review: false, exploreBeforeAddress: false, issueContextDepth: 1, permanentPrompt: "", discardBehavior: "record-only", mergeStrategy: "squash", mergeRunPullRequest: false, worktree: WORKTREE_OFF };
 
-/** `now` is fixed at noon local time on this day, so every run's session branch is this. */
 const TODAY = new Date(2026, 8, 23, 12);
 const SESSION = "abd/2026-09-23";
 
@@ -31,19 +30,15 @@ interface Harness {
   readonly git: GitClient;
   readonly github: AutoRunGitHub;
   readonly notifications: string[];
-  /** Messages the engine escalated because they need the user's hands. */
   readonly alerts: { readonly message: string; readonly url: string | undefined }[];
   readonly comments: { readonly issue: number; readonly body: string }[];
-  /** Issues aboard closed itself, with the comment it closed them with. */
   readonly closures: { readonly issue: number; readonly body: string }[];
   readonly createdPullRequests: { readonly title: string; readonly body: string; readonly head: string; readonly base: string }[];
   readonly updatedPullRequests: { readonly number: number; readonly title: string; readonly body: string }[];
-  /** Every merge the engine asked for, and whether it asked to delete the branch. */
   readonly merges: { readonly pr: number; readonly deleteBranch: boolean }[];
   readonly launches: DelegationLaunchInput[];
   readonly continuations: { readonly session: AgentSession; readonly prompt: string; readonly completionCommitStartingSha?: string; readonly reviewRange?: string }[];
   readonly closedTerminals: TerminalId[];
-  /** Origins the engine declared for its handed-off launches; they decide the lease. */
   readonly interactiveOrigins: LaunchOrigin[];
   readonly gitCalls: string[];
   readonly commitCalls: { readonly subject: string; readonly body: string }[];
@@ -54,28 +49,21 @@ interface Harness {
   readonly state: { cleared: boolean };
   readonly pullRequests: Map<number, FakePullRequest>;
   readonly setDirty: () => void;
-  /** Simulates amending the one acceptance commit to include residual work. */
   readonly amendAcceptance: () => void;
-  /** git methods called against the user's own checkout, in worktree mode. */
   readonly userGitCalls: string[];
-  /** git methods called against the run's own checkout. */
   readonly workspaceGitCalls: string[];
   readonly released: RunWorkspaceOutcome[];
   readonly isolatedRoot: string;
   readonly closedPullRequests: number[];
   readonly recordedWorkspaceRemovals: string[];
-  /** The record as the store holds it now. */
   readonly record: () => AutoRunRecord | undefined;
   readonly seed: (record: AutoRunRecord) => void;
   readonly branchExists: (branch: string) => boolean;
   readonly remoteBranchExists: (branch: string) => boolean;
   readonly sha: (branch: string) => string;
-  /** Moves a branch, as a force-push or somebody else's commit would. */
   readonly advance: (branch: string) => void;
-  /** Moves only origin, as a GitHub squash merge does while VS Code is closed. */
   readonly advanceRemote: (branch: string) => string;
   readonly closeIssue: (number: number) => void;
-  /** Puts a branch in place locally and on origin, as a previous attempt would have. */
   readonly createBranch: (branch: string) => void;
   readonly relabel: (number: number, labels: string[]) => void;
 }
@@ -87,7 +75,6 @@ interface QueueIssue {
   readonly state: "open" | "closed";
   readonly openBlockedByNumbers: number[];
   readonly dependencyNumbers?: readonly number[];
-  /** Defaults to the issue number's own order when a test does not care. */
   readonly createdAt?: string;
 }
 
@@ -96,64 +83,39 @@ interface HarnessOptions {
   readonly hitlUncommitted?: boolean;
   readonly interruptBeforeSave?: (record: AutoRunRecord) => boolean;
   readonly settings?: Partial<AutoRunSettings>;
-  /** The open issue queue the repository reports, in any order. */
   readonly issues?: readonly QueueIssue[];
-  /** Whether a worker commits before it exits. Defaults to true. */
   readonly producesChanges?: boolean;
   readonly addressFails?: boolean;
   readonly addressFailsForIssue?: number;
   readonly exploreFails?: boolean;
   readonly explorationReport?: string;
-  /** Final message returned by the address. */
   readonly addressMessage?: string;
-  /** Makes a worker leave residual uncommitted edits behind its commit. */
   readonly workerLeavesDirtyTree?: boolean;
-  /** Makes a worker commit more than the one commit the protocol allows. */
   readonly workerCommitCount?: number;
-  /** Whether the review finds anything to fix. Defaults to `producesChanges`. */
   readonly reviewProducesChanges?: boolean;
-  /** Final message returned by the review; semantics must not affect orchestration. */
   readonly reviewMessage?: string;
   readonly reviewFails?: boolean;
-  /** Violates the HITL review contract by moving HEAD. */
   readonly hitlReviewCommits?: boolean;
-  /** Simulates a reset implementation that failed to restore the index to beforeSha. */
   readonly resetLeavesStaged?: boolean;
-  /** Whether the review reaches a completed verdict and creates its required commit. */
   readonly reviewCompletes?: boolean;
-  /** Called once a hitl pull request has been observed as open; returns its next state. */
   readonly startDirty?: boolean;
   readonly pushFails?: boolean;
   readonly githubAuthenticationFails?: boolean;
-  /** The branch checked out when the run starts. Defaults to `main`. */
   readonly startBranch?: string;
-  /** Pull requests GitHub reports as conflicting with their base. */
   readonly conflicting?: boolean;
-  /** Whether merging the base back in resolves that conflict. */
   readonly reconcilable?: boolean;
-  /** Simulates branch protection: the merge is refused for a non-conflict reason. */
   readonly mergeRefused?: boolean;
   readonly commentFails?: boolean;
   readonly closeFails?: boolean;
-  /** The run's target branch exists only locally, so no pull request can target it. */
   readonly baseNotOnRemote?: boolean;
-  /** A stale remote target SHA, distinct from the local target branch. */
   readonly remoteBaseSha?: string;
-  /** Local commits on the run target which origin does not contain. */
   readonly unpublishedTargetCommits?: number;
-  /** The target's starting tip has been published by the time the final PR opens. */
   readonly targetPublishedBeforeConclusion?: boolean;
-  /** Runs with a checkout of its own instead of the user's working tree. */
   readonly worktree?: boolean;
-  /** Changes a frozen classification after the worker returns, before commit. */
   readonly relabelAfterAddress?: boolean;
-  /** Leaves this automated worker pending until the run aborts it. */
   readonly pendingWorkerType?: "address" | "review" | "explore";
-  /** Adds controllable latency or failure to every remote-ref observation. */
   readonly fetch?: () => Promise<void>;
-  /** Head branches GitHub reports as already having a pull request, before the run opens any. */
   readonly preExistingPullRequestBranches?: readonly string[];
-  /** Review decision GitHub reports on the hitl pull request once it is waiting. */
   readonly hitlReviewDecision?: "approved" | "changes-requested" | "reviewed" | "unreviewed";
 }
 
@@ -222,15 +184,10 @@ function harness(options: HarnessOptions = {}): Harness {
   const states: AutoRunState[] = [];
   const state = { cleared: false };
   const pullRequests = new Map<number, FakePullRequest>();
-  // Head branches that already have a pull request before the run opens any,
-  // for the start-time ownership conflict check.
   const preExistingPrBranches = new Set<string>(options.preExistingPullRequestBranches ?? []);
   const branches = new Set<string>(["main", "feature/wip"]);
-  // What origin has. A branch the user never pushed exists locally and not here,
-  // which is the difference a pull request base cares about.
   const remoteBranches = new Set<string>(options.baseNotOnRemote === true ? ["main"] : ["main", "feature/wip"]);
   const pushed = new Set<string>();
-  /** A minimal commit graph, so ancestry answers come from history, not messages. */
   const parents = new Map<string, string>();
   const worktrees: { path: string; branch: string | undefined }[] = [];
   let currentBranch = options.startBranch ?? "main";
@@ -304,14 +261,11 @@ function harness(options: HarnessOptions = {}): Harness {
         : remoteShas.get(branch) ?? shaFor(branch)
       : undefined,
     aheadBehind: async (left, right) => {
-      // Only the target-publication check asks about a remote-tracking ref.
       if (right.startsWith("origin/")) return { ahead: options.unpublishedTargetCommits ?? 0, behind: 0 };
       const [from, to] = [resolve(left), resolve(right)];
       return { ahead: aheadCount(from, to), behind: aheadCount(to, from) };
     },
     isAncestor: async (ancestor, descendant) => {
-      // Only a commit this fake created has real ancestry; every other question
-      // is about target publication, which the options describe.
       if (parents.has(descendant)) return ancestor === descendant || chain(descendant).includes(ancestor);
       return options.targetPublishedBeforeConclusion ?? (options.unpublishedTargetCommits === undefined);
     },
@@ -358,8 +312,6 @@ function harness(options: HarnessOptions = {}): Harness {
     mergeFromRemote: async (base) => {
       gitCalls.push(`mergeFromRemote ${base}`);
       if (options.reconcilable !== true) return false;
-      // A reconciled branch is one GitHub will merge; the fake resolves every
-      // conflicting pull request the same way a real base merge would.
       for (const [number, pr] of pullRequests) pullRequests.set(number, { ...pr, mergeable: "mergeable" });
       return true;
     },
@@ -367,8 +319,6 @@ function harness(options: HarnessOptions = {}): Harness {
     commit: async (subject, body) => { gitCalls.push("commit"); commitCalls.push({ subject, body }); dirty = false; return commitOn(currentBranch); },
     push: async (branch, setUpstream) => {
       gitCalls.push(`push ${branch}${setUpstream ? " -u" : ""}`);
-      // The session branch's own push is infrastructure, not the issue's commit;
-      // a `pushFails` test is about the latter.
       if (options.pushFails === true && branch !== SESSION) throw new Error("push rejected");
       const remote = remoteShas.get(branch);
       if (remote !== undefined && remote !== shaFor(branch) && !chain(shaFor(branch)).includes(remote)) throw new Error("non-fast-forward");
@@ -455,8 +405,6 @@ function harness(options: HarnessOptions = {}): Harness {
         headBranch: branchesByPr.get(number) ?? "",
         baseBranch: basesByPr.get(number) ?? "",
         headSha: shaFor(branchesByPr.get(number) ?? ""),
-        // The decision rides in the same snapshot; an unreviewed pull request
-        // reports none rather than omitting the field.
         reviewDecision: pr.state === "open" && isHitl(number) ? options.hitlReviewDecision ?? "unreviewed" : "unreviewed",
         ...(pr.mergeCommitSha === undefined ? {} : { mergeCommitSha: pr.mergeCommitSha }),
       };
@@ -467,7 +415,6 @@ function harness(options: HarnessOptions = {}): Harness {
       merges.push({ pr: number, deleteBranch });
       if (options.mergeRefused === true) throw new Error("Protected branch rules not met");
       if (pr?.mergeable === "conflicting") throw new Error("Pull request is not mergeable");
-      // The merge moves the base branch, exactly as a real one does.
       const base = basesByPr.get(number);
       const mergedSha = base === undefined ? undefined : advanceRemote(base);
       pullRequests.set(number, { state: "merged", ...(mergedSha === undefined ? {} : { mergeCommitSha: mergedSha }) });
@@ -502,10 +449,7 @@ function harness(options: HarnessOptions = {}): Harness {
   const launcher: AutoRunLauncher = {
     runAutomated: async (input, signal) => {
       launches.push(input);
-      // address and review signal completion by committing;
-      // explore is read-only.
       if (input.type === options.pendingWorkerType) {
-        // Killed mid-edit: what it had written is still uncommitted.
         if (input.type !== "explore" && options.producesChanges !== false) dirty = true;
         await new Promise<void>((resolve) => {
           if (signal?.aborted) resolve();
@@ -560,7 +504,6 @@ function harness(options: HarnessOptions = {}): Harness {
       };
     },
     resumeAutomated: async (session, prompt, _difficulty, _signal, completionCommitStartingSha, reviewRange) => {
-      // A continued worker finishes the job the original one did not.
       continuations.push({ session, prompt,
         ...(completionCommitStartingSha === undefined ? {} : { completionCommitStartingSha }),
         ...(reviewRange === undefined ? {} : { reviewRange }) });
@@ -588,8 +531,6 @@ function harness(options: HarnessOptions = {}): Harness {
     },
   };
 
-  // The engine creates the PR before it knows the branch mapping, so record it
-  // as each pull request is opened.
   const createdPullRequests: { title: string; body: string; head: string; base: string }[] = [];
   const updatedPullRequests: { number: number; title: string; body: string }[] = [];
   const pullRequestText = new Map<number, { title: string; body: string }>();
@@ -651,8 +592,6 @@ function harness(options: HarnessOptions = {}): Harness {
     terminals: { close: (terminalId) => { closedTerminals.push(terminalId); } },
     store: {
       load: async () => stored,
-      // The store is a real one, not a sink: fixed-plan recovery re-reads what
-      // the engine wrote, so a fake that forgets would test nothing.
       save: async (record) => {
         if (record.version !== 1) throw new Error("the engine must only ever write version-1 records");
         if (options.interruptBeforeSave?.(record)) throw new Error("simulated extension interruption");
@@ -669,8 +608,6 @@ function harness(options: HarnessOptions = {}): Harness {
     settings: () => ({ ...SETTINGS, ...options.settings }),
     runIdFactory: () => "run_test",
     now: () => TODAY,
-    // A macrotask, not an immediately-resolved promise: a microtask-only poll
-    // would starve the event loop and never observe an abort.
     sleep: () => new Promise((resolve) => { setImmediate(resolve); }),
     onStateChange: (next) => { if (next !== undefined) states.push(next); },
     pathExists: () => true,
@@ -868,14 +805,9 @@ test("the afk path runs branch to merge and performs every side effect itself", 
   assert.equal(context.launches[0]?.issueContextDepth, 1);
   assert.equal(context.launches[0]?.description, "address issue 34");
   assert.deepEqual(context.gitCalls.filter((call) => call !== "fetch"), [
-    // The session branch carries the user's local branch, including commits not
-    // published yet, and is published before any issue starts.
     `createBranch ${SESSION} main`, `push ${SESSION} -u`,
     `checkout ${SESSION}`, `fastForward ${SESSION}`, `createBranch issue/34-add-retry-backoff ${SESSION}`,
-    // address made the commit itself; aboard only publishes it.
     "push issue/34-add-retry-backoff -u",
-    // After the merge, so the record carries the session branch tip the merge
-    // produced rather than the one it had before.
     `checkout ${SESSION}`, `fastForward ${SESSION}`,
     `checkout ${SESSION}`,
     `deleteBranchAt issue/34-add-retry-backoff ${context.sha("issue/34-add-retry-backoff")}`,
@@ -957,8 +889,6 @@ test("exploration comment failure does not withhold direct context", async () =>
 test("resume creates a missing session branch from the unpublished local target", async () => {
   const context = harness({
     remoteBaseSha: "f".repeat(40),
-    // The address commits nothing, so the run stops right after the session
-    // branch is created and its recorded tip stays the one under test.
     producesChanges: false,
   });
   context.seed(plannedRecord({ checkpoint: "workspace-ready" }));
@@ -986,8 +916,6 @@ test("the default branch is never a pull request base and never merged into", as
   await context.engine.start();
   await context.engine.settle();
 
-  // Every issue targets the session branch; only the run's own pull request
-  // targets a branch a human owns, and it is the one aboard did not merge.
   assert.deepEqual(context.createdPullRequests.map((pr) => pr.base), [SESSION, "feature/wip"]);
   assert.equal(context.gitCalls.some((call) => call.startsWith("checkout main")), false);
   assert.deepEqual(context.merges, [{ pr: 56, deleteBranch: false }]);
@@ -1000,8 +928,6 @@ test("an issue merged into the session branch is closed by aboard, because GitHu
 
   assert.deepEqual(context.closures.map((closure) => closure.issue), [34]);
   assert.match(context.closures[0]?.body ?? "", new RegExp(SESSION.replace("/", "\\/")));
-  // The closure is aboard's own doing, so it is said out loud rather than
-  // implied by the merge line.
   assert.match(context.notifications.join("\n"), /issue #34 closed by aboard/);
   assert.match(context.notifications.join("\n"), new RegExp(`issue #34 merged into ${SESSION}`));
 });
@@ -1049,7 +975,6 @@ test("the run opens one pull request into the user's branch and leaves it for th
   assert.match(runPr?.body ?? "", /- #35 Trim the cache \(PR #57\)/);
   assert.equal(context.pullRequests.get(58)?.state, "open", "the run's own pull request is not merged by default");
   assert.match(context.notifications.join("\n"), /opened PR #58 into feature\/wip with 2 issues/);
-  // A pull request nobody is watching for is not progress, so it is escalated.
   assert.match(context.alerts.at(-1)?.message ?? "", /PR #58 into feature\/wip is yours to merge/);
 });
 
@@ -1059,8 +984,6 @@ test("the run merges its own pull request only when the setting allows it", asyn
   await context.engine.settle();
 
   assert.equal(context.pullRequests.get(57)?.state, "merged");
-  // The session branch survives: parked or unmerged issue pull requests still
-  // target it, and deleting a base branch closes them.
   assert.deepEqual(context.merges, [{ pr: 56, deleteBranch: false }, { pr: 57, deleteBranch: false }]);
   assert.match(context.notifications.join("\n"), /PR #57 merged into feature\/wip\. Pull feature\/wip/);
 });
@@ -1173,8 +1096,6 @@ test("a run's pull request that will not merge is left open with the reason", as
   await context.engine.start();
   await context.engine.settle();
 
-  // #34's conflict stops the whole run, so nothing lands and there is no run
-  // pull request to merge; the alert is about the issue that would not merge.
   assert.match(
     context.alerts.map((alert) => alert.message).join("\n"),
     new RegExp(`PR #56 conflicts with ${SESSION} and the conflict is not one aboard can resolve`),
@@ -1195,8 +1116,6 @@ test("a target branch that is not on origin still leaves the work pushed and say
   await context.engine.start();
   await context.engine.settle();
 
-  // The session branch is cut locally, and the run refuses to push the user's
-  // branch on their behalf just to have a pull request base.
   assert.equal(context.gitCalls.includes(`createBranch ${SESSION} feature/wip`), true);
   assert.equal(context.gitCalls.includes("push feature/wip"), false);
   assert.match(context.notifications.join("\n"), /feature\/wip is not on origin/);
@@ -1213,8 +1132,6 @@ test("[AI]-chrome is frozen per issue and reaches both of that issue's workers",
   assert.equal(result.started && result.issues[0]?.chrome, true);
   await context.engine.settle();
 
-  // The label describes the issue, so implementation and review of that issue
-  // get the same browser capability.
   assert.equal(context.launches[0]?.type, "address");
   assert.equal(context.launches[0]?.chrome, true);
   assert.equal(context.launches[1]?.type, "review");
@@ -1266,8 +1183,6 @@ test("the end-of-run restore does not trigger on the mid-run cleanup checkout", 
 });
 
 test("a failed run keeps its current branch active when the tree is clean", async () => {
-  // A failed address stops the run; even without edits, its issue branch is
-  // the useful place for the user to inspect and fix the failure.
   const context = harness({ startBranch: "feature/wip", addressFails: true, producesChanges: false });
   await context.engine.start();
   await context.engine.settle();
@@ -1356,7 +1271,6 @@ test("the address's account of its change is posted on the issue it addressed", 
   await context.engine.start();
   await context.engine.settle();
 
-  // The account is posted verbatim: no completion markup is expected or stripped.
   assert.deepEqual(context.comments, [{
     issue: 34,
     body: "Rewrote the backoff. Covered retry exhaustion.",
@@ -1381,11 +1295,9 @@ test("a conflicting pull request is reconciled with its base and then merged", a
   await context.engine.settle();
 
   assert.equal(context.gitCalls.includes(`mergeFromRemote ${SESSION}`), true);
-  // Pushed without `-u`: the branch already tracks by the time it is merged.
   assert.equal(context.gitCalls.filter((call) => call === "push issue/34-add-retry-backoff").length, 1);
   assert.match(context.notifications.join("\n"), new RegExp(`conflicted with ${SESSION}; merged ${SESSION} into its branch and pushed`));
   assert.equal(context.pullRequests.get(56)?.state, "merged");
-  // The run's own pull request is the only thing left for the user.
   assert.deepEqual(context.alerts.map((alert) => alert.message.includes("is yours to merge")), [true]);
 });
 
@@ -1402,11 +1314,8 @@ test("an unresolvable conflict stops the whole run rather than skipping the issu
   await context.engine.settle();
 
   assert.match(context.notifications.join("\n"), new RegExp(`PR #56 conflicts with ${SESSION}`));
-  // The plan is ordered by dependency, so #35 is exactly the work that might
-  // build on the change that did not land. Nothing behind the conflict runs.
   assert.deepEqual(context.launches.map((launch) => launch.issues), [[34]]);
   assert.equal([...context.pullRequests.values()].every((pr) => pr.state === "open"), true);
-  // The record survives so the user can resume once they have resolved it.
   assert.equal(context.state.cleared, false);
   assert.deepEqual(context.record()?.outcome, { kind: "failed", reason: `PR #56 conflicts with ${SESSION} and the conflict is not one aboard can resolve` });
 });
@@ -1422,8 +1331,6 @@ test("a merge refused for a reason other than a conflict still stops the whole r
   await context.engine.start();
   await context.engine.settle();
 
-  // Branch protection applies to every pull request this run would open, so it
-  // is not something to retry an issue at a time.
   assert.deepEqual(context.launches.map((launch) => launch.issues), [[34]]);
   assert.match(context.alerts[0]?.message ?? "", /Resolve the repository integration policy/);
   assert.equal(context.state.cleared, false);
@@ -1471,7 +1378,6 @@ test("review mode launches an AFK review and commits its fixes as a second commi
   await context.engine.settle();
 
   assert.deepEqual(context.launches.map((launch) => launch.type), ["address", "review"]);
-  // Both workers commit for themselves; aboard creates no commit of its own.
   assert.equal(context.gitCalls.filter((call) => call === "commit").length, 0);
   assert.match(context.notifications.join("\n"), /issue #34 reviewed; review committed \([0-9a-z]{8}\)/);
   assert.deepEqual(context.closedTerminals, ["terminal-1", "terminal-2"]);
@@ -1485,8 +1391,6 @@ test("every agent sent at an issue is launched at that issue's difficulty", asyn
   await context.engine.start();
   await context.engine.settle();
 
-  // The review checks the same change the address made, so it is rated the
-  // same. What each tier costs is the launch planner's business.
   assert.deepEqual(context.launches.map((launch) => launch.type), ["address", "review"]);
   assert.deepEqual(context.launches.map((launch) => launch.difficulty), ["basic", "basic"]);
 });
@@ -1539,8 +1443,6 @@ test("residual uncommitted changes stop the run even though the worker also comm
   assert.match(context.notifications.join("\n"), /left 1 uncommitted path/);
   assert.equal(context.record()?.currentIssue, 34);
 
-  // The checkout is the user's to inspect; a resume never hands a dirty tree to
-  // another worker, so it stops on the same condition rather than relaunching.
   assert.equal((await context.engine.resume()).started, true);
   await context.engine.settle();
   assert.equal(context.launches.filter((launch) => launch.type === "address").length, 1);
@@ -1586,7 +1488,6 @@ test("a failed run can continue its exact ended worker with one Continue message
   assert.equal(context.continuations.length, 1);
   assert.equal(context.continuations[0]?.session, session);
   assert.ok(context.continuations[0]?.completionCommitStartingSha);
-  // The continued worker's own commit is what the run then published.
   assert.equal(context.gitCalls.some((call) => call.startsWith("push issue/34-add-retry-backoff")), true);
 });
 
@@ -1643,20 +1544,14 @@ test("a run with its own checkout works there, launches there, and never moves t
   assert.equal((await context.engine.start()).started, true);
   await context.engine.settle();
 
-  // Every effect of the run; the branch, the worker's commit, the push; belongs
-  // to the checkout it was given.
   for (const effect of ["checkout", "createBranch", "push", "headSha", "isAncestor"]) {
     assert.ok(context.workspaceGitCalls.includes(effect), `${effect} must happen in the run's own checkout`);
   }
-  // The user's checkout is only ever asked questions: what branch they are on,
-  // whether this is a repository at all. Nothing moves it.
   for (const effect of ["checkout", "createBranch", "add", "commit", "push", "fastForward", "mergeFromRemote"]) {
     assert.ok(!context.userGitCalls.includes(effect), `${effect} reached the user's own checkout`);
   }
   assert.ok(!context.notifications.some((message) => message.includes("back on")), "there is no branch to return to");
 
-  // Both agents run in that directory, fenced out of the user's by deny rules
-  // the definition's own tool list knows nothing about.
   assert.ok(context.launches.length > 0);
   for (const launch of context.launches) {
     assert.equal(launch.isolation?.cwd, context.isolatedRoot);
@@ -1820,8 +1715,6 @@ test("a dry run with nothing to run reports an empty queue, not a blocker", asyn
 
   assert.equal(result.inspected, true);
   if (!result.inspected) return;
-  // An empty queue is ordinary, not a problem to fix: it must not surface as a
-  // blocker even though it does mean the run cannot start.
   assert.equal(result.ready, false);
   assert.deepEqual(result.blockers, []);
   assert.equal(result.emptyReason, "no open issue is labelled [AI]-afk or [AI]-hitl (1 discarded)");
@@ -1960,14 +1853,10 @@ test("an empty queue refuses the run and counts the discarded candidates", async
   });
   const refused = await unlabelled.engine.start();
   assert.equal(refused.started, false);
-  // The reason is a count, never a per-issue list: dozens of unclassified
-  // issues would bury the one fact the user needs.
   assert.equal((refused as { reason: string }).reason, "no open issue is labelled [AI]-afk or [AI]-hitl (1 discarded)");
   assert.equal(unlabelled.launches.length, 0);
   assert.equal(unlabelled.saved.length, 0);
 
-  // Nothing labelled at all is a different problem with a different fix, so it
-  // must not read as "everything is unclassified".
   const empty = harness({ issues: [] });
   const nothing = await empty.engine.start();
   assert.equal(nothing.started, false);
@@ -2009,15 +1898,12 @@ test("a dependency cycle is visible and drains in deterministic order", async ()
 
 test("resume re-enters at the first unsatisfied checkpoint and keeps the run's frozen guidance", async () => {
   const context = harness();
-  // The record has a plan and nothing built yet, so the run starts from the
-  // session branch; and the guidance it froze reaches the fresh worker.
   context.seed(plannedRecord({ settings: { ...plannedRecord().settings, additionalGuideline: "keep fixtures small" } }));
   assert.equal((await context.engine.resume()).started, true);
   await context.engine.settle();
 
   assert.deepEqual(context.launches.map((launch) => launch.type), ["address"]);
   assert.equal(context.launches[0]?.additionalGuideline, "keep fixtures small");
-  // Resuming is a second attempt on the same run, not a new run.
   assert.equal(context.saved[0]?.runId, "run_test");
   assert.equal(context.saved.some((record) => record.attempt === 2), true);
 });
@@ -2026,8 +1912,6 @@ test("a plan entry is never rediscovered: an issue labelled mid-run belongs to t
   const context = harness({
     issues: [
       { number: 34, title: "Add retry backoff", labels: ["[AI]-afk"], state: "open", openBlockedByNumbers: [], createdAt: "2026-01-01T00:00:00.000Z" },
-      // Unclassified at planning time, so it is not in the plan. Labelling it
-      // afterwards must not sneak it into a run the user already agreed to.
       { number: 40, title: "Fix the parser", labels: [], state: "open", openBlockedByNumbers: [], createdAt: "2026-01-02T00:00:00.000Z" },
     ],
   });
@@ -2082,8 +1966,6 @@ test("a commit that failed to push resumes by pushing, not by reporting no chang
   await context.engine.settle();
   assert.match(context.notifications.join("\n"), /stopped at issue #34 \(push rejected\)/);
 
-  // The commit landed; only the push failed. A resume must retry the push rather
-  // than read the now-clean tree as "the address produced no changes".
   const resumed = harness({ pushFails: false });
   assert.equal((await resumed.engine.start()).started, true);
   await resumed.engine.settle();
@@ -2120,8 +2002,6 @@ test("a review already recorded is not repeated after a restart", async () => {
   const context = harness({ settings: { review: true } });
   context.seed(plannedRecord({
     settings: { ...plannedRecord().settings, review: true },
-    // The in-memory owner map is empty after a restart and a review that found
-    // nothing leaves no commit, so the record is the only witness.
     reviewedIssues: [34],
   }));
   await context.engine.resume();

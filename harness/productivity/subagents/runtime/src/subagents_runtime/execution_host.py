@@ -1,8 +1,3 @@
-"""Public lifecycle boundary for independently implemented execution hosts.
-
-Hosts report process facts here rather than reading or updating runtime tables.
-Reply delivery and execution ownership remain runtime responsibilities.
-"""
 from __future__ import annotations
 
 import os
@@ -57,7 +52,6 @@ def bind(execution_id: str, conversation_id: str, agent_id: str | None, handle: 
 
 
 def rejected(execution_id: str) -> None:
-    """Only a proven pre-launch refusal may release the launch intent."""
     with connect() as db:
         db.execute("UPDATE executions SET state='prepared' WHERE id=? AND state='starting' AND host_claim IS NULL", (execution_id,))
 

@@ -35,12 +35,11 @@ async function api(path: string, body?: unknown, method = body ? "POST" : "GET",
 async function findInstalledFile(root: string, name: string): Promise<string> {
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (entry.isFile() && entry.name === name) return join(root, entry.name);
-    if (entry.isDirectory()) { try { return await findInstalledFile(join(root, entry.name), name); } catch { /* Continue the owned install tree. */ } }
+    if (entry.isDirectory()) { try { return await findInstalledFile(join(root, entry.name), name); } catch {  } }
   }
   throw new Error(`Installed file missing: ${name}`);
 }
 
-/** Actual installation, publication, saved edit, immutable review and receiving CLI effects. */
 export async function runGrillImages(platform: "claude" | "chatgpt" | "pi", route: "copy" | "aboard") {
   if (process.platform !== "win32") throw new Error("This acceptance currently certifies Windows PowerShell command delivery");
   let commands: string[] = [];
@@ -76,7 +75,6 @@ export async function runGrillImages(platform: "claude" | "chatgpt" | "pi", rout
     await execute("uv", ["run", "--offline", "--no-sync", "--project", harness, "python", publishScript], { cwd: project, env: fixture.workspace.env, windowsHide: true, timeout: 20_000 });
     const detail = await api(`sessions/${platform}/${session}`);
     const round = detail.rounds?.[0] ?? detail.session?.grill_rounds?.[0];
-    // Resolve the public session response without depending on display strings.
     const roundId = round?.id ?? detail.round_ids?.[0];
     if (!roundId) throw new Error(`Session response has no round identity: ${Object.keys(detail).join(",")}`);
     const baseline = { elements: [{ id: "node", type: "rectangle", x: 0, y: 0, width: 100, height: 50 }], appState: {}, files: {} };
@@ -121,7 +119,6 @@ export async function runGrillImages(platform: "claude" | "chatgpt" | "pi", rout
       assert.equal(run.status, "success");
       state = fixture.assertions();
     } else if (platform === "chatgpt") {
-      // Reuse the fixture's loopback endpoint while keeping an isolated native Codex home.
       const models = JSON.parse(await readFile(join(fixture.workspace.agentDir, "models.json"), "utf8"));
       const baseUrl = Object.values(models.providers)[0] as { baseUrl: string };
       const home = await prepareCodexHome({ root: fixture.root, baseUrl: baseUrl.baseUrl, trustedProjects: [project] });

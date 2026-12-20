@@ -1,4 +1,3 @@
-"""Pi advisory policy over immutable, native-queue mutation snapshots."""
 from __future__ import annotations
 
 import json
@@ -33,7 +32,6 @@ def evaluate(request: dict) -> dict:
     now = time.time()
     if any(item.get("path") == identity and now - item["stamp"] < core.REMIND_INTERVAL_SECONDS for item in receipts):
         return response
-    # BOM and line-ending normalization alone introduce no commentary.
     old, new = old.lstrip("\ufeff"), new.lstrip("\ufeff")
     added = core.added_indices(old, new)
     if not added:

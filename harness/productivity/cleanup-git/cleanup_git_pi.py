@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Bounded native Pi inventory transport; the shared core owns Git facts."""
 from __future__ import annotations
 
 import json

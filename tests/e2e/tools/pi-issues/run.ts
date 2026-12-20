@@ -10,7 +10,6 @@ import { containsPath } from "../../core/path.js";
 import { createFakeGh, initializeRepository, pythonCommand, readPublishedIssue } from "../issues/support.js";
 
 function draftSession(id: string): string {
-  // UUIDv5, matching the public provider namespace (not the extension implementation).
   const namespace = Buffer.from("6ba7b8119dad11d180b400c04fd430c8", "hex");
   const bytes = createHash("sha1").update(namespace).update(`harness:issues:pi:${id}`).digest().subarray(0, 16);
   bytes[6] = (bytes[6]! & 15) | 80; bytes[8] = (bytes[8]! & 63) | 128;
@@ -89,7 +88,6 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     const scenario = scenarios.find((entry) => serialized.includes(`[E2E:pi-${entry.name}]`));
     if (!scenario) throw new Error("Unknown Pi issue writer fixture route");
     if (scenario.name === "draft-issue") {
-      // Parse supplied workflow data to choose the real tool action; prompt wording is not asserted.
       const text = (value: unknown): string => {
         if (typeof value === "string") return value;
         if (Array.isArray(value)) return value.map(text).join("\n");
@@ -159,7 +157,6 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     const notice = JSON.parse(await readFile(join(stateDirectory, noticeFiles[0]!), "utf8")) as { created: { draft: string; number: string }[] };
     assert.equal(notice.created[0]!.draft, path);
     assert.equal(notice.created[0]!.number, String((await readPublishedIssue(gh.statePath)).number));
-    // Same-session input consumes the notice; the human publication report stays out of context.
     assert.equal((await rpc.prompt("Continue")).status, "success");
     const counts = (await readFile(join(fixture.workspace.projectRoot, "context-counts.jsonl"), "utf8")).trim().split("\n")
       .map(line => JSON.parse(line) as { reports: number; notices: number });

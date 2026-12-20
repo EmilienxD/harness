@@ -1,4 +1,3 @@
-"""Commit state isolation and real process locking regressions."""
 import subprocess
 import sys
 import time
@@ -98,7 +97,6 @@ def test_lock_timeout_and_process_termination_preserve_recovery(tmp_path):
         if process.poll() is None:
             process.kill()
         process.communicate(timeout=10)
-    # A leftover file carries no lock after its owning process dies.
     assert (root / "ownership.lock").exists()
     with hook._session_lock(root, timeout=0.1):
         pass

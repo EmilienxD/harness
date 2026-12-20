@@ -1,4 +1,3 @@
-"""The Pi footer is independently selectable and receipt-owned at either scope."""
 
 import json
 

@@ -4,7 +4,6 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
 const MAX_BYTES = 2 * 1024 * 1024;
 
-// The same interpreter preference as Harness's installer; argv never uses a shell.
 const interpreters = [
   ["uv", "run", "--offline", "--no-project", "--no-managed-python"],
   ["python3"], ["python"], ["py"],
@@ -19,7 +18,6 @@ function run(argv: string[], payload: string, cwd: string | undefined, signal: A
       env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8",
         HARNESS_PI_SUPPORT_DIR: join(getAgentDir(), "harness") },
     });
-    // Stop the interpreter launcher and its Git/GitHub children together.
     const stop = () => {
       if (!child.pid) return;
       if (process.platform === "win32") {
@@ -83,7 +81,6 @@ export async function requestPython(request: unknown, signal: AbortSignal, scrip
   throw new Error("Pi helpers require uv or Python 3.11+");
 }
 
-/** Call an installed helper executable, such as a uv tool entry point, with the same bounds. */
 export async function requestCommand(argv: string[], request: unknown, signal: AbortSignal, timeout = 10_000): Promise<any> {
   try {
     return decode(await run(argv, encode(request), (request as any).cwd, signal, timeout));

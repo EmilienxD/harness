@@ -1,4 +1,3 @@
-"""Temporary round inboxes and publication through Lavish."""
 from __future__ import annotations
 
 import hashlib
@@ -13,7 +12,7 @@ from pathlib import Path
 
 
 class RoundError(ValueError):
-    """Invalid content; a fresh retry path has been reserved."""
+    pass
 
 
 def validate_round(data):
@@ -106,7 +105,6 @@ class InterviewRuntime:
 
     @contextmanager
     def claim(self, provider, session):
-        """Prevent concurrent hooks from publishing the same round twice."""
         with (self.root / f"{self.key(provider, session)}.lock").open("a+b") as file:
             if file.tell() == 0:
                 file.write(b"0")
@@ -163,7 +161,6 @@ class InterviewRuntime:
         return current
 
     def interrupt(self, provider, session):
-        """Abandon an outstanding round when chat takes over."""
         interview = self.current(provider, session)
         if interview is None or not (interview.waiting or interview.source.exists()):
             return None

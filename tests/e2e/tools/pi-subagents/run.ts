@@ -54,7 +54,6 @@ async function sessionEntries(sessionsDir: string, sessionId: string): Promise<R
   return (await readFile(join(sessionsDir, file), "utf8")).split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
-/** Read durable runtime state structurally; reply text stays in memory. */
 async function runtimeState(python: string, stateDir: string, parentId: string) {
   const script = [
     "import json, sqlite3, sys",
@@ -102,7 +101,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
       await writeFile(join(unrelated, ".pi/settings.json"), await readFile(join(project, ".pi/settings.json")));
     }
     if (options.busyParent) {
-      // A bounded real tool holds the parent busy until its extension claims the reply.
       await writeFile(join(project, "busy-parent.cjs"), [
         "const fs = require('node:fs');",
         "fs.writeFileSync('busy-ready', 'ready');",
@@ -134,7 +132,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
     }
     const bin = join(fixture.root, "uv-bin");
     await mkdir(bin);
-    // Install a real isolated uv tool, optionally using the shipped source pin.
     Object.assign(env, { UV_TOOL_DIR: join(fixture.root, "uv-tools"), UV_TOOL_BIN_DIR: bin, UV_PYTHON: python, UV_PYTHON_DOWNLOADS: "never", UV_NO_PROGRESS: "1" });
     const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
     env[pathKey] = `${bin}${delimiter}${env[pathKey] ?? ""}`;
@@ -142,7 +139,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
     await runFixtureInstaller(fixture.workspace, "install", packages, { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });
     if (options.alternateRoot) {
       await runFixtureInstaller({ ...fixture.workspace, projectRoot: unrelated }, "install", ["subagents"], { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });
-      // A fresh worktree has the package declaration but none of Pi's generated npm state.
       await rename(join(unrelated, ".pi/npm"), join(fixture.root, "original-child-npm"));
     }
     await readFile(join(project, ".pi", "skills", "subagents-toolkit", "scripts", "enable_inbox.py"));
@@ -163,7 +159,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
       await writeFile(modelsPath, JSON.stringify(models));
     }
     await mkdir(join(project, ".harness"), { recursive: true });
-    // Children use the same isolated, trusted Pi invocation; sessions and agent directory are inherited.
     await writeFile(join(project, ".harness", "config.json"), JSON.stringify({
       version: 1, providers: { pi: { command: ["pi", "--offline", "--approve", "--no-mcp", "--no-prompt-templates", "--no-themes"] } },
     }), { flag: "wx" });
@@ -186,12 +181,10 @@ export async function runPiSubagentsJourney(route: Route, options: {
     let previousReplyInferenceRequests: number | undefined;
     let busyDeliveryClaimed: boolean | undefined;
     if (route === "auto") {
-      // A headless parent exits after settling, so it must wait for its child before settlement.
       parent = await fixture.runJson({ prompt, sessionId: parentId, timeoutMs: 180_000 });
     } else {
       const rpc = fixture.rpc({ sessionId: parentId, timeoutMs: 240_000 });
       const waiting = rpc.prompt(prompt, 120_000);
-      // The visible-terminal stand-in hands over the launch; the child must start within startup verification.
       const specification = await waitFor(async () => {
         const files = await readdir(captures).catch(() => []);
         return files[0] ? JSON.parse(await readFile(join(captures, files[0]), "utf8")) as { environment: NodeJS.ProcessEnv; argv: string[] } : undefined;
@@ -214,7 +207,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
       const start = rpc.eventCount;
       assert.equal((await child.prompt(`${childMarker(route)} Reply with your answer.`, 60_000)).status, "success");
       const busyRun = options.busyParent ? rpc.prompt(BUSY_MARKER, 90_000) : undefined;
-      // Observe rejection immediately even if a later synchronization check fails.
       void busyRun?.catch(() => {});
       if (busyRun) await waitFor(async () => readFile(join(project, "busy-ready"), "utf8").then(() => true, () => undefined), "parent tool started");
       const before = fixture.assertions().inferenceRequests;
@@ -235,11 +227,8 @@ export async function runPiSubagentsJourney(route: Route, options: {
         assert.equal(parent.status, "success", JSON.stringify({ stops: parent.assistantStopReasons, tools: parent.toolExecutions, observations: fixture.assertions().observations }));
         assert.equal(parent.events.filter((event) => event.type === "agent_start").length, 1, "busy delivery must continue the existing run");
       } else {
-        // The live parent is idle; the delivered result itself starts its next turn.
         parent = await rpc.nextRun(start, 60_000);
       }
-      // RPC emits settlement before extension bookkeeping finishes, whether
-      // delivery continued a busy parent or started a new turn in an idle one.
       await waitFor(async () => (await runtimeState(python, stateDir, parentId)).requests[0]?.[5] === 1 ? true : undefined, "persisted result acknowledged");
       if (options.alternateRoot) {
         await readFile(childPackage);
@@ -255,7 +244,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
     const entries = (await sessionEntries(sessionsDir, parentId)) ?? [];
     const delivered = entries.filter((entry) => entry.type === "custom_message" && entry.customType === RESULT);
     const inbox = state.inbox;
-    // An ended parent prunes its empty inbox, so a missing directory holds no request files.
     const remaining = inbox ? (await readdir(inbox).catch(() => [])).filter((name) => name.startsWith(REQUEST_FILE)).length : -1;
     const assertions = fixture.assertions();
     let publishedRounds: number | undefined;

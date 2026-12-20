@@ -18,7 +18,6 @@ export class PiAgentPlatform implements AgentPlatform {
   public createSession(): PlatformSessionIdentity { return { sessionId: randomUUID() as SessionId, binding: "provisional" }; }
   public bindSession(current: PlatformSessionIdentity, observed: SessionId): SessionId | undefined { return current.binding === "provisional" ? observed : current.sessionId === observed ? observed : undefined; }
   public normalizeLifecycle(kind: PlatformLifecycleKind, payload: unknown) { return normalizePiLifecycle(kind, payload); }
-  /** Pi worktrees use working-directory guidance; native guards retain command/tool restrictions. */
   public requireEnforceableRestrictions(_restrictions: LaunchRestrictions): void {}
   public planLaunch(request: PlatformLaunchRequest): PlatformLaunchPlan { return planPiSession(request, "start"); }
   public planSessionResume(request: PlatformResumeRequest): PlatformLaunchPlan { return planPiSession(request, "resume"); }
@@ -32,7 +31,6 @@ export class PiAgentPlatform implements AgentPlatform {
     const result = await this.options.commandRunner(program, [...prefix, "--version"], 10_000, context);
     const version = /^1\.(\d+)\.(\d+)(?:\s|$)/u.exec(result.stdout.trim());
     if (result.code !== 0 || version === null || Number(version[1]) < 2) throw new Error("Aboard Pi integration requires a stable Pi version >=1.2.0 and <2.0.0; the configured command did not report a supported version.");
-    // Pi resolves native model patterns and extension-provided models in the actual session.
   }
   public async isResumable(sessionId: SessionId, cwd: string, command?: readonly string[]): Promise<boolean> { return await inspectPiSession(sessionId, cwd, command) !== undefined; }
 }

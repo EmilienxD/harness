@@ -6,7 +6,6 @@ import { startFakeOpenAiServer } from "./openai-server.js";
 import { containsPath } from "./path.js";
 import { PiRpcClient, preparePiWorkspace, runPiJson, validatePiCli } from "./pi.js";
 
-/** Each journey owns an external project, agent directory, home, server, and sessions. */
 export async function createPiFixture(options: Parameters<typeof startFakeOpenAiServer>[0]) {
   const root = await mkdtemp(join(tmpdir(), "harness-pi-e2e-"));
   let server: Awaited<ReturnType<typeof startFakeOpenAiServer>> | undefined;

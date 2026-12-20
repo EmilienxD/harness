@@ -55,7 +55,6 @@ for (const deferred of [false, true]) {
     picker.activeItems = [older]; await Promise.resolve();
     publish([newest, newer, older]); await Promise.resolve();
     assert.equal(picker.activeItems[0]?.option.candidate.sessionId, "older", "manual navigation must survive refresh");
-    // Typing an exact ID uses the native search path; clearing it restores newest-first focus.
     picker.value = "older";
     picker.emit("value", picker.value);
     await Promise.resolve();

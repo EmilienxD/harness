@@ -22,7 +22,6 @@ export interface ActivityTreeItem {
 
 export interface ActivityViewSources {
   readonly entries: () => readonly ActivityEntry[];
-  /** Whether a recorded terminal is still open, so a dead one offers no action. */
   readonly isTerminalOpen: (terminalId: TerminalId) => boolean;
 }
 
@@ -38,20 +37,15 @@ export class ActivityTreeModel {
     const capabilities = ["aboard.activity"];
     const live = entry.kind === "agent" && entry.terminalId !== undefined && this.sources.isTerminalOpen(entry.terminalId);
     if (live) capabilities.push("terminal");
-    // Run rows represent a whole frozen plan. Issue navigation belongs on the
-    // agent row that carried one concrete issue.
     if (canOpenActivityIssue(entry)) capabilities.push("issue");
     if (entry.pullRequest !== undefined) capabilities.push("pr");
     if (entry.kind === "agent" && entry.reopen !== undefined && !live) capabilities.push("reopen");
     return {
-      // The side panel is narrow, so lead with the conversation title when known.
       label: entry.kind === "agent" ? sessionTitleLabel(entry.title) : describeActivity(entry),
       description: describeDetail(entry),
       tooltip: tooltip(entry),
       icon: icon(entry),
       contextValue: capabilities.join("."),
-      // Clicking a row does nothing on its own; the inline icon buttons carry
-      // the actions (focus the live terminal, reopen a dead conversation, ...).
     };
   }
 }
@@ -67,7 +61,6 @@ function describeDetail(entry: ActivityEntry): string {
     agentOutcome(entry.outcome),
     entry.reopen === undefined ? "" : agentPlatformName(entry.reopen.platform),
     entry.reopen?.cwd === undefined ? "" : basename(entry.reopen.cwd.replaceAll("\\", "/")),
-    // Terminals are usually named after the agent; repeat only a description that adds something.
     entry.description.startsWith(agentLabel(entry)) ? "" : entry.description,
     entry.issueNumbers === undefined || entry.issueNumbers.length === 0 ? "" : formatIssueNumbers(entry.issueNumbers),
     entry.pullRequest === undefined ? "" : `PR #${entry.pullRequest}`,
@@ -82,7 +75,6 @@ function describeDetail(entry: ActivityEntry): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-/** The row's name already carries the agent type, so the outcome is one word or two. */
 function agentOutcome(outcome: AgentOutcome): string {
   switch (outcome) {
     case "succeeded": return "finished";
@@ -121,8 +113,6 @@ function formatDuration(durationMs: number | undefined): string {
 }
 
 function icon(entry: ActivityEntry): string {
-  // Pass or error only: the user should be able to scan the list and know at a
-  // glance whether the row is a success log or a failure log.
   if (entry.kind === "run") {
     return entry.outcome === "succeeded" || entry.outcome === "started" ? "pass" : "error";
   }
@@ -133,7 +123,6 @@ function icon(entry: ActivityEntry): string {
   }
 }
 
-/** The modal warning shown before Clear All, when clearing costs the user something. */
 export function clearActivityWarning(store: ActivityDto | undefined): string | undefined {
   const reopenable = (store?.entries ?? []).filter((entry) => entry.kind === "agent" && entry.reopen !== undefined).length;
   if (reopenable === 0) return undefined;

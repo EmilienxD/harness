@@ -21,7 +21,6 @@ export class GitBoundaryError extends Error {
   }
 }
 
-/** One porcelain entry: the two-character status code and the path it applies to. */
 export interface GitStatusEntry {
   readonly status: string;
   readonly path: string;
@@ -38,11 +37,8 @@ export interface GitWorktree {
 }
 
 export interface CodebaseSurvey {
-  /** Source files present, tracked or not, excluding anything gitignored. */
   readonly sourceFileCount: number;
-  /** The extensions carrying that count, most files first, at most five. */
   readonly languages: readonly string[];
-  /** Commits reachable from HEAD. `0` on an unborn branch. */
   readonly commitCount: number;
 }
 
@@ -62,7 +58,6 @@ function extensionOf(path: string): string | undefined {
   return name.slice(dot + 1).toLowerCase();
 }
 
-/** Split out so the classification can be tested without a repository. */
 export function summarizeSourceFiles(paths: readonly string[]): Omit<CodebaseSurvey, "commitCount"> {
   const counts = new Map<string, number>();
   for (const path of paths) {
@@ -88,56 +83,36 @@ export interface CommitDetails {
 }
 
 export interface GitClient {
-  /** Current branch name, or `undefined` on a detached HEAD. */
   currentBranch(): Promise<string | undefined>;
-  /** The remote's default branch (`origin/HEAD`), falling back to a local guess. */
   defaultBranch(): Promise<string>;
   status(): Promise<GitStatus>;
-  /** What the repository contains: source files by language, and its commit count. */
   codebase(): Promise<CodebaseSurvey>;
   headSha(short?: boolean): Promise<string>;
   branchExists(branch: string): Promise<boolean>;
-  /** Which of these branches exist, locally and on the remote, in one read. */
   existingBranches(branches: readonly string[]): Promise<{ readonly local: ReadonlySet<string>; readonly remote: ReadonlySet<string> }>;
   branchSha(branch: string): Promise<string | undefined>;
-  /** The same, for `origin/<branch>` as of the last fetch. */
   remoteBranchSha(branch: string): Promise<string | undefined>;
-  /** Commits reachable from each ref but not the other. */
   aheadBehind(left: string, right: string): Promise<{ readonly ahead: number; readonly behind: number }>;
-  /** Whether `ancestor` is reachable from `descendant`. */
   isAncestor(ancestor: string, descendant: string): Promise<boolean>;
-  /** The immutable tree object named by a commit, without reading its message. */
   treeSha(ref: string): Promise<string | undefined>;
   commitDetails(ref: string): Promise<CommitDetails | undefined>;
-  /** The tree represented by the current index, used before creating a commit. */
   stagedTreeSha(): Promise<string>;
-  /** Leaves `ref` checked out in the index while preserving the current files. */
   resetMixed(ref: string): Promise<void>;
-  /** Compares every non-ignored working-tree path with an immutable commit tree. */
   workingTreeMatchesCommit(ref: string): Promise<boolean>;
   deleteBranchAt(branch: string, expectedSha: string): Promise<boolean>;
-  /** The same guard against `origin/<branch>`, then a delete-push. */
   deleteRemoteBranchAt(branch: string, expectedSha: string): Promise<boolean>;
   remoteBranchExists(branch: string): Promise<boolean>;
-  /**
-   * Updates remote-tracking refs. `fresh` bypasses any fetch coalescing the
-   * client applies, for the reads that verify a mutation's recorded outcome.
-   */
   fetch(options?: { readonly fresh?: boolean }): Promise<void>;
   checkout(branch: string): Promise<void>;
   createBranch(branch: string, from: string): Promise<void>;
-  /** Deletes a local branch only when Git considers it fully merged. */
   deleteBranch(branch: string): Promise<void>;
-  /** Fast-forwards `branch`, which must be checked out, to its upstream. */
   fastForward(branch: string): Promise<void>;
   mergeFromRemote(base: string): Promise<boolean>;
   add(): Promise<void>;
   commit(subject: string, body: string): Promise<string>;
   push(branch: string, setUpstream: boolean): Promise<void>;
   isPushed(branch: string): Promise<boolean>;
-  /** Which repository-relative paths are excluded by the checkout's ignore rules. */
   ignoredPaths(paths: readonly string[]): Promise<readonly string[]>;
-  /** Tracked entries at `ref` beneath a repository-relative directory. */
   trackedPathsUnder(ref: string, directory: string): Promise<readonly string[]>;
   worktrees(): Promise<readonly GitWorktree[]>;
   addWorktree(path: string, branch: string, startPoint?: string): Promise<void>;
@@ -162,9 +137,6 @@ export class ProcessGitClient implements GitClient {
   }
 
   public async status(): Promise<GitStatus> {
-    // Admission must see untracked/submodule changes even when personal Git
-    // display settings normally hide them.
-    // Background observations must not refresh the index and contend with checkout.
     const output = await this.run(["--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"]);
     const entries = output.split(/\r?\n/u).flatMap((line) => {
       if (line.trim().length === 0) return [];
@@ -196,8 +168,6 @@ export class ProcessGitClient implements GitClient {
     const local = new Set<string>();
     const remote = new Set<string>();
     if (wanted.size === 0) return { local, remote };
-    // One ref listing instead of two probes per branch. for-each-ref matches
-    // whole ref namespaces, so the branch names still need the exact filter.
     const listed = await this.tryRun(["for-each-ref", "--format=%(refname)", "refs/heads/", "refs/remotes/origin/"]);
     for (const ref of (listed ?? "").split(/\r?\n/u)) {
       if (ref.startsWith("refs/heads/")) {
@@ -244,8 +214,6 @@ export class ProcessGitClient implements GitClient {
   }
 
   public async commitDetails(ref: string): Promise<CommitDetails | undefined> {
-    // One field per line, subject last: a commit subject can contain any
-    // printable character but never a newline, so nothing needs escaping.
     const output = await this.tryRun(["show", "--no-patch", "--format=%H%n%P%n%T%n%B", ref]);
     if (output === undefined) return undefined;
     const [sha, parents, treeSha, ...messageLines] = output.split(/\r?\n/u);
@@ -310,8 +278,6 @@ export class ProcessGitClient implements GitClient {
   }
 
   public async deleteBranch(branch: string): Promise<void> {
-    // Deliberately not `-D`: cleanup must never discard a commit merely because
-    // an address worker unexpectedly left the working tree clean.
     await this.run(["branch", "-d", branch]);
   }
 
@@ -334,8 +300,6 @@ export class ProcessGitClient implements GitClient {
   }
 
   public async commit(subject: string, body: string): Promise<string> {
-    // `-m` twice rather than one embedded newline: the message is user-visible
-    // and git's own subject/body split is what every log format expects.
     await this.run(["commit", "-m", subject, "-m", body]);
     return this.headSha();
   }
@@ -354,8 +318,6 @@ export class ProcessGitClient implements GitClient {
   public async ignoredPaths(paths: readonly string[]): Promise<readonly string[]> {
     const ignored = new Set<string>();
     if (paths.length === 0) return [];
-    // NUL-delimited stdin handles arbitrary filenames and avoids Windows'
-    // command-line limit when a `.claude` tree contains many support files.
     const listed = await this.tryRunWithInput(
       ["check-ignore", "--no-index", "--stdin", "-z"],
       `${paths.join("\0")}\0`,
@@ -397,7 +359,6 @@ export class ProcessGitClient implements GitClient {
   }
 
   public async validateBranchName(branch: string): Promise<void> {
-    // check-ref-format --branch accepts @{-n}; manual launches require a literal name.
     if (branch.startsWith("-") || branch.includes("@{")) throw new Error("Enter a literal Git branch name.");
     try { await this.run(["check-ref-format", "--branch", branch]); }
     catch { throw new Error(`Invalid Git branch name: ${branch}`); }
@@ -429,9 +390,6 @@ export class ProcessGitClient implements GitClient {
       } catch (error) {
         const details = error instanceof GitBoundaryError ? error.details : undefined;
         const wait = waits[attempt];
-        // This failure occurs before checkout changes the tree or creates a
-        // branch. Retry only that refusal, never a partial checkout or hook
-        // failure, and leave the other process's lock alone.
         if (wait === undefined || typeof details !== "object" || details === null
           || !("exitCode" in details) || details.exitCode !== 128
           || !("stderr" in details) || typeof details.stderr !== "string"
@@ -502,7 +460,6 @@ export class ProcessGitClient implements GitClient {
     }
   }
 
-  /** For probes where a non-zero exit is an answer rather than a failure. */
   private async tryRun(args: readonly string[]): Promise<string | undefined> {
     try {
       return await this.run(args);
@@ -522,12 +479,6 @@ export class ProcessGitClient implements GitClient {
 
 export const FETCH_FRESHNESS_MS = 5_000;
 
-/**
- * Coalesces remote fetches. Every fetch updates the same remote-tracking refs,
- * so one that succeeded moments ago already serves the next reader; the reads
- * that verify a mutation's postcondition ask for `fresh` instead. Callers are
- * not serialized: a fetch in flight is shared rather than queued behind.
- */
 export class CachingGitClient implements GitClient {
   #fetchedAt = -Infinity;
   #inFlight: Promise<void> | undefined;
@@ -550,7 +501,6 @@ export class CachingGitClient implements GitClient {
     const pending = this.inner.fetch().then(() => {
       this.#fetchedAt = this.now();
     }).finally(() => {
-      // A failed fetch records nothing, so the next caller retries remotely.
       if (this.#inFlight === pending) this.#inFlight = undefined;
     });
     this.#inFlight = pending;

@@ -7,7 +7,6 @@ import type { DiagramSceneStore } from "@/lib/diagram-scene";
 
 type Editor = typeof DiagramEditor;
 type Props = Parameters<Editor>[0];
-// Remove the browser-only editor from the server build's dependency graph.
 const loadDiagramEditor = createClientOnlyFn(() => import("./diagram-editor"));
 
 class DiagramBoundary extends Component<{ children: ReactNode }, { failed: boolean; attempt: number }> {

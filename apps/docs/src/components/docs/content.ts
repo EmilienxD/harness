@@ -1,4 +1,3 @@
-// Shared documentation types. Markdown in `docs/user/` is parsed into these shapes at build time.
 export type IconName = "rocket" | "settings" | "terminal" | "zap" | "shield" | "workflow" | "puzzle" | "git" | "book" | "layers";
 
 export interface ResourceCard {
@@ -26,7 +25,6 @@ export type ContentBlock =
   | { type: "image"; src: string; alt: string };
 
 export interface DocSection {
-  // Sections without a title hold the introduction before the first `##` heading.
   id?: string;
   title?: string;
   titleHtml?: string;
@@ -46,7 +44,6 @@ export interface DocArticle {
   sections: DocSection[];
 }
 
-// The serializable subset that client components need for navigation.
 export interface NavLink {
   slug: string;
   href: string;

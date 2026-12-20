@@ -22,7 +22,6 @@ export function workflow(module: string): string {
   return `---\ncovers: ["${module}"]\n---\n# Greeting\n## Preconditions\n- The greeting application is available.\n## Steps\n- Request the staging greeting.\n## Acceptance Criteria\n- [ ] The greeting is Hello staging.\n- [ ] The request succeeds.\n## Potential Problems\n- A missing or incorrect greeting.\n- An unsuccessful request.\n`;
 }
 
-/** One unit of work per worktree: its criteria and the files an implementer fills. */
 export interface Unit { readonly key: string; readonly test: string; readonly module: string; readonly workflow: string }
 export function unit(key: string): Unit {
   const suffix = key === "main" ? "greeting" : `greeting_${key}`;
@@ -132,7 +131,6 @@ export function plan(scenario: ShipScenario, root: string, python: string): Plan
   }
 }
 
-/** Provider-neutral view of one request: its history text and completed tool outputs. */
 interface History { readonly text: string; output(id: string): string | undefined }
 
 type Next =
@@ -143,7 +141,6 @@ function next(history: History, scenario: ShipScenario, root: string, python: st
   const scripted = plan(scenario, root, python);
   const py = python.replaceAll("\\", "/");
   const r = root.replaceAll("\\", "/");
-  // The run command's output must prove success; a still-running Codex command is polled.
   const settled = (id: string): "done" | "pending" | { poll: string } => {
     const outputs: string[] = [];
     for (let attempt = 0; ; attempt += 1) {
@@ -160,7 +157,6 @@ function next(history: History, scenario: ShipScenario, root: string, python: st
   };
   const written = (id: string) => {
     const output = history.output(id);
-    // Claude marks denials as errors; the guard's own reasons identify Codex denials.
     if (output !== undefined && (output.endsWith(" denied") || /The Lead owns|Loop guard could not/u.test(output))) throw new E2eProtocolError("$.history", `ship action ${id} was denied`, "ship");
     return output !== undefined;
   };
@@ -211,7 +207,6 @@ export function claudeTransition(request: AnthropicMessagesRequest, root: string
   };
   const result = next(history, scenario, root, python, "claude");
   const response = (content: readonly Record<string, unknown>[], stopReason: "tool_use" | "end_turn"): AnthropicScenarioResponse =>
-    // Claude Code merges assistant messages sharing an ID; each response needs its own.
     ({ scenario: "ship", checkpoint: result.checkpoint, messageId: `msg_ship_${result.checkpoint}_${request.messages.length}`, stopReason, content });
   if ("text" in result) return response([{ type: "text", text: result.text }], "end_turn");
   const action = result.action;
@@ -229,7 +224,6 @@ export function codexTransition(request: OpenAiResponsesRequest, root: string, s
   try {
     result = next(history, scenario, root, python, "chatgpt");
   } catch (error) {
-    // The Responses endpoint only reports its own protocol errors structurally.
     if (error instanceof E2eProtocolError) throw new OpenAiProtocolError("$.input", error.message, "ship");
     throw error;
   }

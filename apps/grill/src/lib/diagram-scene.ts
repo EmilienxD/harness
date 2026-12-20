@@ -3,10 +3,8 @@ import { createClientOnlyFn } from "@tanstack/react-start";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
 
-// Dynamic imports alone still let the production bundler share browser code with React.
 const loadDiagramConversion = createClientOnlyFn(() => import("./diagram-conversion"));
 
-/** Serializable scene boundary for conversion, editing, future storage and snapshot export. */
 export type DiagramScene = {
   elements: readonly ExcalidrawElement[];
   appState: Partial<AppState>;
@@ -22,7 +20,6 @@ export type DiagramRecord = {
 type SceneRow = DiagramRecord & { question_id: string; diagram_id: string; revision: string };
 type Transport = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-/** Separately persisted scenes; writes are serialized and explicit flushes propagate failures. */
 export class DiagramSceneStore {
   readonly roundId: string;
   private transport: Transport | undefined;
@@ -66,7 +63,6 @@ export class DiagramSceneStore {
       if (drafts.length) localStorage.setItem(`grill-diagram-draft:${this.roundId}`, JSON.stringify(drafts));
       else localStorage.removeItem(`grill-diagram-draft:${this.roundId}`);
     } catch {
-      /* The server remains the durable authority if browser storage is full. */
     }
   }
   private emit() {
@@ -253,7 +249,6 @@ export class DiagramSceneStore {
   }
 }
 
-/** Keep viewport and meaningful canvas/export settings, excluding selections and live collaborators. */
 export function sceneAppState(state: Partial<AppState>): Partial<AppState> {
   const {
     scrollX,

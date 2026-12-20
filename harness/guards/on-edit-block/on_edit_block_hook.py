@@ -1,27 +1,4 @@
 #!/usr/bin/env python3
-"""
-Claude Code / ChatGPT PreToolUse hook: on-edit-block.
-
-Fires before native edits and recognized shell writes. When the file being edited matches a
-gitignore-style pattern from an `on-edit-block.toml` file, the hook denies
-the edit until the agent has read the file(s) the rule maps to (a style
-guide, conventions doc, ...) that session.
-
-Its TOML schema is shared with the sibling path guards: ordered `[[rules]]`
-contain `patterns` and either `require` or `exclude = true`.
-
-How a required file counts as "read":
-- successful observed reads cover its complete current contents, or
-- the hook already injected its full contents into a denial message this
-  session (recorded in a per-session marker file in the temp dir).
-  Guidance too large to inline stays blocked until completely read.
-
-Denials are returned as PreToolUse JSON with permissionDecision "deny";
-malformed input and non-matching tools/paths always exit 0 silently.
-
-User rules load from `~/.harness/guards/`, then project rules from
-`.harness/guards/`; later rules can override earlier ones.
-"""
 from __future__ import annotations
 
 import json
@@ -34,7 +11,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-# Installed beside hooks; the source checkout keeps internal dependencies separate.
 _common_source = Path(__file__).resolve().parents[2] / "internal" / "path-guard-common"
 if Path(__file__).resolve().parent.parent.name == "guards" and _common_source.is_dir():
     sys.path.insert(0, str(_common_source))
@@ -44,7 +20,6 @@ PROVIDER = "chatgpt" if "--chatgpt" in sys.argv else "claude"
 
 RULES_NAME = "on-edit-block.toml"
 
-# Hook output strings are capped by Claude Code; stay under the limit.
 MESSAGE_LIMIT = 1800 if PROVIDER == "chatgpt" else 10000
 
 
@@ -53,21 +28,13 @@ class Rule:
     __slots__ = ("negated", "pattern", "files")
 
     def __init__(self, negated: bool, pattern: re.Pattern[str], files: tuple[str, ...]) -> None:
-        self.negated = negated        # True for `!<pattern>` lines
-        self.pattern = pattern        # compiled regex over a project-relative path
-        self.files = files            # tuple of required files (empty for negations)
+        self.negated = negated
+        self.pattern = pattern
+        self.files = files
 
 
 
 def compile_pattern(pattern: str) -> re.Pattern[str] | None:
-    """Compile one gitignore-style pattern to a regex, or None if unusable.
-
-    Supported: `*` (within a segment), `?` (one char in a segment), `**`
-    (any number of segments), a leading `/` and trailing `/` (directory:
-    matches the directory itself and anything under it). A pattern with a
-    slash is anchored at the project root; one without matches the basename
-    at any depth.
-    """
     pattern = pattern.strip().strip("\r")
     if pattern.startswith("/"):
         pattern = pattern[1:]
@@ -84,13 +51,13 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
             full_segment = i == 0 or pattern[i - 1] == "/"
             after = pattern[i + 2:i + 3]
             if full_segment and after == "/":
-                out.append("(?:[^/]+/)*")   # "**/" matches zero or more segments
+                out.append("(?:[^/]+/)*")
                 i += 3
             elif full_segment and i + 2 == n:
-                out.append(".*")            # trailing "/**": everything below
+                out.append(".*")
                 i += 2
             else:
-                out.append("[^/]*")         # "**" inside a segment acts like "*"
+                out.append("[^/]*")
                 i += 2
         elif pattern[i] == "*":
             out.append("[^/]*")
@@ -110,7 +77,6 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
 
 
 def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
-    """Parse TOML into ordered path rules and configuration error lines."""
     rules: list[Rule] = []
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
@@ -140,11 +106,6 @@ def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
 
 
 def matching_files(rules: list[Rule], rel_path: str) -> list[str]:
-    """Required files for *rel_path*, honouring rule order and `!` lines.
-
-    A matching `->` rule adds its files; a matching `!` rule clears
-    everything matched so far, and later rules can add again.
-    """
     found: list[str] = []
     seen: set[str] = set()
     for rule in rules:
@@ -162,7 +123,6 @@ def matching_files(rules: list[Rule], rel_path: str) -> list[str]:
 
 
 def project_root() -> Path:
-    """The project being worked on: CLAUDE_PROJECT_DIR, else the cwd."""
     root = os.environ.get("CLAUDE_PROJECT_DIR") if PROVIDER == "claude" else None
     return Path(root) if root else Path.cwd()
 
@@ -180,8 +140,6 @@ def display_path(path: Path, root: Path) -> str:
 
 
 def marker_path(payload: dict[str, Any]) -> Path | None:
-    """Per-session marker in the temp dir; None when the session can't be
-    identified (hook then simply can't remember deliveries)."""
     session_id = payload.get("session_id") or ""
     safe = "".join(c for c in session_id if c.isalnum() or c in "-_")
     if not safe:
@@ -205,7 +163,7 @@ def mark_delivered(marker: Path | None, files: Iterable[str]) -> None:
         delivered = sorted(load_delivered(marker) | set(files))
         marker.write_text("\n".join(delivered) + "\n", encoding="utf-8")
     except (OSError, UnicodeError):
-        pass  # best-effort; worst case a file blocks again this session
+        pass
 
 
 
@@ -214,12 +172,6 @@ def emit(output: dict[str, Any]) -> None:
 
 
 def build_deny_message(rel_path: str, missing: list[tuple[str, str]]) -> str:
-    """Denial reason for the unread *missing* files [(path, content), ...].
-
-    Contents are inlined in model order while the message stays under the
-    hook output cap; files that don't fit are listed with an instruction to
-    read them instead -- never a truncated dump.
-    """
     def render(injected: list[tuple[str, str]], not_injected: list[tuple[str, str]]) -> str:
         lines = [f"Editing `{rel_path}` blocked: read the required file(s) first (see `{RULES_NAME}`)."]
         for path, _ in injected:
@@ -238,7 +190,6 @@ def build_deny_message(rel_path: str, missing: list[tuple[str, str]]) -> str:
         message = render(injected, not_injected)
         if len(message) <= MESSAGE_LIMIT:
             return message
-        # Over the cap: stop injecting the largest content and try again.
         injected.remove(max(injected, key=lambda item: len(item[1])))
     return render([], missing)
 
@@ -257,7 +208,6 @@ def main() -> int:
     if not isinstance(tool_input, dict):
         return 0
     root = project_root().resolve()
-    # Keep policy lookup at the project root while shell paths follow the call's cwd.
     tool_input = dict(tool_input)
     if event.get("cwd"):
         tool_input.setdefault("cwd", event["cwd"])
@@ -271,7 +221,6 @@ def main() -> int:
         return 0
     rel_path = ", ".join(paths)
 
-    # Bundled defaults, then shared user and project rules.
     sources, seen_paths = [], set()
     for candidate in (
         Path(__file__).with_name(RULES_NAME),
@@ -301,9 +250,6 @@ def main() -> int:
 
     required = list(dict.fromkeys(f for path in paths for f in matching_files(all_rules, path)))
 
-    # Required files that don't exist on disk can never be read: don't block
-    # on them (that would deadlock the edit), but report them -- per session,
-    # the same way deliveries are reported once.
     readable, unreadable = [], []
     for required_file in required:
         try:
@@ -330,8 +276,6 @@ def main() -> int:
     missing = [(f, c) for f, c in readable if f not in already]
 
     if not missing:
-        # All required files were read (or already injected): allow the edit,
-        # but still surface config problems from the rules file(s).
         if notes:
             mark_delivered(marker, fresh_unreadable)
             emit({"additionalContext": " ".join(notes)})

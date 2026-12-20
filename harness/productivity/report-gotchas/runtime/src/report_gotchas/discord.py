@@ -1,4 +1,3 @@
-"""Synchronous Discord webhook delivery without local report storage."""
 
 from __future__ import annotations
 

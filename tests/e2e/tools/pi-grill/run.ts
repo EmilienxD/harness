@@ -13,7 +13,6 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect 
 const question = (id: string, html: string) => ({ id, question: "Fixture decision", explanation_html: html, recommendation: "A", options: [{ letter: "A", label: "Keep", detail: "Preserve fixture behavior" }, { letter: "B", label: "Change", detail: "Change fixture behavior" }] });
 const contentText = (content: any): string => typeof content === "string" ? content : (content ?? []).map((block: any) => block.text ?? "").join("\n");
 
-/** Exercise installed Pi against an older hosted service without writing any board data. */
 export async function runPiGrillAdmission(origin: string, code: string) {
   const fixture = await createPiFixture({ scenarioCatalogHash: "pi-grill-admission-v1", transition: () => { throw new OpenAiProtocolError("$.input", "admission must prevent inference", "pi-grill-admission"); } });
   try {
@@ -38,7 +37,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
   const transition = (request: OpenAiResponsesRequest): OpenAiScenarioResponse => {
     const reject = (detail: string): never => { throw new OpenAiProtocolError("$.input", detail, "pi-grill"); };
     if (request.model !== "pi-e2e") reject("unknown model");
-    // Route from the newest actual user input, ignoring additive package context.
     const users = request.input.filter((item) => item.role === "user" && (contentText(item.content).includes(marker) || answerPayloads.has(contentText(item.content))));
     const user = users.at(-1);
     if (!user) reject("unknown grilling route");
@@ -53,7 +51,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
     const invalid = userText.includes("[E2E:invalid-round]");
     let steps: Array<{ path: string; content: string }>;
     if (answer) {
-      // Compile only queued answers; compare structured effect, not agent instruction text.
       const answers = userText.split("\n").filter((line) => line.startsWith("- Q"));
       steps = [{ path: "cloud-answer.txt", content: answers.join("\n") + "\n" }];
     } else {
@@ -127,7 +124,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
       const recovered = await api(`sessions/pi/${sessionId}`);
       assert.equal(recovered.rounds.length, 1);
       assert.equal(fixture.assertions().inferenceRequests, 5);
-      // Navigate behind the successful retry receipt, then restart before the model sees confirmation.
       assert.equal((await rpc.prompt("/e2e-grill-recovered-tree")).status, "handled");
       assert.equal((await rpc.prompt("/e2e-grill-reload")).status, "handled");
       const confirmationTurn = `${marker} [E2E:publication-confirmation]`;
@@ -140,7 +136,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
       const repeatedMessages = ((await rpc.request("get_messages")).data as any).messages.filter((message: any) => message.role === "custom" && message.customType === "harness-grill-context" && message.details?.publicationRoundId === recovered.rounds[0].id);
       assert.equal(repeatedMessages.length, 1);
       assert.equal(fixture.assertions().inferenceRequests, 7);
-      // Queue another publication, then abandon its ancestry before the service returns.
       board.setFailCommit(true);
       assert.equal((await rpc.prompt(`/grill-me-in-cloud ${marker} [E2E:queued-branch]`)).status, "success");
       assert.equal(fixture.assertions().inferenceRequests, 10);
@@ -166,7 +161,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
     assert.equal(image.status, 200);
     assert.equal(await image.text(), svg);
     if (options.mode === "json") {
-      // JSON exits after settlement; resume the exact saved native session in RPC for delivery.
       await rpc.close();
     }
     const receiver = options.mode === "json" ? fixture.rpc({ sessionId, timeoutMs: 120_000 }) : rpc;
@@ -190,7 +184,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
     await waitFor(async () => fixture.assertions().inferenceRequests === 5 + offset, "answer settlement");
     await waitFor(async () => ((await receiver.request("get_state")).data as any)?.isStreaming === false, "native idle state");
     if (options.faults && board) {
-      // While the first owner is disconnected, a second relay still cannot obtain its claimed answer.
       const rival = await api("aboard/sync", "POST", { instance_id: `e2e-rival-${randomUUID()}`, sessions: [{ provider: "pi", session_id: sessionId, active_round_id: roundId, accepting: true }], acknowledgements: [] });
       assert.equal(rival.deliveries.length, 0);
       await waitFor(async () => { const files = await import("node:fs/promises").then(({ readdir }) => readdir(join(fixture.workspace.env.HARNESS_STATE_DIR!, "grill", "pi-relay"))); return files.some((name) => name.endsWith(".json")); }, "durable journal");
@@ -206,7 +199,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
     assert.equal(messages.length, 1);
     const receipt = persisted.find((entry: any) => entry.type === "custom" && entry.customType === "harness-grill-cloud-v1" && entry.data?.deliveryId === delivery.id);
     assert.equal(receipt?.data.userEntryId, messages[0].id);
-    // A separately reviewed send with identical answers must create its own user entry.
     const { snapshot: resendSnapshot } = await api(`rounds/${roundId}/prompt-snapshots`, "POST", { reason: "aboard", expected_prompt: preview.prompt });
     const { delivery: resend } = await api(`prompt-snapshots/${resendSnapshot.id}/deliveries`, "POST", {});
     await waitFor(async () => (await api(`deliveries/${resend.id}`)).delivery.status === "submitted-to-terminal", "identical answer resend");
@@ -219,7 +211,6 @@ export async function runPiGrill(options: { scope: "project" | "user"; mode?: "r
     assert.equal(contentText(resentMessage.message.content), resendSnapshot.prompt);
     await rivalRpc?.close();
     assert.equal(fixture.assertions().inferenceRequests, 7 + offset);
-    // A competing relay must not claim or submit an already confirmed answer.
     const competing = await api("aboard/sync", "POST", { instance_id: `e2e-competing-${randomUUID()}`, sessions: [{ provider: "pi", session_id: sessionId }], acknowledgements: [] });
     assert.equal(competing.deliveries.length, 0);
     assert.equal((await receiver.prompt("/e2e-grill-reload")).status, "handled");

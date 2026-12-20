@@ -5,7 +5,6 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 export interface ScaffoldOptions {
   readonly projectRoot: string;
   readonly assetRoot: string;
-  /** Absent unless Claude Code itself is installed and has an explicit setting. */
   readonly autoCompactEnabled?: boolean;
 }
 
@@ -200,16 +199,12 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
       const current = await readFile(destination, "utf8");
       const previousAsset = previous.assets[path];
       if (current === content) {
-        // Already current.
         installedAsset = { sourceHash };
       } else if (previousAsset !== undefined && hash(current) === previousAsset.sourceHash) {
         await writeFile(destination, content, "utf8"); updated.push(path);
         installedAsset = { sourceHash };
       } else {
         preserved.push(path);
-        // Keep the last version known to have been installed. Recording the
-        // new source here would make a preserved old version look user-edited
-        // forever, even if the user later restored that installed version.
         installedAsset = previousAsset;
       }
     }
@@ -218,7 +213,6 @@ export async function scaffoldProject(options: ScaffoldOptions): Promise<Scaffol
 
   for (const [path, previousAsset] of Object.entries(previous.assets)) {
     if (currentPaths.has(path)) continue;
-    // Legacy Codex hook ownership is retired by migrateLegacyCodexHooks.
     if (path === CODEX_HOOKS_PATH) continue;
     const destination = join(projectRoot, ...path.split("/"));
     if (!await exists(destination)) continue;

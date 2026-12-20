@@ -1,5 +1,3 @@
-// Real installed Pi SDK and Markdown integration, without inference or personal state.
-// node tests/unit/polished_code_blocks_host.mjs <pi package directory> [extension entry]
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,8 +19,6 @@ try {
   const source = "Before\n\n```typescript\nconst answer = 42;\n```\n\nAfter";
   const md = new tui.Markdown(source, 0, 0, sdk.getMarkdownTheme());
   const stock = md.render(50);
-  // Keep the real extension/renderer and loader; replace only the clipboard
-  // boundary so acceptance checks never overwrite the developer's clipboard.
   const entry = path.resolve(process.argv[3] ?? "harness/productivity/polished-code-blocks/pi/extension.ts");
   const fixture = path.join(dir, "extension");
   await mkdir(fixture);
@@ -90,8 +86,6 @@ try {
     component.invalidate();
     assert(clean(component.render(40)).includes("╭"), "nested and streaming blocks receive frames");
   }
-  // A live component's cached rendering must switch back exactly, and reload
-  // must not stack adapters. Use the registered command through the real runner.
   const commands = session.extensionRunner.getRegisteredCommands();
   const command = commands.find(command => command.name === "code-blocks");
   assert(command);

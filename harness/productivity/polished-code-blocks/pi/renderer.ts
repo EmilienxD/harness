@@ -41,7 +41,6 @@ type Patch = { enabled: boolean; revision: number; sources: BlockSource[] };
 const KEY = Symbol.for("harness:polished-code-blocks:pi-1.2:copy-1");
 
 export function renderCodeBlock(token: Token, width: number, theme: MarkdownTheme, number?: number): string[] {
-  // At very narrow widths, decorations would leave no room for code.
   if (width < 5) {
     return token.text.split("\n").flatMap(line => wrapTextWithAnsi(theme.codeBlock(line), Math.max(1, width)));
   }
@@ -64,8 +63,6 @@ export function renderCodeBlock(token: Token, width: number, theme: MarkdownThem
 export function installRenderer(): Patch {
   const registry = globalThis as typeof globalThis & { [KEY]?: Patch };
   if (registry[KEY]) return registry[KEY];
-  // Pi 1.2.0 has no public code-block renderer hook. Keep the adapter confined
-  // to this seam; all parsing, nesting, streaming and inline rendering stay native.
   const prototype = Markdown.prototype as unknown as Renderer;
   if (typeof prototype.renderToken !== "function" || typeof prototype.render !== "function") {
     throw new Error("Unsupported Pi Markdown renderer (verified with Pi 1.2.0).");
@@ -76,8 +73,6 @@ export function installRenderer(): Patch {
   const revisions = new WeakMap<Renderer, number>();
   const positions = new WeakMap<Renderer, { next: number | undefined }>();
   let active: { key: string; used: Set<BlockSource> } | undefined;
-  // Scope lookup by assistant message so identical snippets in different replies
-  // receive different numbers. The Markdown seam alone has no message identity.
   const assistantPrototype = AssistantMessageComponent.prototype;
   const originalAssistantRender = assistantPrototype.render;
   assistantPrototype.render = function (width) {

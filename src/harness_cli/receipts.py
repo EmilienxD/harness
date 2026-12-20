@@ -1,4 +1,3 @@
-"""Durable ownership receipts for catalogue installations."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ OWNERSHIP_STATES = {"selected", "dependency", "retained"}
 
 
 def package_ownership(receipt: dict[str, Any]) -> str:
-    """Read current ownership, including receipts written before ownership states existed."""
     ownership = receipt.get("ownership")
     if ownership in OWNERSHIP_STATES:
         return ownership
@@ -34,7 +32,6 @@ def receipt_path() -> Path:
 
 @contextmanager
 def installation_lock(path: Path | None = None, *, timeout: float = 60) -> Iterator[None]:
-    """Exclude other installer processes that share this receipt store."""
     selected = path or receipt_path()
     selected.parent.mkdir(parents=True, exist_ok=True)
     lock_path = selected.with_name(f".{selected.name}.lock")

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Deny shell commands matched by the command-guard policy file."""
 
 from __future__ import annotations
 
@@ -15,7 +14,6 @@ CONFIG_NAME = "command-guard.toml"
 
 
 def _config_sources(root: Path) -> list[Path]:
-    """Bundled defaults, then shared user and project configuration."""
     personal = Path(os.environ.get("HARNESS_PI_SUPPORT_DIR", Path(__file__).parent)) / CONFIG_NAME
     candidates = [
         personal if personal.is_file() else Path(__file__).with_name(CONFIG_NAME),
@@ -74,10 +72,6 @@ MALFORMED_POLICY_MESSAGE = (
 
 
 def denial_reason(command: str, root: Path) -> str | None:
-    """Deny message for a command, or None when it is allowed.
-
-    A missing or malformed policy denies every command.
-    """
     try:
         rules = _rules(root)
     except (OSError, UnicodeError, re.error, tomllib.TOMLDecodeError, ValueError, KeyError):
@@ -120,8 +114,6 @@ def check_action() -> None:
         raise ValueError("shell action must contain a non-empty command")
 
     try:
-        # Codex launches hooks in the session directory; payload cwd can be a
-        # tool's workdir. Claude exposes its fixed launch root separately.
         configured_root = None if "--chatgpt" in sys.argv else os.environ.get("CLAUDE_PROJECT_DIR")
         root = Path(configured_root).resolve() if configured_root else Path.cwd().resolve()
     except (OSError, UnicodeError, ValueError):

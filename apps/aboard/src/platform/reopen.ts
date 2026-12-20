@@ -11,11 +11,9 @@ import {
   type ReopenCandidate,
 } from "../domain/activity.js";
 
-/** Why a recorded session cannot be reopened, as the user is told it. */
 export type UnresumableReason =
   "no-transcript" | "inspection-failed" | "execution-active";
 
-/** A candidate plus the answer to "would `--resume` actually find it?". */
 export interface ReopenOption {
   readonly candidate: ReopenCandidate;
   readonly resumable: boolean;
@@ -100,7 +98,6 @@ export class ReopenCoordinator {
       if (candidate.origin !== "live") return { candidate, resumable: true };
       try {
         const resumable = await this.options.isResumable(candidate.platform, candidate.sessionId, candidate.cwd, candidate.type);
-        // An open provider terminal can still be an empty TUI or contain only local commands.
         if (candidate.origin === "live" && !resumable) return undefined;
         return resumable ? { candidate, resumable } : { candidate, resumable, reason: "no-transcript" };
       } catch (error) {
@@ -112,7 +109,6 @@ export class ReopenCoordinator {
         };
       }
     };
-    // A native catalogue may contain hundreds of sessions. Bound provider processes and disk reads.
     const inspected: (ReopenOption | undefined)[] = [];
     for (let offset = 0; offset < candidates.length; offset += 4) {
       inspected.push(...await Promise.all(candidates.slice(offset, offset + 4).map(inspect)));
@@ -120,7 +116,6 @@ export class ReopenCoordinator {
     return inspected.filter((option): option is ReopenOption => option !== undefined);
   }
 
-  /** Reopens one candidate: focus if it is live, relaunch through `--resume` otherwise. */
   public async reopen(candidate: ReopenCandidate): Promise<ReopenOutcome> {
     const live = this.options.terminals.liveTerminalFor(candidate.agentId);
     if (live !== undefined) {
@@ -132,8 +127,6 @@ export class ReopenCoordinator {
     try {
       resumable = await this.options.isResumable(candidate.platform, candidate.sessionId, candidate.cwd, candidate.type);
     } catch (error) {
-      // A platform that cannot inspect the conversation has not told us the
-      // conversation is gone; say which of the two happened.
       return {
         action: "unresumable",
         candidate,
@@ -169,8 +162,6 @@ export class ReopenCoordinator {
     if (matching.length === 0) {
       return { action: "none", reason: "no-match", ...(selector === undefined ? {} : { selector }) };
     }
-    // Prefer one that can actually be reopened, but fall back to the newest
-    // match so the caller is told *why* it cannot rather than "no match".
     const chosen = matching.find((option) => option.resumable) ?? matching[0]!;
     return chosen.resumable
       ? this.reopen(chosen.candidate)
@@ -182,7 +173,6 @@ export class ReopenCoordinator {
         };
   }
 
-  /** Looks one candidate up by agent id, for a tree item or a command argument. */
   public async find(agentId: AgentId): Promise<ReopenOption | undefined> {
     return (await this.list()).find((option) => option.candidate.agentId === agentId);
   }

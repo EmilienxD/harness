@@ -1,6 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterMap } from "parse5";
 
-/** Match the publisher's srcset discovery, including data URLs containing commas. */
 function srcsetUrls(value: string): string[] {
   const urls: string[] = [];
   let index = 0;
@@ -17,7 +16,6 @@ function srcsetUrls(value: string): string[] {
   return urls;
 }
 
-/** Local URLs live in HTML attributes so commit can rewrite them before init_js reads the DOM. */
 export function localAssetReferences(html: string): string[] {
   const references = new Set<string>();
   function visit(node: DefaultTreeAdapterMap["node"]) {

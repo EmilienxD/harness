@@ -152,14 +152,12 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     const original = await clipboardScene(page, editor);
     expect(original.elements.filter((element) => element.type === "rectangle")).toHaveLength(2);
     expect(original.elements.filter((element) => element.type === "arrow")).toHaveLength(1);
-    // Move the native selection; the board's ArrowRight shortcut must stay out of the editor.
     await page.keyboard.press("ArrowRight");
     const moved = await clipboardScene(page, editor);
     expect(moved.elements[0]!.x).toBeGreaterThan(original.elements[0]!.x);
     await expect(card.getByRole("heading", { name: "Diagram question 1" })).toBeVisible();
     await page.keyboard.press("Escape");
     await editor.screenshot({ path: info.outputPath("before-rename.png") });
-    // Double-click the converted node's existing label in the native canvas.
     const nativeCanvas = editor.locator("canvas").last();
     const nativeBounds = await nativeCanvas.boundingBox();
     await nativeCanvas.dblclick({ position: { x: nativeBounds!.width / 2 - 75, y: nativeBounds!.height / 2 } });
@@ -176,7 +174,6 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await expect(page.getByLabel("Diagram feedback", { exact: true })).toHaveCount(0);
     await expect(page.getByLabel("Generated diagram feedback", { exact: true })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    // Add a native arrow using the editor tool and drag gesture.
     await page.keyboard.press("a");
     const canvasBox = await editor.locator(".excalidraw").boundingBox();
     await page.mouse.move(canvasBox!.x + 70, canvasBox!.y + 150);
@@ -187,7 +184,6 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     const connected = await clipboardScene(page, editor);
     expect(connected.elements.filter((element) => element.type === "arrow")).toHaveLength(2);
     await page.keyboard.press("Escape");
-    // Add a text annotation through the editor's actual tool and text input.
     await page.keyboard.press("t");
     await editor.locator(".excalidraw").click({ position: { x: 80, y: 290 } });
     await page.locator("textarea.excalidraw-wysiwyg").fill("Revised design");

@@ -24,7 +24,6 @@ export const HITL_ACCEPT_PROMPT = "Please commit all accepted changes now. [E2E:
 export const AUTO_RUN_FOLLOWUP_MARKER = "[E2E:auto-run-followup]";
 export const BEFORE_CONTENT = "harness e2e fixture: before\n";
 export const AFTER_CONTENT = "harness e2e fixture: after\n";
-/** No completion markup: a worker signals completion by committing. */
 export const FINAL_RESPONSE = "Fixture updated and verified.";
 export const WORKER_COMMIT_COMMAND = 'git add -A; git commit -m "Update deterministic fixture"';
 export const REVIEW_APPROVAL_COMMIT_COMMAND = 'git commit --allow-empty -m "Approve deterministic fixture"';

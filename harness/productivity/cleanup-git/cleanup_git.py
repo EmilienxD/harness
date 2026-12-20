@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Read-only Git cleanup facts for hooks and direct agent use."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -62,7 +61,6 @@ def collect(cwd: Path | None = None) -> dict:
             except FactError:
                 pass
     if target:
-        # Resolve once to make every comparison use the same observed snapshot.
         target_oid = attempt("git", "rev-parse", "--verify", "--end-of-options", f"{target}^{{commit}}")
         target_oid = target_oid.strip() if target_oid else None
     else:
@@ -171,10 +169,9 @@ def collect(cwd: Path | None = None) -> dict:
                 try:
                     change["modified_at"] = iso((path / name).lstat().st_mtime)
                 except OSError:
-                    pass  # Deleted files have no remaining mtime.
+                    pass
                 record["changes"].append(change)
             record["clean"] = not bool(status) if status is not None else None
-            # Only timestamp changed files; avoid scanning every tracked file.
             times = [change["modified_at"] for change in record["changes"] if change["modified_at"]]
             record["latest_file_change"] = max(times, default=None)
             markers = {"MERGE_HEAD": "merge", "CHERRY_PICK_HEAD": "cherry-pick",
@@ -255,7 +252,6 @@ def collect(cwd: Path | None = None) -> dict:
             query = urlencode({"state": "all", "per_page": 100, "head": f"{owner}:{branch['name']}"})
             for pr in pages(f"repos/{repository}/pulls?{query}"):
                 head = pr.get("head") or {}
-                # A fork with the same branch name is not evidence about this branch.
                 if (head.get("repo") or {}).get("full_name") != repository or head.get("ref") != branch["name"]:
                     continue
                 base = pr.get("base") or {}
@@ -342,9 +338,7 @@ def collect(cwd: Path | None = None) -> dict:
 
 
 def prepared_inventory(cwd: Path) -> str:
-    """Collect the shared prompt inventory without mutating Git or refreshing remote refs."""
     facts = collect(cwd)
-    # Preserve every branch/worktree; keep per-item file previews bounded.
     for checkout in facts["worktrees"]:
         for key in ("changes", "ignored"):
             checkout[f"{key}_omitted"] = max(0, checkout[f"{key}_count"] - 5)
@@ -355,7 +349,6 @@ def prepared_inventory(cwd: Path) -> str:
 
 
 def render_inventory(facts: dict) -> str:
-    """Render inventory types as TOON, with states in tables and keyed details."""
     def quoted(value: str) -> str:
         escapes = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
         return '"' + "".join(escapes.get(c, f"\\u{ord(c):04x}" if ord(c) < 32 else c)
@@ -416,7 +409,7 @@ def render_inventory(facts: dict) -> str:
     output = {}
     for name, value in facts.items():
         if name == "kind":
-            continue  # The title identifies the inventory.
+            continue
         if name not in {"branches", "worktrees"} or not value:
             output[name] = value
             continue

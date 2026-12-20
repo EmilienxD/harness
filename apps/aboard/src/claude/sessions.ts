@@ -26,7 +26,6 @@ export function isConversationRecord(line: string): boolean {
   const trimmed = line.trim();
   if (trimmed.length === 0) return false;
   let parsed: unknown;
-  // A transcript is appended to live; a torn final line is normal, not a fault.
   try { parsed = JSON.parse(trimmed) as unknown; } catch { return false; }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return false;
   return "uuid" in parsed && "parentUuid" in parsed;
@@ -40,7 +39,6 @@ export async function sessionIsResumable(
   return transcriptHoldsConversation(sessionTranscriptPath(sessionId, cwd, configDirectory));
 }
 
-/** Reads only display metadata from Claude's append-only conversation file. */
 export async function claudeSessionTitle(
   sessionId: SessionId,
   cwd: string,
@@ -60,7 +58,7 @@ export async function claudeSessionTitle(
           const parsed: unknown = JSON.parse(line);
           if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) continue;
           record = parsed as Record<string, unknown>;
-        } catch { continue; } // The last line may still be in flight.
+        } catch { continue; }
         if (record.sessionId !== sessionId) continue;
         if (record.type === "ai-title" && typeof record.aiTitle === "string") generated = displayTitle(record.aiTitle);
         if (record.type === "custom-title" && typeof record.customTitle === "string") named = displayTitle(record.customTitle);
@@ -101,15 +99,13 @@ export async function transcriptHoldsConversation(path: string): Promise<boolean
       for await (const line of lines) {
         try {
           if (isUserMessage(JSON.parse(line) as Record<string, unknown>)) return true;
-        } catch { /* The final line may still be in flight. */ }
+        } catch {  }
       }
       return false;
     } finally {
       lines.close();
     }
   } catch {
-    // Missing file, unreadable directory, a config layout aboard guessed wrong:
-    // all mean "start fresh under the same id", which is always safe.
     return false;
   } finally {
     stream.destroy();

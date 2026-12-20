@@ -1,4 +1,3 @@
-"""Read-only prerequisites for interactive replies; only the installer provisions resources."""
 from __future__ import annotations
 
 import json
@@ -11,11 +10,10 @@ from subagents_runtime.sessions import SessionError
 
 
 class ReplySupportUnavailable(SessionError):
-    """An interactive launch lacks its reply integration."""
+    pass
 
 
 def _write(path: Path, content: bytes) -> None:
-    """Atomically persist runtime state, never provider resources."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         temporary = Path(stream.name)
@@ -41,8 +39,6 @@ def available(cwd: Path, provider: str) -> bool:
 
         return pi_package_skill(cwd, "reply-to-agent", require_extensions=True) is not None
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude"))) if provider == "claude" else Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex")))
-    # Integration prerequisites belong to this launch root or user scope. Native skill
-    # discovery may walk ancestors, but that does not establish hooks at this cwd.
     skill_roots = (
         cwd / (".claude/skills" if provider == "claude" else ".agents/skills"),
         (home if provider == "claude" else Path.home() / ".agents") / "skills",
@@ -74,7 +70,6 @@ def available(cwd: Path, provider: str) -> bool:
 
 
 def _pi_pending_install(cwd: Path) -> bool:
-    """Allow Pi to hydrate an installer-managed package on native startup."""
     from subagents_runtime.roles import pi_agent_directory
 
     package_name = "harness-pi-subagents"
@@ -84,7 +79,6 @@ def _pi_pending_install(cwd: Path) -> bool:
             source = entry.get("source") if isinstance(entry, dict) else entry
             if not isinstance(source, str) or source.split("@", 1)[0] != f"npm:{package_name}":
                 continue
-            # Project declarations take precedence. Do not assume filtered resources load.
             if not source.startswith(prefix):
                 return False
             if isinstance(entry, dict) and (
@@ -101,7 +95,6 @@ def _pi_pending_install(cwd: Path) -> bool:
 
 
 def validate(cwd: Path, provider: str) -> None:
-    """Reject missing prerequisites before selecting or starting an execution backend."""
     try:
         if available(cwd, provider) or (provider == "pi" and _pi_pending_install(cwd)):
             return
@@ -116,7 +109,6 @@ def validate(cwd: Path, provider: str) -> None:
 
 
 def acknowledge(cwd: Path, provider: str) -> None:
-    """Called only by the loaded native integration, never the process launcher."""
     execution = os.environ.get("HARNESS_EXECUTION_ID")
     if not execution or os.environ.get("HARNESS_EXECUTION_MODE") != "interactive":
         return

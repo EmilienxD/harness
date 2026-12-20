@@ -1,4 +1,3 @@
-"""Versioned Pi path-guard operations using the shipped Python policy cores."""
 from __future__ import annotations
 
 import hashlib
@@ -59,7 +58,6 @@ def observed_reads(request: dict, root: Path) -> list[dict]:
             if count <= 0 or not request.get("text", "").startswith(delivered):
                 continue
         else:
-            # Full-file grants require a simple complete read and exact observed bytes.
             command = request["input"].get("command", "")
             if not common.shell_read_matches(command, request.get("text", ""), content):
                 continue
@@ -159,7 +157,6 @@ def evaluate(request: dict) -> dict:
             message = module.build_deny_message(triggers[0], available)
             notes.insert(0, message)
             response["block"] = True
-            # Only complete content actually included in the denial can authorize a retry.
             for path, content in available:
                 if f"\n\n--- {path} ---\n{content}" in message:
                     records.append({"kind": "delivered", "path": path, "package": package})

@@ -17,9 +17,6 @@ begin
 end;
 $$;
 
--- Native Pi validates its active round and can recover its own claim after a
--- reconnect. Aboard owns asynchronous terminal submission for every provider;
--- it advertises exact sessions and must receive each pending delivery only once.
 drop function public.grill_claim_deliveries(text, jsonb);
 create function public.grill_claim_deliveries(target_instance text, target_sessions jsonb, target_native_pi boolean)
 returns table(delivery_id uuid, provider text, session_id text, prompt text, round_id uuid)
@@ -54,11 +51,7 @@ grant execute on function public.grill_claim_deliveries(text,jsonb,boolean) to s
 revoke all on function public.grill_snapshot_diagrams(uuid,text,text,jsonb,jsonb,uuid) from public, anon, authenticated;
 grant execute on function public.grill_snapshot_diagrams(uuid,text,text,jsonb,jsonb,uuid) to service_role;
 
--- Gestures have separate delivery IDs; a snapshot can be intentionally retried or resent on Pi.
 drop index public.grill_pi_delivery_snapshot_unique;
--- Older Claude/Codex clients could have queued duplicates. Preserve the oldest claimed
--- delivery (or oldest pending one), retire other attempts visibly, and install the guard
--- under one lock so concurrent old clients cannot race index creation.
 do $$
 begin
   lock table public.grill_deliveries in share row exclusive mode;

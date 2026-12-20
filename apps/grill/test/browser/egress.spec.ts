@@ -104,7 +104,6 @@ test("large rounds and snapshot history do not grow idle polling, summaries or c
     expect((await sent.body()).byteLength).toBeLessThan(1_200);
     expect((await sent.json()).round.prompt_snapshots).toHaveLength(1);
 
-    // Measure the database response itself, not just the smaller Vercel API result.
     const summary = await database
       .from("grill_session_summaries")
       .select("*")
@@ -134,7 +133,6 @@ test("large rounds and snapshot history do not grow idle polling, summaries or c
     expect((await sync()).ok()).toBeTruthy();
     expect(await changes()).toEqual(online);
 
-    // Response sizes, including HTTP headers, leave a monthly budget for active work and assets.
     let idleWireBytes = 0;
     for (const [path, body] of [
       ["grill_board_changes", {}],
@@ -155,7 +153,6 @@ test("large rounds and snapshot history do not grow idle polling, summaries or c
       idleWireBytes +=
         bytes + Buffer.byteLength([...response.headers].map(([name, value]) => `${name}: ${value}\r\n`).join("")) + 32;
     }
-    // One visible board and one native relay at two-second intervals, continuously for 30 days.
     const monthlyIdleBytes = idleWireBytes * ((30 * 24 * 60 * 60) / 2);
     expect(monthlyIdleBytes).toBeLessThan(2_000_000_000);
     console.log(

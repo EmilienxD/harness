@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Remove Claude's Anthropic co-author trailer from a just-created HEAD commit.
-
-Use Git plumbing for the amend so the index and worktree remain untouched and
-the ref update fails atomically if another process has moved HEAD meanwhile.
-"""
 from __future__ import annotations
 
 import json
@@ -35,8 +30,6 @@ def git(repo: Path, *args: str, message: str | None = None,
 
 
 def clean_message(message: str) -> str:
-    # Restrict removal to the final trailer paragraph; quoted examples in the
-    # body and human co-authors are not attribution to remove.
     lines = message.rstrip("\n").split("\n")
     start = len(lines) - 1
     while start >= 0 and lines[start].strip():

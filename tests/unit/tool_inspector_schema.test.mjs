@@ -18,7 +18,6 @@ test("colors report structure and inline code using theme tokens without changin
   assert(!plain.includes("<mdCode>"));
 });
 
-// Native Node 24 TypeScript stripping; no Pi installation needed for converter tests.
 test("formats field presence, descriptions, falsy defaults and constraints", () => {
   const text = formatSchema({ type: "object", required: ["path"], additionalProperties: false, properties: {
     path: { type: "string", description: "File to read.", minLength: 1 },

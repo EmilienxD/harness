@@ -229,8 +229,6 @@ class ChatGPTAdapter(ProviderAdapter):
     default_command = ("codex",)
     supported_options = frozenset({"settings"})
     settings_flags = frozenset({"-c", "--config"})
-    # Unknown options conservatively consume their next argument. Only these
-    # options can precede a positional prompt without an intervening value.
     boolean_flags = frozenset({
         "--search", "--full-auto", "--dangerously-bypass-approvals-and-sandbox",
         "--dangerously-bypass-hook-trust", "--yolo", "--oss", "--no-alt-screen",
@@ -241,7 +239,6 @@ class ChatGPTAdapter(ProviderAdapter):
     })
 
     def _prompt_arguments(self, arguments: Sequence[str]) -> list[str]:
-        """Adapt prompt operands without rewriting provider options or IDs."""
         normalized = list(arguments)
         operands = []
         after_separator = False
@@ -258,13 +255,12 @@ class ChatGPTAdapter(ProviderAdapter):
                 skip_value = not attached and "=" not in argument and argument not in self.boolean_flags
             else:
                 operands.append(index)
-        # These are the provider commands that accept a user prompt.
         if operands and arguments[operands[0]] in {"exec", "e", "resume", "fork", "review"}:
             command = arguments[operands.pop(0)]
             if operands and command in {"exec", "e"} and arguments[operands[0]] in {"resume", "fork", "review"}:
                 command = arguments[operands.pop(0)]
             if command in {"resume", "fork"} and "--last" not in arguments and operands:
-                operands.pop(0)  # The conversation ID is a separate operand.
+                operands.pop(0)
         elif operands and arguments[operands[0]] in {
             "app-server", "remote-control", "app", "debug", "apply", "a", "archive",
             "unarchive", "delete", "cloud", "completion", "doctor", "features",

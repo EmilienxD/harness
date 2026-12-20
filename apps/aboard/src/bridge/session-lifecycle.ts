@@ -10,7 +10,6 @@ export type LockMarkerProbe = (lockFile: string) => boolean;
 export interface SessionRegistration {
   readonly agentId: AgentId;
   readonly sessionId: SessionId;
-  /** Marker path owned by the launch wrapper; removed when the agent child exits. */
   readonly lockFile: string;
 }
 
@@ -28,12 +27,10 @@ export interface ProcessEndedObservation {
 
 export interface SessionProcessMonitorOptions {
   readonly probe: LockMarkerProbe;
-  /** Injected timers keep tests deterministic and deactivation explicit. */
   readonly setInterval?: (callback: () => void, intervalMs: number) => unknown;
   readonly clearInterval?: (handle: unknown) => void;
   readonly setTimeout?: (callback: () => void, delayMs: number) => unknown;
   readonly onProcessEnded?: (observation: ProcessEndedObservation) => void;
-  /** Trace of tracking changes and observed deaths; never per-sweep, which would flood the log. */
   readonly debug?: (message: string) => void;
 }
 
@@ -41,9 +38,7 @@ const EXIT_CONFIRMATION_DELAYS_MS = [50, 150, 400, 1_000, 2_500] as const;
 
 interface WatchedSession {
   readonly registration: SessionRegistration;
-  /** A normalized start observation has proved a session exists. */
   proven: boolean;
-  /** The wrapper's marker has been observed at least once. */
   appeared: boolean;
 }
 
@@ -60,7 +55,6 @@ export class SessionProcessMonitor {
     this.stop();
     const set = this.#options.setInterval ?? ((callback: () => void, ms: number) => setInterval(callback, ms));
     this.#timer = set(() => this.poll(), intervalMs);
-    // The poll timer must not keep the process alive on deactivation.
     if (typeof this.#timer === "object" && this.#timer !== null && "unref" in this.#timer) {
       (this.#timer as { unref(): void }).unref();
     }
@@ -78,7 +72,6 @@ export class SessionProcessMonitor {
     this.#watched.set(registration.agentId, { registration, proven: false, appeared: false });
   }
 
-  /** Promote a launch to a proven session, or start watching one directly. */
   public track(registration: SessionRegistration): void {
     this.#options.debug?.(`track agent=${registration.agentId} lock=${registration.lockFile}`);
     const existing = this.#watched.get(registration.agentId);
@@ -89,7 +82,6 @@ export class SessionProcessMonitor {
     });
   }
 
-  /** Forget the agent without reporting a death (settlement already happened). */
   public untrack(agentId: AgentId): void {
     this.#watched.delete(agentId);
   }
@@ -108,7 +100,6 @@ export class SessionProcessMonitor {
     return this.#options.probe(watched.registration.lockFile) ? "live" : "missing";
   }
 
-  /** One sweep; public so a marker watch or terminal close can flush deaths eagerly. */
   public poll(): void {
     for (const watched of [...this.#watched.values()]) {
       const { registration } = watched;
@@ -143,10 +134,8 @@ export interface SessionLifecycleServiceOptions {
   readonly fleet: FleetRegistry;
   readonly monitor: SessionProcessMonitor;
   readonly settlement: SessionEndSettlement;
-  /** The wrapper's marker path for an agent; launch-time state the hook knows nothing about. */
   readonly lockPathFor: (agentId: AgentId) => string;
   readonly onSessionStarted?: (observation: SessionStartObservation) => void;
-  /** Injected timers keep the `/resume` grace window deterministic in tests. */
   readonly setTimeout?: (callback: () => void, delayMs: number) => unknown;
   readonly clearTimeout?: (handle: unknown) => void;
   readonly resumeGraceMs?: number;
@@ -159,7 +148,6 @@ export class SessionLifecycleService {
 
   public constructor(private readonly options: SessionLifecycleServiceOptions) {}
 
-  /** A normalized start is proof-of-life and registers the process marker for polling. */
   public sessionStarted(observation: SessionStartObservation): boolean {
     const pending = this.#pendingResume.get(observation.agentId);
     if (pending !== undefined) {
@@ -186,7 +174,6 @@ export class SessionLifecycleService {
     return this.#settle(observation.agentId, observation.sessionId, "clear");
   }
 
-  /** Drop pending grace timers so deactivation leaves nothing scheduled. */
   public dispose(): void {
     for (const agentId of [...this.#pendingResume.keys()]) this.#cancelPendingResume(agentId);
   }
@@ -197,8 +184,6 @@ export class SessionLifecycleService {
     const schedule = this.options.setTimeout ?? ((callback: () => void, ms: number) => setTimeout(callback, ms));
     let timer: unknown;
     timer = schedule(() => {
-      // Only the window still on record may settle: a cancelled or superseded
-      // one must stay inert even if its timer somehow fires.
       if (this.#pendingResume.get(observation.agentId)?.timer !== timer) return;
       this.#pendingResume.delete(observation.agentId);
       this.#settle(observation.agentId, observation.sessionId, "resume");
@@ -233,10 +218,8 @@ export class SessionLifecycleService {
 }
 
 export interface SessionStartupProof {
-  /** Resolves when the selected platform reports the session live; rejects on timeout. */
   awaitStarted(agentId: AgentId, sessionId: SessionId, timeoutMs: number): Promise<SessionStartObservation>;
   cancel(agentId: AgentId): void;
-  /** Called after normalized lifecycle ingress; returns false for stale/unknown ids. */
   discharge(observation: SessionStartObservation, expectedSessionId?: SessionId): boolean;
 }
 
@@ -284,7 +267,6 @@ export class SessionStartupProofs implements SessionStartupProof {
     });
   }
 
-  /** Called after normalized lifecycle ingress; returns false for stale/unknown ids. */
   public discharge(observation: SessionStartObservation, expectedSessionId: SessionId = observation.sessionId): boolean {
     const pending = this.#pending.get(observation.agentId);
     if (pending === undefined || pending.sessionId !== expectedSessionId) return false;

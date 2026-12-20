@@ -1,4 +1,3 @@
-"""Structural contracts for first-party tool payloads."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ def has_payload_files(directory: Path) -> bool:
 
 
 def hook_sources(tool) -> list[str]:
-    """Package-relative Python sources the manifest installs into ``hooks/``."""
     return [
         str(spec.src).replace("\\", "/")
         for spec in tool.files
@@ -39,8 +37,6 @@ def handler_text(handler: dict) -> str:
     return " ".join([str(handler.get("command", "")), *map(str, handler.get("args", []))])
 
 
-# A tool's hook is either a payload script the installer copies into `hooks/`
-# or a `harness-<tool>-hook` console script from its own runtime package.
 CONSOLE_SCRIPT = re.compile(r"(?<![\w-])harness-[a-z0-9-]+-hook(?![\w-])")
 
 
@@ -49,12 +45,6 @@ def invokes_a_hook(text: str, payloads: set[str]) -> bool:
 
 
 def test_every_hook_payload_is_one_provider_neutral_file_named_for_its_tool():
-    """Hook entry scripts live at the package root and are shared by providers.
-
-    Runtime modules installed under ``hooks/`` are support files, not hook
-    entry scripts. A script selects its provider from the installer-written
-    flag, so there is never a provider-specific copy of the entry point.
-    """
     for tool in discover().values():
         expected = tool.name.replace("-", "_") + "_hook.py"
         sources = hook_sources(tool)
@@ -68,15 +58,12 @@ def test_every_hook_payload_is_one_provider_neutral_file_named_for_its_tool():
                 f"{tool.name}: hook payload '{src}' names a product"
             )
 
-        # A tool either ships its own hook script or wires a runtime console
-        # script; the ones that ship a script ship exactly one.
         assert entry_points in ([], [expected]), (
             f"{tool.name}: hook entry points must be exactly [{expected}], not {entry_points}"
         )
 
 
 def test_every_installed_hook_command_passes_its_provider_flag():
-    """Payload scripts and runtime console scripts are wired the same way."""
     checked = 0
     for tool in discover().values():
         payloads = set(hook_sources(tool))
@@ -94,7 +81,6 @@ def test_every_installed_hook_command_passes_its_provider_flag():
 
 
 def test_no_fragment_still_passes_a_provider_as_a_bare_word():
-    """The positional form the runtime hooks used to take is gone."""
     for tool in discover().values():
         payloads = set(hook_sources(tool))
         for fragment in tool.platform_fragments.values():

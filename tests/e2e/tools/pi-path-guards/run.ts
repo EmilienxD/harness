@@ -48,7 +48,6 @@ export async function runPiPathGuardJourney(packageName: PathGuard, mode: "json"
     assert.equal(await readFile(join(project, "target.txt"), "utf8"), packageName === "on-read-reminder" ? "before\n" : "after\n");
     assert.equal(fixture.assertions().inferenceRequests, steps.length + 1);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
-    // Native read structured output survives additive guidance.
     if (packageName === "on-read-reminder") assert.equal((ends[0]!.result as { structuredContent: unknown }).structuredContent, "before\n");
     await runFixtureInstaller(fixture.workspace, "uninstall", [packageName], { scope });
     await assert.rejects(access(join(platformRoot, `npm/node_modules/harness-pi-${packageName}`, "extensions", `.harness-${packageName}`, "index.ts")));
@@ -74,7 +73,6 @@ export async function runPiPartialReadJourney(mode: "json" | "rpc") {
     project = fixture.workspace.projectRoot;
     await runFixtureInstaller(fixture.workspace, "install", ["on-edit-block"]);
     await writeFile(join(project, ".harness", "guards", "on-edit-block.toml"), 'version = 1\n[[rules]]\npatterns = ["blocked.txt"]\nrequire = ["guide.md"]\n');
-    // Too large to inline in a denial, small enough for a complete native read.
     await writeFile(join(project, "guide.md"), "first line\n" + "conventions\n".repeat(1200));
     const run = mode === "json" ? await fixture.runJson({ prompt: marker }) : await fixture.rpc().prompt(marker);
     assert.equal(run.status, "success", JSON.stringify(fixture.assertions()));
@@ -122,7 +120,6 @@ export async function runPiGuardStateJourney() {
     assert.equal(await readFile(join(project, "blocked.txt"), "utf8"), "after\n");
     assert.equal(fixture.assertions().inferenceRequests, 4);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
-    // A coupled bridge survives removal of one dependent, then disappears with the last one.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["on-edit-block"]);
     await access(join(project, ".pi", "npm/node_modules/harness-pi-pi-transport", "harness", "pi-transport", "transport.ts"));
     await runFixtureInstaller(fixture.workspace, "uninstall", ["on-edit-reminder", "on-read-reminder"]);

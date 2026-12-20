@@ -1,12 +1,3 @@
-"""Tests for the redirect-subagents hook and its shared io module.
-
-The hook runs as a standalone script inside `.claude/hooks/`, dispatching on
-the event that fired it, so it's imported by path like the other harness hook
-tests. Everything that would
-touch a real provider (clauder, claude, the network) is stubbed or pointed at
-tmp_path; what is pinned down is the decision logic: what gets redirected or
-deferred, what gets built, and what results look like when they come back.
-"""
 import json
 import sys
 import time
@@ -28,7 +19,6 @@ import redirect_subagents_hook as hook  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch, tmp_path):
-    """No inherited configuration; state and home live in tmp_path."""
     for name in ("REDIRECT_SUBAGENTS_CLAUDER_BIN", "REDIRECT_SUBAGENTS_BACKEND", "LOG_LEVEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(
@@ -40,7 +30,6 @@ def clean_env(monkeypatch, tmp_path):
 
 
 def run_hook(event, payload):
-    """Fire the hook for one event, returning (exit_code, parsed stdout)."""
     import io
 
     old_stdin, old_stdout, old_argv = sys.stdin, sys.stdout, sys.argv
@@ -94,8 +83,6 @@ def write_project_config(tmp_path, data):
 
 
 def make_finished_job(tmp_path, job_id, session_id, text, existing=False):
-    """Write a job's on-disk state as a finished one. `existing` marks a job
-    directory that is already there (a running job crossing the line)."""
     d = tmp_path / rs_io.JOBS_REL / job_id
     d.mkdir(parents=True, exist_ok=existing)
     (d / "stdout.log").write_bytes(text.encode("utf-8"))
@@ -130,14 +117,11 @@ def test_build_cmd_full_entry():
 
 
 def test_build_cmd_unset_fields_drop():
-    """A field the entry leaves out takes its flag with it."""
     cmd = rs_io.build_cmd({"profile": "myprofile"}, "p", "Explore")
     assert cmd == ["clauder", "run", "myprofile", "-p", "--agent", "Explore"]
 
 
 def test_build_cmd_unset_field_before_inline_prompt_drops_its_flag():
-    """The template's own {prompt} must not shield a flag whose value is
-    unset — that flag would swallow the prompt as its operand."""
     cmd = rs_io.build_cmd({"command": "my-cli;chat;--model;{model};{prompt}"}, "find it")
     assert cmd == ["my-cli", "chat", "find it"]
 
@@ -150,7 +134,6 @@ def test_build_cmd_consecutive_unset_fields_before_inline_prompt():
 
 
 def test_build_cmd_valueless_flag_survives_a_dropped_prompt():
-    """`-p` takes no operand, so it is never the orphan of a dropped value."""
     cmd = rs_io.build_cmd(
         {"command": "claude;-p;{prompt}", "_append_prompt": False}, "secret"
     )
@@ -321,13 +304,10 @@ def test_deny_defers_when_clauder_missing(tmp_path, monkeypatch):
     assert code == 0
     reason = out["hookSpecificOutput"]["permissionDecisionReason"]
     assert "deferred" in reason
-    # The job got recorded for the fallback run.
     assert rs_io.pop_deferred("s1")["prompt"] == "find it"
 
 
 def test_deny_delivers_pending_report_for_non_redirected_call(tmp_path):
-    """An intercepted-looking but unconfigured Agent call still hands back
-    any finished background job — the report beats the non-interception."""
     make_finished_job(tmp_path, "abc123def456", "s1", "job done")
     code, out = run_hook("PreToolUse", {
         "tool_name": "Agent",
@@ -407,8 +387,6 @@ def test_wait_delivers_finished_job(tmp_path):
 
 
 def test_wait_timeout_allows_stop(tmp_path, monkeypatch):
-    """A running job past the wait deadline lets the turn end, undelivered —
-    the next turn's PreToolUse/PostToolUse hook picks it up."""
     d = tmp_path / rs_io.JOBS_REL / "abc123"
     d.mkdir(parents=True)
     (d / "meta.json").write_text(json.dumps({
@@ -420,12 +398,10 @@ def test_wait_timeout_allows_stop(tmp_path, monkeypatch):
     monkeypatch.setattr(hook, "POLL_INTERVAL_S", 0.001)
 
     code, out = run_hook("Stop", {"session_id": "s1"})
-    assert code == 0 and out is None  # stop allowed, nothing claimed
+    assert code == 0 and out is None
 
 
 def test_wait_stops_polling_once_jobs_are_delivered_elsewhere(tmp_path, monkeypatch):
-    """Stop hooks run in parallel, so two waiters can race for one report.
-    The loser must not keep polling to the deadline over finished work."""
     d = tmp_path / rs_io.JOBS_REL / "abc123"
     d.mkdir(parents=True)
     (d / "meta.json").write_text(json.dumps({
@@ -434,13 +410,12 @@ def test_wait_stops_polling_once_jobs_are_delivered_elsewhere(tmp_path, monkeypa
         "delivered": False, "cmd": ["fake"],
     }), encoding="utf-8")
 
-    monkeypatch.setattr(hook, "WAIT_TIMEOUT_S", 30)  # never reached
+    monkeypatch.setattr(hook, "WAIT_TIMEOUT_S", 30)
     monkeypatch.setattr(hook, "POLL_INTERVAL_S", 0)
 
     polls = []
 
     def finish_then_deliver(*args, **kwargs):
-        """Stand in for the winning waiter: the job lands, someone else takes it."""
         polls.append(1)
         if len(polls) == 2:
             make_finished_job(tmp_path, "abc123", "s1", "claimed by a sibling hook",
@@ -451,15 +426,13 @@ def test_wait_stops_polling_once_jobs_are_delivered_elsewhere(tmp_path, monkeypa
 
     started = time.monotonic()
     code, out = run_hook("Stop", {"session_id": "s1"})
-    assert code == 0 and out is None  # nothing left to claim, stop allowed
-    assert time.monotonic() - started < 5  # returned on the poll, not the deadline
+    assert code == 0 and out is None
+    assert time.monotonic() - started < 5
 
 
 
 
 def test_notify_inside_subagent_delivers_nothing(tmp_path):
-    """A PostToolUse firing inside a delegate (agent_id present) must not
-    deliver the main session's background reports into the delegate's turn."""
     make_finished_job(tmp_path, "abc123def456", "s1", "main-session result")
     code, out = run_hook("PostToolUse", {"session_id": "s1", "agent_id": "sub-42"})
     assert code == 0 and out is None

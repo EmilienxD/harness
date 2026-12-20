@@ -1,9 +1,7 @@
-/** A launch definition is deliberately separate from the owner's mutable sessions. */
 export interface WorkspaceLaunchPlan {
   readonly preset: { readonly id: string; readonly name: string; readonly columns: number; readonly rows: number; readonly panes: readonly { readonly providers: readonly string[] }[] };
   readonly empty: boolean;
   readonly manual?: boolean;
-  /** Resolved checkout for a current-window batch; never stored in a preset. */
   readonly checkoutRoot?: string;
 }
 
@@ -19,7 +17,6 @@ export interface WorkspaceLaunchProgress {
   readonly failed: number;
 }
 
-/** One notification at most; partial success deliberately cannot offer recovery actions. */
 export async function presentWorkspaceBatchResult(result: WorkspaceBatchResult, error: (message: string) => PromiseLike<unknown>): Promise<void> {
   if (result.failed.length === 0) return;
   if (result.started > 0) {
@@ -56,16 +53,13 @@ export class WorkspaceBatchLauncher {
     readonly focus: (terminalId: string) => void;
   }) {}
 
-  /** One-time new-window startup; replayed handoffs must never reapply the grid. */
   public launch(value: unknown, onProgress?: (progress: WorkspaceLaunchProgress) => void): Promise<WorkspaceBatchResult> {
     const plan = validateWorkspaceLaunchPlan(value, this.host.providers);
-    // Serialize owner requests so two sources cannot race initialization or placement.
     const pending = this.#pending.then(() => this.#launch(plan, onProgress));
     this.#pending = pending.catch(() => undefined);
     return pending;
   }
 
-  /** An explicit launch applies its grid once, including in an already initialized window. */
   public launchCurrent(value: unknown, onProgress?: (progress: WorkspaceLaunchProgress) => void): Promise<WorkspaceBatchResult> {
     const plan = validateWorkspaceLaunchPlan(value, this.host.providers);
     const pending = this.#pending.then(() => this.#launch(plan, onProgress, false));
@@ -109,8 +103,6 @@ export class WorkspaceBatchLauncher {
           report();
         })();
         pending.push(launch);
-        // Known panes can start independently once their terminals exist. With
-        // automatic placement, wait for startup so native tab counts settle.
         if (placement !== undefined) await Promise.race([created, launch]);
         else await launch;
       }

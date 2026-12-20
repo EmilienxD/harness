@@ -1,4 +1,3 @@
-"""Tool inspector is independently selectable and receipt-owned at both Pi scopes."""
 
 import json
 

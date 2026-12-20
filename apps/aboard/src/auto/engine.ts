@@ -72,13 +72,10 @@ export interface PullRequestObservation {
   readonly baseBranch: string;
   readonly headSha?: string;
   readonly mergeCommitSha?: string;
-  /** Comes back in the same query as the rest, sparing a second pull-request read. */
   readonly reviewDecision?: "approved" | "changes-requested" | "reviewed" | "unreviewed";
 }
 
-/** The GitHub surface the engine needs, narrowed so tests can fake it whole. */
 export interface AutoRunGitHub {
-  /** Proves that gh can authenticate to and resolve the workspace repository. */
   checkAuthentication(): Promise<void>;
   listImplementableIssues(): Promise<{ readonly candidates: readonly CandidateIssue[] }>;
   getIssue(number: number): Promise<{ readonly state: "open" | "closed"; readonly labels: readonly string[]; readonly comments?: readonly { readonly body: string }[] } | undefined>;
@@ -88,12 +85,10 @@ export interface AutoRunGitHub {
   updatePullRequest?(number: number, input: { readonly title: string; readonly body: string }): Promise<void>;
   findOpenPullRequestForBranch(branch: string): Promise<number | undefined>;
   findPullRequestForBranch(branch: string): Promise<number | undefined>;
-  /** The batched form of `findPullRequestForBranch`, one round trip for many branches. */
   findPullRequestsByHead?(branches: readonly string[]): Promise<ReadonlyMap<string, number>>;
   getPullRequest(number: number): Promise<PullRequestObservation | undefined>;
   getReviewState(number: number): Promise<{ readonly decision: "approved" | "changes-requested" | "reviewed" | "unreviewed" }>;
   mergePullRequest(number: number, strategy: "squash" | "merge" | "rebase", deleteBranch: boolean): Promise<void>;
-  /** Closes an open pull request, but only while its head and base still match. */
   closePullRequestIf(number: number, expected: { readonly head: string; readonly base: string }): Promise<boolean>;
 }
 
@@ -113,13 +108,11 @@ export interface AutoRunStore {
   clear(): Promise<void>;
 }
 
-/** One bounded line per phase transition, drained on the user's next message. */
 export interface AutoRunNotifier {
   notify(message: string): void;
   alert(message: string, pullRequestUrl?: string): void;
 }
 
-/** How the run's own history is recorded, so the panel can show it. */
 export interface AutoRunActivitySink {
   runStarted(record: AutoRunRecord, resumed: boolean): void;
   runEnded(record: AutoRunRecord, outcome: RunAttemptOutcome | "succeeded"): void;
@@ -127,12 +120,9 @@ export interface AutoRunActivitySink {
 }
 
 export interface AutoRunEngineOptions {
-  /** git in the user's own checkout. */
   readonly git: GitClient;
-  /** Creates a git boundary rooted in a recorded isolated checkout. */
   readonly gitFor?: (cwd: string) => GitClient;
   readonly workspaceRoot: string;
-  /** Where this run works. Absent means the workspace itself. */
   readonly workspaces?: RunWorkspaceProvider;
   readonly github: AutoRunGitHub;
   readonly launcher: AutoRunLauncher;
@@ -144,7 +134,6 @@ export interface AutoRunEngineOptions {
   readonly discardBehavior?: () => DiscardBehavior;
   readonly log?: (message: string) => void;
   readonly onStateChange?: (state: AutoRunState | undefined) => void;
-  /** Fired whenever the persisted record or its recovery eligibility changes. */
   readonly onRecordChange?: () => void;
   readonly now?: () => Date;
   readonly runIdFactory?: () => string;
@@ -190,10 +179,8 @@ interface TargetPublication {
 export type AutoRunPreviewedStartResult = AutoRunStartResult
   | { readonly started: false; readonly reason: string; readonly refreshPreview: true };
 
-/** Terminal for one attempt: how the loop left the run. */
 type AttemptEnd = { readonly outcome: RunAttemptOutcome | "succeeded" };
 
-/** A structural mismatch. Distinguished so no concluding side effect follows it. */
 class StructuralError extends Error {
   public constructor(public readonly eligibilityReason: string) {
     super(eligibilityReason);
@@ -201,18 +188,13 @@ class StructuralError extends Error {
   }
 }
 
-/** The active auto-run worker settled because this attempt was aborted. */
 class AutomatedWorkerCancelled extends Error {}
 
-/** What an `address-this` worker left behind, once aboard has accepted it. */
 interface ImplementationResult {
-  /** The accepted implementation commit: worker-created for AFK, human-created for HITL. */
   readonly sha: string;
-  /** Its closing message, used verbatim as a human summary. */
   readonly report: string;
 }
 
-/** Dated run-branch names probed per lookup round trip. */
 const SESSION_BRANCH_BATCH = 5;
 
 function samePreview(left: InspectedAutoRunPreview, right: InspectedAutoRunPreview): boolean {
@@ -237,7 +219,6 @@ export class AutoRunEngine {
   #observationTail: Promise<void> = Promise.resolve();
   #generation = 0;
   readonly #issuePullRequests = new Map<number, number>();
-  /** The visible worker terminal a HITL acceptance is expected to happen next to. */
   readonly #pending = new Map<number, TerminalId>();
   readonly #openTerminals = new Set<TerminalId>();
   readonly #now: () => Date;
@@ -257,12 +238,10 @@ export class AutoRunEngine {
     return this.#state;
   }
 
-  /** The persisted record as last read, without touching the filesystem. */
   public persisted(): AutoRunRecord | undefined {
     return this.#persisted;
   }
 
-  /** The last computed recovery eligibility, or `checking` while one is in flight. */
   public eligibility(): RecoveryEligibility | undefined {
     return this.#checking !== undefined ? { state: "checking" } : this.#eligibility;
   }
@@ -271,7 +250,6 @@ export class AutoRunEngine {
     return this.#controller !== undefined;
   }
 
-  /** git in the checkout this run works in. */
   get #git(): GitClient {
     return this.#record === undefined ? this.#workspace?.git ?? this.options.git : this.#gitForRecord(this.#record);
   }
@@ -334,7 +312,6 @@ export class AutoRunEngine {
 
   #titles: Readonly<Record<string, string>> = {};
 
-  /** Issue titles as GitHub last reported them, for display only. */
   public observedTitles(): Readonly<Record<string, string>> {
     return this.#titles;
   }
@@ -351,7 +328,6 @@ export class AutoRunEngine {
     };
   }
 
-  /** Git fetch mutates refs, so every active and UI-triggered observation shares one queue. */
   async #checkRun(record: AutoRunRecord): ReturnType<typeof checkRun> {
     const previous = this.#observationTail;
     let release = (): void => undefined;
@@ -464,7 +440,6 @@ export class AutoRunEngine {
     return this.#startPlan(plan, settings, returnBranch, publication, options);
   }
 
-  /** Validates the visible preview, then freezes that exact issue plan. */
   public async startPreviewed(expected: InspectedAutoRunPreview): Promise<AutoRunPreviewedStartResult> {
     if (this.#state !== undefined) return { started: false, reason: "a run is already active", active: this.#state };
     const existing = await this.options.store.load().catch(() => undefined);
@@ -590,9 +565,6 @@ export class AutoRunEngine {
   }
 
   async #findPlanConflict(issues: readonly FrozenIssue[]): Promise<string | undefined> {
-    // One ref listing and one pull-request query for the whole plan instead of
-    // three process spawns per issue. Issues are still reported in plan order,
-    // branch conflict before pull-request conflict.
     const branches = issues.map((issue) => issue.branch);
     const [existing, pullRequests] = await Promise.all([
       this.options.git.existingBranches(branches),
@@ -611,10 +583,6 @@ export class AutoRunEngine {
     return undefined;
   }
 
-  /**
-   * The first dated name no branch or pull request has used, in any state: a
-   * reused name would let the run adopt somebody else's branch or pull request.
-   */
   async #freeSessionBranch(): Promise<string> {
     const today = this.#now();
     for (let first = 1; ; first += SESSION_BRANCH_BATCH) {
@@ -694,7 +662,6 @@ export class AutoRunEngine {
 
   #cancelled = false;
 
-  /** Wake repository observation after a filesystem, lifecycle, focus, or refresh event. */
   public repositoryChanged(): void { this.#wake?.(); }
 
   readonly #closedTerminals = new Set<TerminalId>();
@@ -728,7 +695,6 @@ export class AutoRunEngine {
     return result;
   }
 
-  /** The cleanup the user is about to confirm, built from live observations. */
   public async planDiscard(behavior: DiscardBehavior, record?: AutoRunRecord): Promise<DiscardPlan> {
     const persisted = record ?? this.#persisted;
     if (persisted === undefined) {
@@ -743,7 +709,7 @@ export class AutoRunEngine {
     const git = this.#gitForRecord(record);
     if (plan.closeTerminals) {
       for (const terminalId of this.#openTerminals) {
-        try { this.options.terminals.close(terminalId); } catch { /* already closed */ }
+        try { this.options.terminals.close(terminalId); } catch {  }
       }
       this.#openTerminals.clear();
     }
@@ -873,7 +839,6 @@ export class AutoRunEngine {
     await this.#save({ ...this.#current, pendingAction: action });
   }
 
-  /** Clears the journal entry and records what the mutation actually produced. */
   async #settled(patch: Partial<AutoRunRecord> = {}): Promise<void> {
     const { pendingAction: _dropped, ...rest } = this.#current;
     await this.#save({ ...rest, ...patch } as AutoRunRecord);
@@ -960,7 +925,6 @@ export class AutoRunEngine {
     return { outcome: this.#cancelled ? { kind: "cancelled" } : { kind: "interrupted" } };
   }
 
-  /** Validates the whole frozen plan before a phase side effect. */
   async #validate(): Promise<RunObservations> {
     const record = this.#current;
     const { eligibility, observations } = await this.#checkRun(record);
@@ -998,7 +962,6 @@ export class AutoRunEngine {
     const record = this.#current;
     const base = record.targetBranch ?? await this.#git.defaultBranch();
     this.options.notifier.notify(autoRunMessage.session(record.sessionBranch, base));
-    // A recovered issue merge is reconciled before session setup.
     if (checkpointReached(record.checkpoint, "session-branch-ready")) return;
     await this.#git.fetch();
     const baseOnRemote = await this.#git.remoteBranchExists(base);
@@ -1065,9 +1028,6 @@ export class AutoRunEngine {
             await this.#settled();
             return;
           }
-          // An AFK review commit is mechanically self-describing even if the
-          // process result was interrupted before its journal update. Other
-          // worker turns cannot be adopted without their recorded outcome.
           if (action.role !== "review" || action.completion !== "commit") {
             throw new StructuralError("worker process success was not recorded; inspect the recovery checkout");
           }
@@ -1128,9 +1088,6 @@ export class AutoRunEngine {
       case "merge-run-pr": {
         const snapshot = await this.options.github.getPullRequest(action.prNumber).catch(() => undefined);
         if (snapshot?.state !== "merged") { await this.#settled(); return; }
-        // The merge landed. Re-read the base branch so the record carries the
-        // tip the merge produced, which is what later validation compares. A
-        // coalesced fetch could hide that tip, so this one bypasses freshness.
         await this.#git.fetch({ fresh: true }).catch(() => undefined);
         const baseSha = await this.#git.remoteBranchSha(action.base).catch(() => undefined);
         if (snapshot.headSha !== action.headSha || snapshot.mergeCommitSha === undefined || baseSha !== snapshot.mergeCommitSha) {
@@ -1376,12 +1333,10 @@ export class AutoRunEngine {
     await this.#save({ ...record, currentIssue: undefined });
   }
 
-  /** Reads the repository for the current issue's phase decision. */
   async #observe(issue: FrozenIssue, knownPullRequest: number | undefined, reviewed: ReadonlySet<number>): Promise<RepositoryFacts> {
     const status = await this.#git.status();
     const progress = issueProgress(this.#current, issue.number);
     const onBranch = status.branch === issue.branch;
-    // Independent reads run together; the dependent ones keep their guards.
     const [branchExists, issueSnapshot] = await Promise.all([
       this.#git.branchExists(issue.branch),
       this.options.github.getIssue(issue.number),
@@ -1449,11 +1404,6 @@ export class AutoRunEngine {
     };
   }
 
-  /**
-   * Aboard's own clean-checkout gate. The skills' `UserPromptSubmit` hooks
-   * enforce the same rule for manual invocation, but neither is the other's
-   * safety boundary.
-   */
   async #requireCleanCheckout(role: WorkerRole, issue: FrozenIssue): Promise<void> {
     const status = await this.#git.status();
     if (status.branch !== this.#workingBranch(issue)) throw new StructuralError(`the checkout is on ${status.branch ?? "a detached HEAD"}; expected ${this.#workingBranch(issue)}`);
@@ -1505,12 +1455,10 @@ export class AutoRunEngine {
     await this.#completeImplementationReset(action);
   }
 
-  /** The branch a worker for this issue is launched on, by branch mode. */
   #workingBranch(issue: FrozenIssue): string {
     return this.#current.settings.branchMode === "single-branch" ? this.#current.sessionBranch : issue.branch;
   }
 
-  /** Reads back exactly what a worker did to the checkout, and nothing else. */
   async #workerState(startingSha: string): Promise<WorkerRepositoryState> {
     const status = await this.#git.status();
     const headSha = await this.#git.headSha(false);
@@ -1681,8 +1629,6 @@ export class AutoRunEngine {
       try {
         await this.options.github.addIssueComment(issueNumber, body);
       } catch (error) {
-        // Comments are supplementary. Observe an ambiguous write before
-        // abandoning it; repository acceptance never depends on this text.
         await posted();
         this.options.log?.(`auto-run could not comment on issue #${issueNumber}: ${message(error)}`);
         await this.#settled();
@@ -1792,7 +1738,7 @@ export class AutoRunEngine {
       paths.add(gitDir);
       const common = join(gitDir, "commondir");
       if (existsSync(common)) paths.add(join(resolve(gitDir, readFileSync(common, "utf8").trim()), "refs"));
-    } catch { /* The internal timer still observes missing or unavailable paths. */ }
+    } catch {  }
     const watchers: FSWatcher[] = [];
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const changed = (): void => {
@@ -1805,12 +1751,11 @@ export class AutoRunEngine {
         watcher.on("error", () => watcher.close());
         watcher.on("close", () => clearTimeout(debounce));
         watchers.push(watcher);
-      } catch { /* Filesystem watching is optional; repository checks remain authoritative. */ }
+      } catch {  }
     }
     return watchers;
   }
 
-  /** Publish only the exact accepted implementation or reviewed ending SHA. */
   async #publishImplementation(issue: FrozenIssue): Promise<string> {
     await this.#validate();
     await this.#requireCleanCheckout("address-this", issue);
@@ -1829,7 +1774,6 @@ export class AutoRunEngine {
     return sha;
   }
 
-  /** Whether the issue branch carries work the session branch does not, by ancestry alone. */
   async #hasIssueCommit(branch: string): Promise<boolean> {
     try {
       return (await this.#git.aheadBehind(branch, this.#current.sessionBranch)).ahead > 0;
@@ -1857,9 +1801,6 @@ export class AutoRunEngine {
     return created;
   }
 
-  /**
-   * Review accepted work automatically in either disposition.
-   */
   async #review(issue: FrozenIssue, prNumber: number, signal: AbortSignal): Promise<void> {
     const baseGuidance = this.#guidance();
     const progress = issueProgress(this.#current, issue.number);
@@ -2048,7 +1989,6 @@ export class AutoRunEngine {
       this.options.terminals.close(terminalId);
       this.#openTerminals.delete(terminalId);
     } catch {
-      // Keep it owned so issue or discard cleanup can retry.
     }
   }
 
@@ -2056,8 +1996,6 @@ export class AutoRunEngine {
     const record = this.#current;
     const landed = landedIssues(record);
     if (landed.length === 0) {
-      // Nothing to carry anywhere. A plan whose every entry needed no change is
-      // a complete run, not a run missing its pull request.
       return end;
     }
     await this.#validate();
@@ -2094,9 +2032,6 @@ export class AutoRunEngine {
         this.options.notifier.notify(autoRunMessage.unpublishedTarget(base, record.unpublishedTargetCommits));
       }
       const snapshot = await this.options.github.getPullRequest(prNumber);
-      // Only a completed run may land its batch on the user's branch. Failed,
-      // paused, and interrupted attempts retain their partial PR for recovery
-      // or inspection, even when automatic run-PR merging was enabled.
       if (end.outcome !== "succeeded" || signal.aborted) {
         const reason = end.outcome !== "succeeded" && end.outcome.kind === "failed"
           ? `the run stopped: ${end.outcome.reason}`
@@ -2138,8 +2073,6 @@ export class AutoRunEngine {
     if (headSha === undefined || baseSha === undefined) return false;
     await this.#journal({ kind: "merge-run-pr", prNumber, head: this.#current.sessionBranch, base, headSha, baseSha });
     try {
-      // The session branch survives its merge: unmerged issue pull requests
-      // still target it, and deleting a base branch closes them.
       await this.options.github.mergePullRequest(prNumber, this.#current.settings.mergeStrategy, false);
     } catch (error) {
       const after = await this.options.github.getPullRequest(prNumber);
@@ -2283,7 +2216,6 @@ export class AutoRunEngine {
   }
 }
 
-/** A concluding step that failed turns an otherwise successful run into a resumable failure. */
 function failIfSucceeded(end: AttemptEnd, reason: string): AttemptEnd {
   return end.outcome === "succeeded" ? { outcome: { kind: "failed", reason } } : end;
 }
@@ -2306,17 +2238,14 @@ export function currentPullRequest(record: AutoRunRecord): number | undefined {
   return progress.state === "current" ? progress.prNumber : undefined;
 }
 
-/** Whether the record describes a run that reached its own definition of success. */
 export function recordSucceeded(record: AutoRunRecord): boolean {
   return runSucceeded(record, record.checkpoint === "complete");
 }
 
-/** Runs the validator against pre-gathered observations; exported for tests. */
 export function eligibilityFor(record: AutoRunRecord, observations: RunObservations): RecoveryEligibility {
   return validateRun(record, observations);
 }
 
-/** Finds the exact ended worker recorded by a failed run, if it is still in the fleet. */
 export function continuationSessionFor(
   record: AutoRunRecord,
   sessions: readonly AgentSession[],
@@ -2357,8 +2286,6 @@ function message(error: unknown): string {
   if (typeof stderr !== "string") return error.message;
   const firstLine = stderr.split(/\r?\n/u).map((line) => line.trim()).find((line) => line.length > 0);
   if (firstLine === undefined) return error.message;
-  // Git/GitHub diagnostics explain lookup and network failures, but a remote
-  // URL may contain credentials. Keep the diagnostic while dropping whole URLs.
   return `${error.message}: ${firstLine.replace(/\b(?:https?|ssh):\/\/\S+/giu, "<remote>")}`;
 }
 

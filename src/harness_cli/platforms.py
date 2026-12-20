@@ -1,9 +1,3 @@
-"""Platform adapters for Claude Code, ChatGPT, and Pi install layouts.
-
-The rest of the installer deals in logical destination roots and native JSON
-fragments.  This module is the only place that knows where a platform stores
-those things or which placeholders it supports.
-"""
 
 from __future__ import annotations
 
@@ -108,7 +102,6 @@ class ClaudeAdapter(PlatformAdapter):
             else "${CLAUDE_PROJECT_DIR}/.claude"
         )
         values["${CLAUDE_DIR}"] = claude_dir
-        # Generic placeholders should retain Claude's relocatable project form.
         if not is_user:
             values["${PLATFORM_DIR}"] = claude_dir
             values["${SKILLS_DIR}"] = f"{claude_dir}/skills"
@@ -116,13 +109,6 @@ class ClaudeAdapter(PlatformAdapter):
         return values
 
 class ChatGPTAdapter(PlatformAdapter):
-    """Native ChatGPT layout.
-
-    Project hook commands use the repo-relative ``.codex/hooks`` path.  Apart
-    from avoiding platform-specific quoting in ChatGPT's single-string command
-    field, this keeps a checkout relocatable.  User installs remain absolute:
-    their hooks live outside the current project.
-    """
 
     def placeholders(self, scope_root: Path, is_user: bool) -> dict[str, str]:
         values = super().placeholders(scope_root, is_user)
@@ -133,7 +119,6 @@ class ChatGPTAdapter(PlatformAdapter):
 
 
 class PiAdapter(PlatformAdapter):
-    """Pi-owned skills; user receipt identity follows the effective agent directory."""
 
     def user_scope_root(self) -> Path:
         configured = os.environ.get("PI_CODING_AGENT_DIR")
@@ -208,8 +193,6 @@ class PiAdapter(PlatformAdapter):
         fragment = copy.deepcopy(fragment)
         if "packages" in fragment:
             owned = {self._package_source(entry) for entry in fragment["packages"]}
-            # pi config can turn an owned source string into an object with
-            # resource filters. Its source still belongs to the same receipt.
             fragment["packages"] = [
                 entry for entry in base.get("packages", [])
                 if self._package_source(entry) in owned

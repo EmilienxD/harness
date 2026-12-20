@@ -15,7 +15,6 @@ export type LeaseAcquisition =
   | { readonly acquired: true; readonly required: boolean; readonly holder?: WriteLeaseHolder }
   | { readonly acquired: false; readonly required: true; readonly holder: WriteLeaseHolder; readonly ageMs: number };
 
-/** Who started an agent, which is what decides whether the launch is leased. */
 export type LaunchOrigin = "auto-run" | "user";
 
 export function leaseRequired(origin: LaunchOrigin, _interactive: boolean): boolean {
@@ -30,7 +29,6 @@ export interface LeaseHolderObservation {
   readonly session: SessionObservation;
 }
 
-/** A lease is stale only when neither observable source says its holder is live. */
 export function isStaleLease(observation: LeaseHolderObservation): boolean {
   return observation.terminal !== "open" && observation.session !== "live";
 }
@@ -57,7 +55,6 @@ export class WriteLease {
     return this.#holder === undefined || this.#holder.agentId !== agentId || this.#holder.sessionId === expected;
   }
 
-  /** Keeps an active lease attached to the runtime's canonical conversation id. */
   public bindSession(agentId: AgentId, expected: SessionId, actual: SessionId): void {
     if (!this.canBindSession(agentId, expected, actual)) throw new Error("Write lease session identity does not match");
     if (this.#holder?.agentId === agentId) this.#holder = { ...this.#holder, sessionId: actual };
@@ -107,7 +104,6 @@ export class WriteLease {
     return true;
   }
 
-  /** Terminal completion releases the lease on success and every failure path. */
   public releaseForTerminalOutcome(agentId: AgentId, occurredAt: IsoTimestamp, reason: string): boolean {
     return this.release(agentId, occurredAt, reason);
   }

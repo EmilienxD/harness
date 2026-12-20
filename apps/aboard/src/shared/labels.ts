@@ -24,7 +24,6 @@ function normalizeLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
-/** GitHub label names are compared case-insensitively, as GitHub does. */
 export function hasLabel(labels: readonly string[], expected: AboardLabel | AboardDifficultyLabel): boolean {
   const normalizedExpected = normalizeLabel(expected);
   return labels.some((label) => normalizeLabel(label) === normalizedExpected);

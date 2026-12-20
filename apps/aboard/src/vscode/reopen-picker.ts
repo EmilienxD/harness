@@ -3,7 +3,6 @@ import { reopenItemsForQuery, type ReopenQuickPickItem, type ReopenCommandHost }
 
 type Load = Parameters<ReopenCommandHost["pick"]>[2];
 
-/** Native QuickPick lifecycle, kept separate from extension activation for interaction tests. */
 export function pickReopenSession(
   picker: QuickPick<ReopenQuickPickItem>,
   initialItems: readonly ReopenQuickPickItem[],
@@ -26,7 +25,6 @@ export function pickReopenSession(
       const target = retained ?? visibleItems[0];
       automaticFocus = key(target);
       picker.items = visibleItems;
-      // Let native filtering choose its matching row while a query is entered.
       if (!picker.value) picker.activeItems = target ? [target] : [];
     } finally { applyingItems = false; }
   };
@@ -40,7 +38,6 @@ export function pickReopenSession(
       picker.onDidChangeValue(() => { userNavigated = false; refresh(); }),
       picker.onDidChangeActive((active) => {
         const selected = key(active[0]);
-        // Ignore programmatic focus, including stale events delivered after a refresh.
         if (applyingItems || selected === undefined || selected !== key(picker.activeItems[0]) || selected === automaticFocus) return;
         userNavigated = true;
       }),

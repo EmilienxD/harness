@@ -14,10 +14,8 @@ import { LABEL_CHROME, hasLabel, issueDifficulty, issueDisposition } from "../sh
 import type { AutoRunGitHub } from "./engine.js";
 
 export interface RunObservationSources {
-  /** git in the checkout the run works in, which is not always the user's. */
   readonly git: GitClient;
   readonly github: AutoRunGitHub;
-  /** Whether the run's own checkout is still there; absent for an in-place run. */
   readonly workspacePresent?: () => Promise<boolean>;
 }
 
@@ -30,9 +28,6 @@ export async function observeRun(record: AutoRunRecord, sources: RunObservationS
   } catch {
     repositoryUsable = false;
   }
-  // Fetch is a remote observation, not proof that the local checkout is a
-  // repository. Let an unavailable remote fail the check operationally instead
-  // of turning a retryable network or ref-lock error into structural damage.
   if (repositoryUsable) await git.fetch();
   let gitHubAuthenticated = true;
   try {
@@ -143,7 +138,6 @@ async function observePullRequests(record: AutoRunRecord, github: AutoRunGitHub)
   }));
 }
 
-/** Observe, then judge. The one call both the engine and the UI use. */
 export async function checkRun(record: AutoRunRecord, sources: RunObservationSources): Promise<{
   readonly eligibility: RecoveryEligibility;
   readonly observations: RunObservations;

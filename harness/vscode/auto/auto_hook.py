@@ -1,4 +1,3 @@
-"""Fail-closed /auto bridge command owned by Harness."""
 
 from __future__ import annotations
 

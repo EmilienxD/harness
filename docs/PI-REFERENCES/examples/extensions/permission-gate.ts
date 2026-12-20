@@ -1,9 +1,3 @@
-/**
- * Permission Gate Extension
- *
- * Prompts for confirmation before running potentially dangerous bash commands.
- * Patterns checked: rm -rf, sudo, chmod/chown 777
- */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
@@ -18,7 +12,6 @@ export default function (pi: ExtensionAPI) {
 
 		if (isDangerous) {
 			if (!ctx.hasUI) {
-				// In non-interactive mode, block by default
 				return { block: true, reason: "Dangerous command blocked (no UI for confirmation)" };
 			}
 

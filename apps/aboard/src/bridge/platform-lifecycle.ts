@@ -30,13 +30,11 @@ export interface PlatformLifecycleRoutesOptions {
   readonly now?: () => Date;
 }
 
-/** Process-side owners that must follow a provisional id when it becomes canonical. */
 export interface SessionBindingTarget {
   canBindSession(agentId: AgentId, expected: SessionId, actual: SessionId): boolean;
   bindSession(agentId: AgentId, expected: SessionId, actual: SessionId): void;
 }
 
-/** Provider payloads end here; downstream services see only LifecycleObservation. */
 export function createPlatformLifecycleRoutes(options: PlatformLifecycleRoutesOptions): BridgeRequestHandler {
   return async (request) => {
     const kind = ROUTES[request.url.pathname];
@@ -63,9 +61,6 @@ async function dispatch(options: PlatformLifecycleRoutesOptions, platform: Agent
       const current = options.fleet.get(observation.agentId);
       if (current === undefined || current.platform !== platform.id) return false;
       const canonical = platform.bindSession({ sessionId: current.sessionId, binding: current.sessionBinding }, observation.sessionId);
-      // A provider may report a different conversation after an in-process
-      // resume. The session service owns that grace window and will settle the
-      // old Aboard identity; ordinary stale starts still return false.
       if (canonical === undefined) return options.sessions.sessionStarted(observation);
       if (current.sessionBinding === "provisional") {
         const bindings = options.sessionBindings ?? [];
@@ -82,16 +77,12 @@ async function dispatch(options: PlatformLifecycleRoutesOptions, platform: Agent
       return acceptedStart;
     }
     case "prompt":
-      // Only a delivery waiting on this exact session cares that a prompt landed.
       if (options.fleet.get(observation.agentId)?.sessionId !== observation.sessionId) return false;
       return options.prompts?.submitted(observation.sessionId) ?? false;
     case "end": return options.sessions.sessionEnded(observation);
     case "stop": {
       const session = options.fleet.get(observation.agentId);
       if (session === undefined || session.sessionId !== observation.sessionId) return false;
-      // Stop means "the current turn produced a final answer" for an attended
-      // TUI, not that its conversation or process ended. Preserve the answer
-      // for Fleet/activity settlement and leave the session live.
       if (session.attended === true || session.resultDelivery.mode === "none") {
         return options.fleet.observeAssistantMessage(observation.agentId, observation.lastAssistantMessage, timestamp(options));
       }

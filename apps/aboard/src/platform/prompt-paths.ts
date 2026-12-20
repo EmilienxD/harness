@@ -3,7 +3,6 @@ import { resolve } from "node:path";
 
 const FILE_REFERENCE = /(?<![\w@/\\])@("[^"\r\n]+"|'[^'\r\n]+'|`[^`\r\n]+`|[^\s`"'<>()[\]{},;!?]+)/gu;
 
-/** Adapt Claude-style file references for delivery to Codex. */
 export function normalizeFileReferences(prompt: string, cwd = process.cwd(), platform: NodeJS.Platform = process.platform): string {
   return prompt.replace(FILE_REFERENCE, (match: string, reference: string) => {
     const quoted = /^["'`]/u.test(reference);

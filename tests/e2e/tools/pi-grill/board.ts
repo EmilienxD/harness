@@ -2,7 +2,6 @@ import { createServer } from "node:http";
 import { randomInt, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 
-/** Hosted transport fault fixture. Real app/database/storage acceptance uses the same journey CLI. */
 export async function startGrillBoard() {
   const code = randomInt(10_000).toString().padStart(4, "0");
   const publications = new Map<string, any>();

@@ -30,7 +30,6 @@ export default function toolInspector(pi: ExtensionAPI) {
   });
   pi.on("session_shutdown", async () => { dispose?.(); });
 
-  // Custom entries render in the transcript but are excluded from model context.
   pi.registerEntryRenderer<{ text: string }>(reportType, (entry, _options, currentTheme) => ({
     render: (width) => new Text(colorizeReport(entry.data.text, currentTheme), 1, 1).render(width),
     invalidate() {},

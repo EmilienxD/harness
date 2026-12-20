@@ -34,7 +34,6 @@ const message = (route: string, checkpoint: string, body: string): OpenAiScenari
   output: { type: "message", id: `msg_harness_subagents_${route}_${checkpoint}`, role: "assistant", status: "completed", content: [{ type: "output_text", text: body, annotations: [] }] },
 });
 
-/** The model obtains its inbox from the activation command's tool result. */
 function inbox(request: OpenAiResponsesRequest): string {
   const activated = request.input.find((item) => item.type === "function_call_output" && item.call_id === "call_enable_inbox");
   const context = text(activated?.output).replaceAll("\\\\", "\\");

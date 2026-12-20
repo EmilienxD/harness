@@ -23,7 +23,6 @@ function store() {
 }
 const providers = [{ id: "chatgpt", displayName: "Codex", icon: "openai" }];
 
-/** Execute the shipped webview with only the DOM operations its controls use. */
 async function browser(panel: Awaited<ReturnType<typeof mount>>) {
   class Element {
     value = ""; textContent = ""; hidden = false; disabled = false; checked = false;
@@ -384,7 +383,6 @@ test("shrinking rows and columns immediately removes extra draft panes without r
   const ui = await browser(panel);
   for (const id of ["shrink", "shrinkActions", "moveOverflow", "removeOverflow", "cancelShrink"]) assert.equal(ui.elements.has(id), false);
   const resize = (id: string, value: number) => { const input = ui.elements.get(id)!; input.value = String(value); input.onchange!(); };
-  // Select the pane that will disappear, including its implicit empty terminal.
   resize("columns", 2);
   ui.elements.get("preview")!.children[3]!.onclick!();
   resize("rows", 1);
@@ -394,7 +392,6 @@ test("shrinking rows and columns immediately removes extra draft panes without r
   assert.equal(ui.elements.get("launch")!.disabled, false);
   resize("columns", 1);
   assert.equal(ui.elements.get("preview")!.children.length, 1);
-  // Repeated 1 -> 2 -> 1 transitions must remain usable.
   for (let i = 0; i < 3; i++) { resize("rows", 2); resize("rows", 1); }
   resize("rows", 10);
   assert.equal(Number(ui.elements.get("rows")!.value), 1, "invalid geometry keeps the last valid grid");

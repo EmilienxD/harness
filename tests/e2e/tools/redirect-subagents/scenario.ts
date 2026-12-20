@@ -43,8 +43,6 @@ function parentTransition(request: AnthropicMessagesRequest, text: string): Anth
   if (!deepText(agentResult).includes("started in the background")) {
     throw new E2eProtocolError("$.messages", "Agent result does not contain the redirect denial", "redirect-subagents");
   }
-  // One copy is present in the original Agent prompt. The second copy can
-  // only come from the redirected backend report injected by a delivery hook.
   if (occurrences(text, CHILD_REPORT) >= 2) {
     return response("parent-received-report", "end_turn", [{ type: "text", text: PARENT_COMPLETE }]);
   }
@@ -52,8 +50,6 @@ function parentTransition(request: AnthropicMessagesRequest, text: string): Anth
 }
 
 async function childTransition(): Promise<AnthropicScenarioResponse> {
-  // Keep the backend alive long enough for the parent to reach Stop, proving
-  // that the shipped wait hook—not a lucky early completion—delivers it.
   await new Promise((resolvePromise) => setTimeout(resolvePromise, 4_000));
   return response("child-complete", "end_turn", [{ type: "text", text: CHILD_REPORT }]);
 }

@@ -1,9 +1,3 @@
-"""Execution-host API, independent of provider and workflow selection.
-
-Hosts can implement the loopback protocol or supply a backend factory through
-Python entry points in ``harness.subagents.backends``. Factories are installed
-in the runtime's managed environment and return ExecutionBackend objects.
-"""
 from __future__ import annotations
 
 from importlib.metadata import entry_points
@@ -16,15 +10,12 @@ class ExecutionBackend(Protocol):
     supports_live_continuation: bool
 
     def probe(self, request, cwd: Path) -> bool:
-        """Select without effects. Invalid configuration must raise, not decline."""
         ...
 
     def progress_path(self, execution_id: str, owner_id: str) -> Path:
-        """Return the provider JSON event stream without exposing host layout."""
         ...
 
     def launch(self, request, request_id: str, agent_number: int, cwd: Path) -> str:
-        """Use the persisted reservation; never retry an uncertain launch."""
         ...
 
 

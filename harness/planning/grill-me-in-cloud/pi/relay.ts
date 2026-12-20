@@ -10,7 +10,6 @@ type Intent = { id: string; hash: string; round: string; after?: string; attempt
 type Journal = { instance: string; file: string; intents: Intent[] };
 type Config = { origin: string; code: string; directory: string; workspace: { name: string; path: string } };
 
-/** One owner per native session, including across reloads. The journal contains no answers or credentials. */
 export class GrillRelay {
   private controller = new AbortController();
   private timer?: ReturnType<typeof setTimeout>;
@@ -31,7 +30,6 @@ export class GrillRelay {
     mkdirSync(config.directory, { recursive: true });
     this.path = join(config.directory, `${digest(this.session)}.json`);
     this.lock = `${this.path}.lock`;
-    // Serialize dead-process reclamation too: two resumptions must not unlink each other's new lock.
     let fd: number;
     try { fd = openSync(this.lock, "wx"); }
     catch (error: any) {
@@ -91,7 +89,6 @@ export class GrillRelay {
   }
 
   private accepted(intent: Intent): any | undefined {
-    // message_end extensions run BEFORE appendMessage. Read the exact disk file, not the callback.
     if (!existsSync(this.file)) return;
     const entries = readFileSync(this.file, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line));
     if (entries[0]?.type !== "session" || entries[0]?.id !== this.session) throw new Error("Pi persisted session identity mismatch");
@@ -135,16 +132,13 @@ export class GrillRelay {
           intent = { id: delivery.delivery_id, hash: digest(message), round: delivery.round_id, after: this.ctx.sessionManager.getEntries().at(-1)?.id };
           this.journal.intents.push(intent);
         }
-        // Only messages after this delivery's boundary count, including while awaiting disk persistence.
         if (this.matchingEntry(intent, this.ctx.sessionManager.getEntries())) continue;
         intent.attemptedBy = this.owner;
         this.save();
         this.pi.sendUserMessage(message, { deliverAs: "followUp", expandPromptTemplates: false });
-        // Pi's asynchronous input preflight may not mark the session busy before this void call returns.
         break;
       }
     } catch {
-      // Transient sync failures retry without adding messages to the conversation.
     } finally {
       this.running = false;
       if (!this.stopped) this.timer = setTimeout(() => { this.timer = undefined; void this.tick(); }, 2_000);

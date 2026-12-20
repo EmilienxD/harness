@@ -1,4 +1,3 @@
--- Add Pi without changing existing provider identities or Aboard's terminal contract.
 alter table public.grill_sessions drop constraint grill_sessions_provider_check;
 alter table public.grill_sessions add constraint grill_sessions_provider_check check (provider in ('claude', 'chatgpt', 'pi'));
 alter table public.grill_publications drop constraint grill_publications_provider_check;

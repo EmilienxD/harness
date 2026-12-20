@@ -1,4 +1,3 @@
-"""Plain HTTP retrieval with a real browser's TLS and header fingerprint."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ from curl_cffi import requests
 
 MAX_BYTES = 25 * 1024 * 1024
 TIMEOUT = 30
-# Prefer Markdown from servers that negotiate it, as Claude Code's WebFetch does.
 ACCEPT = "text/markdown;q=1.0, text/html;q=0.9, application/xhtml+xml;q=0.9, */*;q=0.8"
 
 
@@ -24,7 +22,6 @@ class Response:
 
 
 def redirect_target(url: str, timeout: float = 10) -> str | None:
-    """Return where ``url`` redirects to, without following it; None when it does not."""
     try:
         response = requests.get(url, impersonate="chrome", timeout=timeout, allow_redirects=False)
     except Exception:

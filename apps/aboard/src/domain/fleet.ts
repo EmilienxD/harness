@@ -156,7 +156,6 @@ export class FleetRegistry {
     this.record({ type: "agent-removed", agentId, sessionId: session.sessionId }, occurredAt);
   }
 
-  /** Discards all live state, used when the project's `.abd/` directory disappears. */
   public clear(occurredAt: IsoTimestamp): void {
     for (const agentId of [...this.sessionsByAgent.keys()]) this.remove(agentId, occurredAt);
     this.blockingResults.clear();
@@ -183,7 +182,6 @@ export class FleetRegistry {
     this.record({ type: "title-updated", agentId: session.identity.agentId }, occurredAt);
   }
 
-  /** Atomically replaces a provisional provider identity with its discovered id. */
   public canBindSession(agentId: AgentId, expected: SessionId, actual: SessionId): boolean {
     const session = this.sessionsByAgent.get(agentId);
     if (session === undefined || session.sessionId !== expected || session.sessionBinding !== "provisional") return false;
@@ -268,7 +266,6 @@ export class FleetRegistry {
     this.record({ type: "lifecycle-transitioned", agentId, from, to: "starting" }, startedAt);
   }
 
-  /** Reattaches an active persisted session to a new VS Code terminal. */
   public reattach(
     agentId: AgentId,
     terminal: AgentSession["terminal"],
@@ -359,7 +356,6 @@ export class FleetRegistry {
     return [...this.eventHistory];
   }
 
-  /** Monotonic change token used to close the check-then-subscribe long-poll race. */
   public revision(): number {
     return this.nextEventSequence - 1;
   }

@@ -1,4 +1,3 @@
-"""Persistent session commands for the subagents bundle."""
 
 from __future__ import annotations
 

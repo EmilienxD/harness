@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 
-/** An idle Codex TUI has no conversation hook until its first prompt. */
 export class IdleProviderStartupUncertainError extends Error {
   public readonly retrySafe = false;
   public constructor() {
@@ -22,7 +21,6 @@ async function record(path: string): Promise<Record<string, unknown> | undefined
   } catch { return undefined; }
 }
 
-/** Confirm the wrapper's provider child, without inventing a conversation identity. */
 export async function waitForIdleProviderStartup(
   lockFile: string,
   isTerminalOpen: () => boolean,

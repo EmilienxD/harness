@@ -101,7 +101,6 @@ for (const provider of ["claude", "chatgpt", "pi"] as const) {
         const claimed = await synchronize();
         expect(claimed.deliveries.map((item: { delivery_id: string }) => item.delivery_id)).toEqual([firstId]);
         expect(Date.parse(claimed.deliveries[0].expires_at)).toBeGreaterThan(Date.now());
-        // Aboard submits asynchronously: a heartbeat must never reclaim its in-flight prompt.
         expect((await synchronize()).deliveries.map((item: { delivery_id: string }) => item.delivery_id)).toEqual(
           nativePi ? [firstId] : [],
         );

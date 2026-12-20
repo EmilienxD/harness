@@ -1,4 +1,3 @@
-"""Run the bundled reporter without installing a Python package."""
 
 import sys
 

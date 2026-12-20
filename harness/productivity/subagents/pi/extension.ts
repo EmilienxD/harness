@@ -1,14 +1,12 @@
 import { promises as fs } from "node:fs";
 import { requestCommand } from "../../harness/pi-transport/transport.ts";
 
-// The uv-installed runtime owns requests, executions and delivery; this file only translates Pi events.
 const COMMAND = ["harness-subagents-hook", "--pi"];
 const RESULT = "harness-subagents-result";
 const NOTICE = "harness-subagents-notice";
 const PREVIOUS = "reply-to-agent-with-previous-message";
 const FAILED_STOPS = new Set(["error", "aborted", "length"]);
 const MARKER_POLL_MS = 500;
-// The marker is only a wake-up hint; the database is rechecked periodically as well.
 const DATABASE_POLL_MS = 30_000;
 
 type State = {
@@ -66,7 +64,6 @@ export default function (pi: any): void {
     wake?.();
   };
 
-  /** Acknowledge a result only after Pi has persisted it in this session. */
   const acknowledge = async (ctx: any) => {
     if (!inFlight || !delivered(ctx, inFlight)) return false;
     const id = inFlight;
@@ -75,7 +72,6 @@ export default function (pi: any): void {
     return true;
   };
 
-  /** One delivery step for an event-driven parent: replay, deduplicate, or send the next batch. */
   const tick = async (trigger: boolean) => {
     const ctx = context;
     if (ticking || !state || !ctx) return;
@@ -91,10 +87,8 @@ export default function (pi: any): void {
         }
         const { id, text } = result.delivery;
         inFlight = id;
-        // A replay after reload or restart can already be in the transcript.
         if (await acknowledge(ctx)) continue;
         const message = { customType: RESULT, content: text, display: true, details: { deliveryId: id } };
-        // Busy parents read results before their next model call, like Claude/Codex PostToolUse delivery.
         pi.sendMessage(message, ctx.isIdle() ? { triggerTurn: trigger } : { deliverAs: "steer" });
         await acknowledge(ctx);
         return;
@@ -119,11 +113,9 @@ export default function (pi: any): void {
     timer = setInterval(async () => {
       if (await markerChanged() || inFlight || Date.now() - lastCheck >= DATABASE_POLL_MS) await tick(true);
     }, MARKER_POLL_MS);
-    // A watcher must never keep a finished Pi process alive.
     timer.unref();
   };
 
-  /** Headless parents exit after settling, so they wait for their children as Claude's Stop hook does. */
   const waitForResult = (ctx: any) => new Promise<void>((done) => {
     const signal = controller.signal;
     const finish = () => { clearInterval(poll); clearTimeout(limit); wake = undefined; done(); };
@@ -150,7 +142,6 @@ export default function (pi: any): void {
       stamp = "";
       await markerChanged();
       if (result.recovered) pi.sendMessage({ customType: NOTICE, content: result.recovered, display: true }, { triggerTurn: false });
-      // Startup replays pending results into context without starting a turn, like SessionStart context.
       await tick(false);
       if (result.pending || inFlight) watch();
     } catch (error) {
@@ -166,7 +157,6 @@ export default function (pi: any): void {
       await requestCommand(COMMAND, { version: 1, operation: "shutdown", cwd: ctx.cwd, harnessSessionId: current.harnessSessionId },
         new AbortController().signal, 10_000);
     } catch {
-      // Recovery runs again on the next start; shutdown must not be blocked by bookkeeping.
     }
   });
 
@@ -189,12 +179,10 @@ export default function (pi: any): void {
   pi.on("input", async (event: any, ctx: any) => {
     if (!state) return;
     const invoked = event.text.includes("/skill:");
-    // Interactive children always report new turns so an unanswered armed reply expires.
     if (!invoked && state.delegatedMode !== "interactive") return;
     try {
       const result = await call("prompt", ctx, { text: event.text });
       if (result.notice) notify(ctx, result.notice);
-      // A space keeps a bare /skill:name readable by Pi's command parser.
       if (result.context) return { action: "transform", text: `${event.text.trimEnd()} \n\n${result.context}`, images: event.images };
     } catch (error) {
       notify(ctx, `Harness subagents: ${errorText(error)}`, "error");
@@ -220,7 +208,7 @@ export default function (pi: any): void {
   });
 
   pi.on("turn_start", async (_event: any, ctx: any) => {
-    try { await acknowledge(ctx); } catch { /* Retried by the watcher or the next start. */ }
+    try { await acknowledge(ctx); } catch {  }
   });
 
   pi.on("agent_before_settle", async (event: any, ctx: any) => {

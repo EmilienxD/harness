@@ -1,4 +1,3 @@
-"""Public-boundary tests for the three rules-driven path guards."""
 
 import json
 import os

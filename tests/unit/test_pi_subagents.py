@@ -41,7 +41,6 @@ def project(tmp_path, monkeypatch):
     return project
 
 
-# Pi's --list-models shows only models whose provider is authenticated.
 MODELS = """provider   model                      context  max-out  thinking  images
 anthropic  claude-haiku-4-5           200K     64K      yes       yes
 anthropic  claude-haiku-4-5-20251001  200K     64K      yes       yes

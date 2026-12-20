@@ -1,4 +1,3 @@
-"""Provider-boundary failures must become event-specific Codex decisions."""
 
 import importlib.util
 import io
@@ -85,7 +84,7 @@ def assert_decision(output, event):
         reason = specific["permissionDecisionReason"]
     elif event in {"PostToolUse", "SessionStart", "Stop"}:
         assert output["continue"] is False
-        assert "decision" not in output  # Stop's block decision would restart the agent.
+        assert "decision" not in output
         reason = output["stopReason"]
     else:
         reason = output["systemMessage"]

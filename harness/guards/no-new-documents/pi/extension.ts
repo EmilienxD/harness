@@ -5,8 +5,6 @@ import { requestPython } from "../../harness/pi-transport/transport.ts";
 
 const helper = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), "harness", "no_new_documents_pi.py");
 
-// Match Pi 1.2.0's tools/path-utils resolveToCwd and utils/paths normalizePath.
-// These helpers are private; importing them would couple installs to Pi's layout.
 function writePath(input: string, cwd: string): string {
   let path = input.replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, " ");
   if (path.startsWith("@")) path = path.slice(1);
@@ -38,8 +36,6 @@ export default function (pi: any) {
     try {
       const result = await request(verb, ctx, { argument });
       if (typeof result.message !== "string" || !result.outcomes) throw new Error("Invalid draft command response");
-      // Native custom messages persist on this branch and reach the next model turn.
-      // No process-global notice queue can deliver an abandoned branch's approval.
       if (!signal.aborted) display(result.message, result.outcomes);
     } catch {
       if (!signal.aborted) display("Harness document draft command failed. Check the Python runtime and filesystem before retrying.");
@@ -52,9 +48,6 @@ export default function (pi: any) {
   pi.on("input", async (event: any, ctx: any) => {
     const match = /^\/(approve|reject)-doc-draft(?:\s+([\s\S]*))?$/.exec(event.text.trim());
     if (!match) return;
-    // Ordinary extension-origin input cannot impersonate a user command.
-    // Trusted extensions opting into native command dispatch can invoke the
-    // registered commands directly; Pi exposes no origin in command contexts.
     if (event.source === "extension") display("Document draft approval and rejection require a direct user command.");
     else await command(match[1], match[2] ?? "", ctx);
     return { action: "handled" };
@@ -72,8 +65,6 @@ export default function (pi: any) {
   pi.on("tool_call", async (event: any, ctx: any) => {
     if (!["write", "bash", "powershell"].includes(event.toolName)) return;
     try {
-      // Normalize only the policy input. Mutating the actual tool input could
-      // apply Pi's @ or Unicode normalization twice to a literal filename.
       const input = event.toolName === "write" ? { ...event.input, path: writePath(event.input.path, ctx.cwd) } : event.input;
       const result = await request("guard", ctx, { tool: event.toolName, input });
       if (typeof result.block !== "boolean" || typeof result.message !== "string") throw new Error("Invalid document guard response");

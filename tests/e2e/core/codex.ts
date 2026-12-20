@@ -14,7 +14,6 @@ export interface CodexHomeOptions {
   readonly envKey?: string;
   readonly trustedProjects?: readonly string[];
   readonly extraConfig?: readonly string[];
-  /** Codex model catalog JSON declaring the fake model's native tool shapes. */
   readonly modelCatalog?: string;
 }
 
@@ -48,9 +47,6 @@ export async function prepareCodexHome(options: CodexHomeOptions): Promise<strin
     "[notice]",
     "hide_full_access_warning = true",
     "hide_world_writable_warning = true",
-    // Acknowledge optional catalog announcements, retaining the model selected
-    // by each journey. Otherwise visible workers wait for a human before hooks.
-    // Official rust-v0.162.1 models-manager/models.json upgrade pairs.
     "[notice.model_migrations]",
     '"gpt-5.6-luna" = "gpt-6-luna"',
     '"gpt-5.6-terra" = "gpt-6-sol"',

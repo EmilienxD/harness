@@ -1,4 +1,3 @@
-"""Provider adapters: publish a newly written round and return its answers."""
 from __future__ import annotations
 
 import json
@@ -26,8 +25,6 @@ class LavishCLI:
         try:
             stdout, stderr = process.communicate(timeout=60 if mode == "open" else None)
         except BaseException:
-            # Stop the attached poll when its hook is interrupted. Lavish owns
-            # its separately managed server and review windows.
             if os.name == "nt":
                 subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
                                capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -67,8 +64,6 @@ def instructions(interview):
 
 
 def feedback_context(feedback, feedback_file, interview):
-    # Return user feedback, attachments, and fatal errors, without the CLI's
-    # operational instructions or page-sized DOM snapshot.
     delivered = {key: feedback[key] for key in ("session", "prompts", "artifact_failures") if key in feedback}
     if len(json.dumps(delivered)) > 6000:
         text = f"The complete grill feedback is saved at {feedback_file}. Read that file entirely before settling any decision; this batch is too large to return safely through hook context."

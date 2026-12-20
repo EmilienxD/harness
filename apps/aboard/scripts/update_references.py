@@ -1,4 +1,3 @@
-"""Refresh one or more mirrored documentation reference sets."""
 
 from __future__ import annotations
 
@@ -55,7 +54,7 @@ REFERENCE_SETS = {
 
 
 class ReferenceUpdateError(Exception):
-    """A reference index is invalid or one of its sources could not be fetched."""
+    pass
 
 
 def fetch_text(url: str) -> str:

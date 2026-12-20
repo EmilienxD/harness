@@ -43,8 +43,6 @@ test("a run's checkout uses the first available sibling index", () => {
 test("a configured root is honoured, and one inside the project is refused", () => {
   const custom = runWorkspacePath({ workspaceRoot: PROJECT, root: resolve("D:/checkouts") });
   assert.equal(custom, join(resolve("D:/checkouts"), "aboard-1"));
-  // A relative root resolves against the project, which is exactly how a user
-  // writes "next to it"; and how they could accidentally write "inside it".
   assert.equal(
     runWorkspacePath({ workspaceRoot: PROJECT, root: "../elsewhere" }),
     join(resolve(PROJECT, "../elsewhere"), "aboard-1"),
@@ -144,7 +142,6 @@ function fakeGit(options: FakeGitOptions = {}): FakeGit {
       const index = worktrees.findIndex((worktree) => samePath(worktree.path, path));
       if (index >= 0) worktrees.splice(index, 1);
     },
-    // The SHA-aware surface belongs to recovery and cleanup, not to workspaces.
     branchSha: async () => undefined,
     remoteBranchSha: async () => undefined,
     aheadBehind: async () => ({ ahead: 0, behind: 0 }),
@@ -224,9 +221,6 @@ test("worktree mode off leaves the run in the user's own checkout", async () => 
 });
 
 test("a provider that cannot fence the project refuses worktree mode before creating anything", async () => {
-  // Claude carries its deny rules in one comma-separated --disallowedTools
-  // value, so a project path with a comma cannot be represented. An interrupted
-  // run leaves its checkout behind, so this has to fail before one exists.
   const context = fixture({
     workspaceRoot: resolve("C:/work/aboard,unsafe"),
     requireEnforceableIsolation: () => { throw new Error("Claude cannot encode a protected path containing a comma"); },
@@ -255,8 +249,6 @@ test("preparing a checkout creates it from the local base and installs into it",
   assert.deepEqual(workspace.protectedPaths, isolationProtectedPaths(PROJECT));
   assert.deepEqual(workspace.writableRoots, [join(path, ".git-metadata")]);
   assert.ok(git.calls.includes(`addWorktree ${path} run/test main`), git.calls.join(", "));
-  // The setup command runs in the new checkout, from the project's own copy of
-  // the file; the one the user edits, not whatever the branch carries.
   assert.equal(setups.length, 1);
   assert.equal(setups[0]?.cwd, path);
   assert.equal(setups[0]?.args.at(-1), join(PROJECT, ".abd", "session-setup.ps1"));
@@ -321,9 +313,7 @@ test("a resumed run re-attaches to its checkout without setting it up again", as
   const path = runWorkspacePath({ workspaceRoot: PROJECT });
   const { provider, git, setups } = fixture({
     setupFile: "npm ci\n",
-    // Spelled as git reports it on Windows, which is not how Node spells it.
     git: { worktrees: [{ path: path.split(sep).join("/"), branch: "run/test" }] },
-    // A resumed run's checkout legitimately holds an address's work.
     ...{},
   });
   const workspace = await provider.prepare({ ...REQUEST, prepared: true });
@@ -371,7 +361,6 @@ test("setup leftovers the run would commit refuse it too", async () => {
   const { provider } = fixture({ setupFile: "npm ci\n", git: { dirty: [".env", "notes.txt"] } });
   await assert.rejects(provider.prepare(REQUEST), (error: unknown) => {
     assert.ok(error instanceof RunWorkspaceError);
-    // `git add -A` would sweep these into the first issue's commit.
     assert.match(error.message, /\.env/u);
     return true;
   });
@@ -399,13 +388,9 @@ test("a drained run's checkout is removed; an interrupted one is left where the 
 test("keeping the checkout is a setting, and a removal that fails is reported rather than retried", async () => {
   const kept = fixture({ settings: { keep: true } });
   const workspace = await kept.provider.prepare(REQUEST);
-  // The reason travels with the path: "you asked me to keep it" and "I could
-  // not delete it" are different things to tell the user.
   assert.deepEqual(await kept.provider.release(workspace, "drained"), { path: workspace.root, reason: "kept-by-setting" });
   assert.ok(!kept.git.calls.some((call) => call.startsWith("removeWorktree")));
 
-  // Routine on Windows: a shell whose current directory is inside the checkout
-  // holds it open for as long as it takes to notice it was killed.
   const stuck = fixture({ git: { removeFails: true } });
   const held = await stuck.provider.prepare(REQUEST);
   assert.deepEqual(await stuck.provider.release(held, "drained"), { path: held.root, reason: "removal-failed" });

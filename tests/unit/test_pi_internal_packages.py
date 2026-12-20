@@ -1,4 +1,3 @@
-"""Shared Pi helper selection and receipt-driven removal."""
 from dataclasses import replace
 
 import pytest
@@ -47,8 +46,6 @@ def test_hook_providers_keep_their_hook_destination(tmp_path, platform):
 
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeypatch, scope):
-    # Exercise every supported package, including non-selectable integration payloads,
-    # while leaving machine-wide products and prerequisite probing out of this file test.
     available = {
         name: replace(tool, actions=(), requires=())
         for name, tool in discover().items()
@@ -82,7 +79,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
         assert (installed / "extensions").is_dir(), package
         for name in names:
             assert not (installed / "skills" / name).exists(), (package, name)
-    # Agent workflows in mixed command/skill packages still load their instructions.
     assert (package_root(target.install_root, "issue-writers") / "skills/draft-issue/SKILL.md").is_file()
     assert (package_root(target.install_root, "subagents") / "skills/reply-to-agent/SKILL.md").is_file()
     assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
@@ -101,7 +97,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
 
 @pytest.mark.parametrize("name", sorted(GUARDS | ISSUES | TRANSPORT_ONLY))
 def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
-    # These checks exercise file/dependency ownership, not host product actions.
     available = {key: replace(tool, actions=()) for key, tool in discover().items()}
     installer = CatalogueInstaller(
         available, Target.for_project(tmp_path / "project", Platform.PI),

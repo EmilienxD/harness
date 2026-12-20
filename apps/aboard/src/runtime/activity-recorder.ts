@@ -16,7 +16,6 @@ import type { FileActivityStore } from "./persistence.js";
 export interface ActivityRecorderOptions {
   readonly store: FileActivityStore;
 
-  /** Writes are refused while the project is not initialized. */
   readonly admission: () => boolean;
   readonly now: () => Date;
   readonly log: (message: string) => void;
@@ -104,8 +103,6 @@ export class ActivityRecorder {
   }
 
   #append(entry: ActivityEntry): void {
-    // Writing into an uninitialized project would recreate `.abd/` behind the
-    // user's back; including right after they deleted it.
     if (!this.options.admission()) return;
     this.#cache = appendActivity(this.#cache, entry);
     this.options.onDidChange();
@@ -124,7 +121,6 @@ export class ActivityRecorder {
     return this.options.now().toISOString() as IsoTimestamp;
   }
 
-  /** Flushes queued writes, so a normal shutdown does not lose the last outcome. */
   public async settle(): Promise<void> {
     await this.#writes;
   }

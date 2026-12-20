@@ -26,7 +26,6 @@ import { contains } from "./config.js";
 import { startFakeOpenAiServer } from "./codex-server.js";
 
 const PROVISIONAL = "6b1e3f7a-2c4d-4a8b-9f10-2c3d4e5f6071" as SessionId;
-// The adapter adds launch-scoped hook trust after the workspace-level consent gate.
 const CODEX_COMMAND = ["codex", "exec", "--json"] as const;
 const CODEX_MODEL = "codex-e2e";
 const OPENAI_KEY_ENV = "ABOARD_E2E_OPENAI_KEY";
@@ -101,7 +100,6 @@ function scenarioConfiguration(scenario: Scenario, command: readonly string[]): 
   return { shape: scenario.explore === true ? "explore" : "default", declaredCommand: command };
 }
 
-/** One runtime directory per session kind; a resume deliberately reuses its launch's. */
 function scenarioName(scenario: Scenario): string {
   if (scenario.explore === true) return "explore";
   if (scenario.address === true) return `address-${scenario.chrome ?? "plain"}`;
@@ -122,7 +120,6 @@ async function writeSkill(home: string, name: string, instruction: string): Prom
   await writeFile(join(directory, "SKILL.md"), `---\nname: ${name}\ndescription: Deterministic Aboard E2E fixture.\n---\n\n${instruction}\n`, "utf8");
 }
 
-/** The deterministic final message each scenario's session reports on Stop. */
 function expectedFinalMessage(scenario: Scenario): string {
   if (scenario.explore === true) return "explore report: the deterministic checkout keeps its launch plan in src/chatgpt/launch.ts.";
   if (scenario.address === true) return "Implemented the deterministic issue; the work is uncommitted.";
@@ -134,7 +131,6 @@ function expectedFinalMessage(scenario: Scenario): string {
   return "Deterministic ChatGPT session completed.";
 }
 
-/** A Codex configuration whose only relevant declaration is the browser backend list. */
 async function codexHome(root: string, name: string, backends: string): Promise<string> {
   const home = join(root, `codex-${name}`);
   await mkdir(home, { recursive: true });
@@ -148,7 +144,6 @@ async function browserProbeFor(root: string, scenario: Scenario): Promise<{ read
   return { browserProbe: new ChatGptBrowserProbe({ codexHome: home }) };
 }
 
-/** A Chrome-required launch remains available when no discoverable backend is declared. */
 async function runChromeOptional(root: string): Promise<void> {
   const agentId = "chatgpt-chrome-absent" as AgentId;
   const runtimeRoot = join(root, agentId);
@@ -174,8 +169,6 @@ async function runScenario(root: string, scenario: Scenario): Promise<SessionId>
   const agentType = scenarioAgentType(scenario);
   const worker = address || scenario.review !== undefined;
   const agentId = `chatgpt-${scenarioName(scenario)}` as AgentId;
-  // Production uses one activation runtime, so every agent must receive the
-  // same trusted hook definition while identity stays in its environment.
   const runtimeRoot = join(root, "runtime");
   const wrapper = sessionWrapperLayout(runtimeRoot, resolve(process.cwd(), "assets", "runtime", "abd_wrapper.py"));
   const realSessionProbe = new ChatGptSessionProbe();
@@ -264,8 +257,6 @@ async function runScenario(root: string, scenario: Scenario): Promise<SessionId>
       ABOARD_AGENT_ID: agentId, ABOARD_SESSION_ID: expectedSessionId, ABOARD_AGENT_TYPE: agentType,
       ABOARD_RUNTIME_ROOT: runtimeRoot, ABOARD_WORKSPACE_ROOT: root, ABOARD_ATTENDED: "1",
     });
-    // A CLI that dies before its first observation leaves the proof to time
-    // out; its captured output is the only account of why.
     let started: Awaited<typeof proof>;
     try {
       started = await proof;

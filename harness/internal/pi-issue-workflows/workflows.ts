@@ -4,7 +4,6 @@ import { requestPython } from "../pi-transport/transport.ts";
 
 const supportRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-/** Prepare the actual input, before Pi expands /skill:name. No queued context to leak across branches. */
 export function registerIssueWorkflow(pi: any, packageName: string, skills: string[], publish = false): void {
   let controller = new AbortController();
   const reset = () => { controller.abort(); controller = new AbortController(); };
@@ -21,9 +20,8 @@ export function registerIssueWorkflow(pi: any, packageName: string, skills: stri
   };
   const display = (text: string) => pi.sendMessage({ customType: `harness-${packageName}`, content: text, display: true }, { triggerTurn: false });
   if (publish) pi.on("agent_settled", async (_event: any, ctx: any) => {
-    try { await request("snapshot", "", "", ctx); } catch { /* Missing snapshots report unknown. */ }
+    try { await request("snapshot", "", "", ctx); } catch {  }
   });
-  // Keep the human report in the transcript; the next input receives the compact notice.
   if (publish) pi.on("context", (event: any) => ({
     messages: event.messages.filter((message: any) => message.customType !== `harness-${packageName}`),
   }));
@@ -67,12 +65,10 @@ export function registerIssueWorkflow(pi: any, packageName: string, skills: stri
           }, { triggerTurn: false });
         } catch {
           if (signal.aborted) return { action: "handled" };
-          // Pending notices must not block unrelated work.
         }
       }
       return;
     }
-    // A queued workflow could use repository state from before another turn's edits.
     if (!ctx.isIdle()) { display("Wait for the active turn to finish before starting an issue workflow."); return { action: "handled" }; }
     if (!pi.getCommands().some((command: any) => command.source === "skill" && command.name === `skill:${match[1]}`)) {
       display(`The ${match[1]} skill is unavailable. Reinstall the package and reload Pi before retrying.`);

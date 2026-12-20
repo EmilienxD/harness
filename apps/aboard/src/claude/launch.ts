@@ -45,7 +45,6 @@ import {
 
 export const DEFAULT_CLAUDE_COMMAND = ["claude"] as const;
 const CLAUDE_ENVIRONMENT = { CLAUDE_CODE_STOP_HOOK_BLOCK_CAP: "1000000" } as const;
-/** Print mode: one headless turn, streamed for a machine reader instead of a TUI. */
 const PRINT_MODE_ARGUMENTS = ["-p", "--output-format", "stream-json", "--verbose"] as const;
 
 export interface DifficultyLaunchPolicy {
@@ -67,7 +66,6 @@ export function difficultyLaunchPolicy(difficulty: IssueDifficulty | undefined):
 interface ResolvedLaunchPolicy {
   readonly declaredModel: string | undefined;
   readonly declaredEffort: EffortLevel | undefined;
-  /** What the command line carries; the declaration, or the session default behind it. */
   readonly model: string | undefined;
   readonly effort: EffortLevel | undefined;
 }
@@ -101,11 +99,9 @@ export type LaunchConfiguration =
       readonly agentName: string;
     })
   | (LaunchConfigurationBase & {
-      /** A normal top-level Claude session whose first prompt invokes a Harness skill. */
       readonly shape: "skill";
       readonly skillName: string;
     })
-  /** Claude Code's unmodified default interactive session. */
   | (LaunchConfigurationBase & { readonly shape: "default" });
 
 const AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
@@ -202,8 +198,6 @@ function spillRelativePath(runtimeDirectory: string, agentId: AgentId, stem: str
   const directory = promptSpillRoot(runtimeDirectory, promptRoot).replaceAll("\\", "/");
   const prefix = stem === "continue" ? "c" : "p";
   const path = `${directory}/${agentId}/${prefix}-${randomBytes(8).toString("hex")}.md`;
-  // `@path` expansion has no quoting of its own, so the reference must not
-  // contain whitespace even when the surrounding argument is quoted.
   if (/\s/.test(path)) {
     throw new LaunchPlanError(
       "unsafe-spill-path",
@@ -295,8 +289,6 @@ function commonPreconditions(
     );
   }
   if (!SESSION_ID_PATTERN.test(request.sessionId)) {
-    // Session IDs are minted before launch and imposed with --session-id (5.2);
-    // anything else means the caller never minted one.
     throw new LaunchPlanError(
       "invalid-session-id",
       "Session id must be a UUID minted before launch",
@@ -359,7 +351,6 @@ function wrapperRequestFile(
   };
 }
 
-/** The wrapper executable plus short paths; child argv stays out of terminal input. */
 function wrapCommand(
   command: readonly string[],
   args: readonly string[],
@@ -392,7 +383,6 @@ function assertLaunchShape(agentType: AgentType, configuration: LaunchConfigurat
     return;
   }
   if (agentType === "review") {
-    // One skill for both dispositions: AFK and HITL differ in orchestration.
     if (configuration.shape !== "skill" || configuration.skillName !== "review-this") {
       throw new LaunchPlanError("shape-not-allowed", "review must launch through /review-this");
     }
@@ -410,9 +400,6 @@ export function planLaunch(request: LaunchPlanRequest): LaunchPlan {
 
   const prompt = presentPrompt(request.prompt);
   if (prompt === undefined && (isAutomatedAgentType(agentType) || configuration.shape === "skill")) {
-    // An automated worker with no first message sits at an empty TUI forever.
-    // Harness-backed workers also need a first message to invoke their skill;
-    // attended workers may be interactive after that initial expansion.
     throw new LaunchPlanError(
       "missing-prompt",
       `${agentType} cannot launch without its initial prompt`,
@@ -520,7 +507,6 @@ export function planSessionResume(request: SessionResumePlanRequest): LaunchPlan
     : launchPolicy(configuration.shape === "default" && request.executionMode !== "loop" ? {} : configuration, request);
 
   const launchRuntimeDirectory = agentRuntimeDirectory(runtimeDirectory, request.agentId);
-  // Claude Code restores a builtin's `--agent` selection with the conversation.
   const shapeArguments = [
     "--add-dir", launchRuntimeDirectory,
     "--settings", `${launchRuntimeDirectory}/settings.json`,

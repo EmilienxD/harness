@@ -17,14 +17,11 @@ export async function findHarnessRoot(start = process.cwd()): Promise<string> {
   }
 }
 
-/** Install checkout catalogue payloads with shipped runtime pins; confine state to the fixture. */
 export async function runFixtureInstaller(workspace: PiWorkspace, operation: "install" | "uninstall" | "upgrade" | "list" | "info", packages: readonly string[] = [], options: {
   readonly scope?: "project" | "user";
   readonly platform?: "pi" | "chatgpt" | "claude";
   readonly dryRun?: boolean;
-  /** Defaults to shipped pins; false explicitly opts into checkout runtimes. */
   readonly pinnedRuntimes?: boolean;
-  /** An owned fixture catalogue can provide a selectable consumer of an internal package. */
   readonly catalogueRoot?: string;
 } = {}): Promise<Record<string, unknown>> {
   const root = await findHarnessRoot();
@@ -35,10 +32,7 @@ export async function runFixtureInstaller(workspace: PiWorkspace, operation: "in
     ...(options.dryRun ? ["--dry-run"] : []),
   ];
   const command = spawnableCommand("uv", args);
-  // Install/upgrade include real pinned-runtime acquisition and native npm installation.
-  // Allow bounded download/build time, especially under Windows process contention.
   const timeoutMs = operation === "install" || operation === "upgrade" ? 120_000 : 30_000;
-  // Only the installer needs the explicitly selected persistent hook interpreter.
   const python = process.env.HARNESS_PYTHON;
   const env = python === undefined ? workspace.env : { ...workspace.env, HARNESS_PYTHON: python };
   let stdout: string;

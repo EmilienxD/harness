@@ -27,7 +27,6 @@ export interface ChatGptDifficultyLaunchPolicy {
   readonly effort: ChatGptEffort;
 }
 
-/** ChatGPT routing, configurable on its own so Claude model names never reach Codex. */
 export const CHATGPT_DIFFICULTY_LAUNCH_POLICIES: { readonly [K in IssueDifficulty]: ChatGptDifficultyLaunchPolicy } = {
   routine: { model: "gpt-5.6-luna", effort: "medium" },
   basic: { model: "gpt-5.6-terra", effort: "high" },
@@ -121,12 +120,9 @@ function planChatGptSession(request: PlatformLaunchRequest | PlatformResumeReque
   if (explore && (task === undefined || task.length === 0)) throw new LaunchPlanError("missing-prompt", "explore cannot launch without its exploration task");
   if (worker && kind === "start" && (task === undefined || task.length === 0)) throw new LaunchPlanError("missing-prompt", `${request.agentType} cannot launch without its initial prompt`);
   const text = task === undefined || task.trim().length === 0 ? undefined : normalizeFileReferences(task, request.cwd);
-  // Only a launch owns the frozen task; a resume message must not replace the
-  // archive that regrounds the worker after compaction.
   const archived: RuntimeFile | undefined = worker && kind === "start" && text !== undefined
     ? { agentId: request.agentId, relativePath: taskPromptPath(runtimeRoot, request.agentId, request.promptRoot), contents: text }
     : undefined;
-  // A resume continues the conversation the skill already governs.
   const invocation = kind !== "start"
     ? undefined
     : configuration.shape === "skill"
@@ -215,7 +211,6 @@ function assertShape(agentType: AgentType, configuration: ChatGptLaunchConfigura
       }
       return;
     case "review":
-      // One skill for both dispositions: AFK and HITL differ in orchestration.
       if (configuration.shape !== "skill" || configuration.skillName !== "review-this") {
         throw new LaunchPlanError("shape-not-allowed", "review must launch through $review-this");
       }
@@ -242,11 +237,6 @@ function launchPolicy(
   return { model, effort };
 }
 
-/**
- * Codex accepts native Windows separators inside the absolute path, but its
- * portable read-subtree form specifically requires a trailing `/**`. A path
- * without a drive letter is POSIX and keeps its own separators throughout.
- */
 function readSubtreeGlob(path: string): string {
   const root = path.replace(/[\\/]+$/u, "");
   return `${/^[A-Za-z]:[\\/]/u.test(root) ? root.replaceAll("/", "\\") : root.replaceAll("\\", "/")}/**`;

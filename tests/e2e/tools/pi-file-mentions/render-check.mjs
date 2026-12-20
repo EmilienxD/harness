@@ -1,4 +1,3 @@
-// Real Pi extension loader and user-message component; no inference or personal state.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -44,12 +43,10 @@ for (const width of [24, 60, 120]) {
   assert.ok(!output.includes("<file-mentions"));
   assert.ok(!output.includes(cwd));
 }
-// Later input handlers (for example skill expansion) may append more context.
 const followed = render(transformed.text + "\n\nfixture-later-extension-context");
 assert.ok(!followed.includes("HIDDEN_FIXTURE_BYTES_"));
 assert.ok(!followed.includes(" loaded."));
 assert.ok(followed.includes("fixture-later-extension-context"));
-// Old 1.0 snapshots become compact too; replay/reload only changes presentation.
 const old = transformed.text.replace(' source="harness-file-mentions"', "");
 assert.equal(render(old), render(input));
 assert.ok(!render(old).includes("HIDDEN_FIXTURE_BYTES_"));
@@ -57,7 +54,6 @@ const reloaded = await loadExtensions([extensionPath], cwd);
 assert.deepEqual(reloaded.errors, []);
 for (const handler of reloaded.extensions[0].handlers.get("session_start") ?? []) await handler({ type: "session_start" }, { cwd });
 assert.equal(render(transformed.text, reloaded.extensions[0].markdownTransformer), visible);
-// HTML, backticks and Markdown punctuation in paths stay literal labels.
 const odd = '<file-mentions source="harness-file-mentions"><file path="' + join(cwd, "render-fixture", "a`[x]&lt;b&gt;.txt") + '" bytes="0">\n\n</file></file-mentions>';
 assert.equal(render("fixture\n\n" + odd), render("fixture"));
 for (const handler of extension.handlers.get("message_end") ?? []) await handler({ message: { role: "user", content: [{ type: "text", text: "fixture\n\n" + odd }] } }, context);

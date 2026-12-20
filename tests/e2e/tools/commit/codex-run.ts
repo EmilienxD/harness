@@ -28,7 +28,6 @@ export async function runCodexCommitContextJourney(mode: ContextMode): Promise<v
     await writeFile(entrypoint, [
       "import importlib.util, pathlib, os, sys",
       `sys.path.insert(0, ${JSON.stringify(join(project, ".codex/hooks"))})`,
-      // Hook shells can replace PATH; retain the fixture toolchain for Git.
       `os.environ['PATH'] = ${JSON.stringify(process.env.PATH ?? "")}`,
       `pathlib.Path(${JSON.stringify(join(root, "hook-launched"))}).touch()`,
       `spec = importlib.util.spec_from_file_location('fixture_hook', ${JSON.stringify(hook)})`,
@@ -63,7 +62,6 @@ export async function runCodexCommitContextJourney(mode: ContextMode): Promise<v
     await initializeRepository(project);
     const commitState = join(root, "state", "runtime", "commit");
     if (mode === "storage-failure") {
-      // A regular file makes all per-session context directories unwritable.
       await mkdir(join(root, "state", "runtime"), { recursive: true });
       await writeFile(commitState, "blocked\n");
     }
@@ -119,7 +117,6 @@ export async function runCodexCommitContextJourney(mode: ContextMode): Promise<v
       assert.equal(prompts.length, 1);
       const record = JSON.parse(await readFile(join(sessions, ids[0]!, "prompts", prompts[0]!), "utf8"));
       assert.equal(typeof record.prompt, "string");
-      // Check Unicode validity without coupling acceptance to prompt wording.
       assert.equal(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(record.prompt), false);
       const head = (await exec("git", ["rev-parse", "HEAD"], { cwd: project })).stdout;
       if (mode === "healthy") await writeFile(join(project, "sentinel.txt"), "after\n");

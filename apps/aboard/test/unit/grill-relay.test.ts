@@ -45,7 +45,6 @@ test("two windows on one workspace share a project scope but not an instance", (
   other.dispose();
 });
 
-/** Writes Harness config files into a disposable workspace and home, as the grill hook would find them. */
 function configured(t: { after(fn: () => void): void }, files: { local?: object; shared?: object; user?: object | string }) {
   const base = mkdtempSync(join(tmpdir(), "aboard-grill-"));
   t.after(() => rmSync(base, { recursive: true, force: true }));
@@ -134,7 +133,6 @@ function liveSession(agentId: string, platform: AgentPlatformId, sessionId: stri
   };
 }
 
-/** Drives a relay against a scripted board so a delivery's acknowledgement can be observed. */
 function harness(t: { after(fn: () => void): void }, confirmationTimeoutMs: number, target: AgentPlatformId = "claude",
   options: { readonly bindingChanges?: boolean; readonly sendFails?: boolean; readonly imagePreparation?: "fail" | "rebind" | "success"; readonly expiryOffsetMs?: number; readonly imageDelayMs?: number } = {}) {
   const claude = "5f0c2d1e-9a8b-4c7d-8e6f-1a2b3c4d5e6f";
@@ -208,7 +206,6 @@ async function until(condition: () => boolean): Promise<void> {
 test("a delivery is acknowledged only after Claude confirms the typed prompt", async (t) => {
   const board = harness(t, 60_000);
   await until(() => board.typed.length === 1);
-  // Heartbeats keep flowing while the relay waits, and none of them may report success early.
   const heartbeats = board.syncs.length;
   await until(() => board.syncs.length >= heartbeats + 3);
   assert.deepEqual(board.acknowledged(), []);

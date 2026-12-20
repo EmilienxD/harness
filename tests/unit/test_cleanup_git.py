@@ -1,4 +1,3 @@
-"""Cleanup facts at the invocation hook boundary; Git runs against real repositories."""
 import importlib.util
 import io
 import json
@@ -237,7 +236,6 @@ def test_hook_injects_local_summary_and_a_direct_refresh_command(tmp_path):
     assert context.startswith("# Git cleanup inventory\n")
     assert "branches[2]{" in context
     command_line = next(line for line in context.splitlines() if line.startswith("inventory_command[2]: "))
-    # Read only the primitive command cells, independently of the inventory renderer.
     cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', command_line.split(": ", 1)[1])
     refresh_command = [json.loads(cell) if cell.startswith('"') else cell for cell in cells]
     assert refresh_command == [sys.executable, str(SCRIPT)]
@@ -440,7 +438,6 @@ def test_large_untracked_inventories_stay_bounded_with_an_omitted_count(tmp_path
     assert "    changes[5]{path,status,modified_at}:" in context
     header = next(line for line in context.splitlines() if line.startswith("worktrees[1]{"))
     columns = header.split("{", 1)[1].removesuffix("}:").split(",")
-    # Counts are numeric cells at the same positions as their table columns.
     row = context.split(header + "\n", 1)[1].splitlines()[0]
     cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', row.strip())
     assert cells[columns.index("changes_count")] == "80"

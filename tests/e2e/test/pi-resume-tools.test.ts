@@ -74,8 +74,6 @@ test("resuming Pi restores selected tools, activates newly installed tools and p
         assert.ok(!names.includes(name), "Inactive and excluded tools must stay unavailable");
       }
       assert.equal(names.includes("late_probe"), continuation);
-      // Each turn has its own tool history; retain the real conversation for Pi,
-      // but route the fixture from the most recent user turn.
       const start = userOffsets.at(-1)!;
       const scenario = continuation ? resumed : turns === 1 ? initial : selected;
       return scenario.transition({ ...request, input: request.input.slice(start) });

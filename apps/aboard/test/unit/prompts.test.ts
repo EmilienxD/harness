@@ -83,7 +83,6 @@ test("resolves an address prompt from issue and parent issue", async () => {
     prompt.sources.map((source) => `${source.kind}#${source.number}`),
     ["issue#47", "parent-issue#31"],
   );
-  // Everything the worker needs was fetched once, by the bridge.
   assert.deepEqual(github.issueRequests, [47, 31]);
 });
 
@@ -91,14 +90,10 @@ test("classifies the disposition each label implies", () => {
   assert.equal(issueDisposition(["[AI]-afk"]), "afk");
   assert.equal(issueDisposition(["[AI]-hitl"]), "hitl");
   assert.equal(issueDisposition([]), "unclassified");
-  // A contradictory pair resolves to hitl: only a human may close one.
   assert.equal(issueDisposition(["[AI]-afk", "[AI]-hitl"]), "hitl");
   assert.equal(issueDisposition(["[ai]-AFK"]), "afk");
   assert.equal(issueDisposition(["planning"]), "unclassified");
-  // The former prefix has no compatibility path: those labels are ordinary
-  // user labels now, just like the unprefixed spellings.
   assert.equal(issueDisposition(["ai:afk", "ai:hitl", "AI:AFK"]), "unclassified");
-  // The unprefixed names are the user's own labels, never aboard's.
   assert.equal(issueDisposition(["afk", "hitl"]), "unclassified");
 });
 
@@ -108,12 +103,9 @@ test("carries the difficulty each label implies", () => {
   assert.equal(issueDifficulty(["[AI]-advanced-difficulty"]), "advanced");
   assert.equal(issueDifficulty(["[AI]-expert-difficulty"]), "expert");
   assert.equal(issueDifficulty(["[ai]-EXPERT-Difficulty"]), "expert");
-  // Unrated is not a guess and not an error; the caller resolves it to a tier.
   assert.equal(issueDifficulty([]), undefined);
   assert.equal(issueDifficulty(["[AI]-afk", "planning"]), undefined);
-  // The unprefixed names are the user's own labels, never aboard's.
   assert.equal(issueDifficulty(["expert", "expert-difficulty"]), undefined);
-  // A contradictory set resolves upward, whatever order it arrives in.
   assert.equal(issueDifficulty(["[AI]-routine-difficulty", "[AI]-advanced-difficulty"]), "advanced");
   assert.equal(issueDifficulty(["[AI]-expert-difficulty", "[AI]-basic-difficulty"]), "expert");
 });
@@ -319,8 +311,6 @@ test("recursive issue context has a hard node bound even without a cycle", async
 
 test("an issue-bound prompt with no issues is rejected", async () => {
   const resolver = new PromptResolver({ github: new FakeGitHub({ issues: [issue47, parent31] }) });
-  // An issue-bound prompt with nothing to bind to is a typed refusal, not an
-  // empty section list.
   await assert.rejects(
     () => resolver.resolve({ kind: "address", instruction: "Go.", issueNumbers: [] }),
     (error: unknown) => error instanceof PromptResolutionError && error.code === "no-issue",
@@ -418,8 +408,6 @@ test("a pull-request review requires an explicit workflow instruction", async ()
 test("prompt authority, not agent type, controls automatic prompt generation", async () => {
   const { GitHubDelegationPromptResolver } = await import("../../src/github/prompt-adapter.js");
   const adapter = new GitHubDelegationPromptResolver(new PromptResolver({ github: new FakeGitHub({}) }));
-  // Interactive: the terminal opens empty even though the type can also run
-  // unattended; the user types the first message.
   assert.equal(await adapter.resolve({ type: "interactive", description: "d" }, { authority: "user" }), undefined);
   assert.equal(await adapter.resolve({ type: "explore", description: "d" }, { authority: "user" }), undefined);
   const topic = await adapter.resolve({ type: "explore", description: "d", prompt: "auth flow" }, { authority: "user" });

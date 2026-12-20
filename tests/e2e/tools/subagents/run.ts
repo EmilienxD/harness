@@ -287,7 +287,6 @@ export async function runSubagentsJourney(platform: Platform, mode: "interactive
       if (await readFile(join(projectRoot, "child-progress.txt"), "utf8") !== CHILD_PROGRESS) throw new Error("Child tool did not write its progress");
       await killProcessTree(child.supervisor_pid);
       releaseInterruption!();
-      // Well below the configured 90-second Stop wait: timeout is not recovery.
       await waitForCheckpoint(async () => (await readStatus(join(cliStatusRoot, "parent.json"))) !== undefined, 15_000);
       requireCompleted((await readStatus(join(cliStatusRoot, "parent.json")))!);
       const persisted = await execFileAsync(python, ["-c", [
@@ -317,15 +316,12 @@ export async function runSubagentsJourney(platform: Platform, mode: "interactive
       if (await readFile(join(projectRoot, "child-progress.txt"), "utf8") !== CHILD_PROGRESS) throw new Error("Child checkpoint did not execute through the real CLI");
       const before = await executionSnapshot(python, projectRoot, environment);
       if (before.length !== 2 || before.some((item) => !item.provider_session_id || !item.supervisor_pid)) throw new Error("Both saved sessions must be running before interruption");
-      // Kill whole owned trees, including supervisors and hooks, so no graceful
-      // exit callback can settle the child's pending request for the runtime.
       for (const item of before) await killProcessTree(item.supervisor_pid!);
       releaseInterruption!();
       await waitForCheckpoint(async () => {
         const snapshot = await executionSnapshot(python, projectRoot, environment);
         return snapshot.every((item) => item.dead);
       });
-      // The visible-terminal driver is outside the killed supervisor tree.
       await waitForCheckpoint(async () => (await readStatus(join(cliStatusRoot, "parent.json"))) !== undefined);
       await rm(join(cliStatusRoot, "parent.json"), { force: true });
       await rm(join(cliStatusRoot, "child.json"), { force: true });
@@ -374,7 +370,6 @@ export async function runSubagentsJourney(platform: Platform, mode: "interactive
 
     await rm(join(cliStatusRoot,'child.json'),{force:true});
     const nextEnvironment = { ...environment, HARNESS_SESSION_ID: parentId, HARNESS_E2E_CHILD_COMPLETE: NEXT_REPLY.split(':',1)[0]! };
-    // The original child process has exited. Continue the same provider transcript.
     await execFileAsync(python,["-c","from subagents_runtime.cli import main; raise SystemExit(main())","resume","agent-1",NEXT_MARKER],{cwd:projectRoot,env:nextEnvironment,encoding:"utf8",windowsHide:true,timeout:30_000});
     const [resumedChild] = await waitForStatuses(cliStatusRoot);
     requireCompleted(resumedChild);
@@ -462,8 +457,6 @@ export async function killProcessTree(pid: number, allowExited = false): Promise
   if (process.platform === "win32") {
     try { await execFileAsync("taskkill",["/PID",String(pid),"/T","/F"],{windowsHide:true,timeout:10_000}); }
     catch {
-      // A supervisor can exit (or reap its child) between the snapshot and taskkill.
-      // Accept only observed absence, not a locale/version-dependent taskkill exit code.
       let exited = false;
       try { process.kill(pid, 0); }
       catch (error) { exited = (error as NodeJS.ErrnoException).code === "ESRCH"; }
@@ -548,7 +541,6 @@ async function createRuntimeShim(root: string, python: string): Promise<string> 
     'const { writeFileSync } = require("node:fs");',
     'const request = Buffer.from(process.argv[2], "base64").toString();',
     'const content = Buffer.from(process.argv[3], "base64");',
-    // Match Windows PowerShell's UTF-8 BOM; hooks alone must discover the request.
     'writeFileSync(request, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), content]));',
     'process.exitCode = process.env.HARNESS_E2E_FAIL_REQUEST === "1" ? 7 : 0;',
     '',

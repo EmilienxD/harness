@@ -1,20 +1,4 @@
 #!/usr/bin/env python3
-"""
-Claude Code / ChatGPT PostToolUse hook: on-read-reminder.
-
-Fires after a Read call, and after Bash commands that read files through
-cat/more/less/head/tail/type. When the path being read matches a
-gitignore-style pattern from an `on-read-reminder.toml` file, the hook
-reminds the agent -- via additionalContext -- to read the file(s) the rule
-maps to (a glossary, conventions doc, ...) before going further.
-
-Its TOML schema is shared with the sibling path guards. User rules load from
-`~/.harness/guards/`, then project rules from `.harness/guards/`; later rules
-can override earlier ones.
-
-It never blocks: PostToolUse runs after the tool call already happened, so
-the hook only adds context and always exits 0.
-"""
 from __future__ import annotations
 
 import json
@@ -25,7 +9,6 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-# Installed beside hooks; the source checkout keeps internal dependencies separate.
 _common_source = Path(__file__).resolve().parents[2] / "internal" / "path-guard-common"
 if Path(__file__).resolve().parent.parent.name == "guards" and _common_source.is_dir():
     sys.path.insert(0, str(_common_source))
@@ -41,20 +24,12 @@ class Rule:
     __slots__ = ("negated", "pattern", "files")
 
     def __init__(self, negated: bool, pattern: re.Pattern[str], files: tuple[str, ...]) -> None:
-        self.negated = negated        # True for `!<pattern>` lines
-        self.pattern = pattern        # compiled regex over a project-relative path
-        self.files = files            # tuple of reminder files (empty for negations)
+        self.negated = negated
+        self.pattern = pattern
+        self.files = files
 
 
 def compile_pattern(pattern: str) -> re.Pattern[str] | None:
-    """Compile one gitignore-style pattern to a regex, or None if unusable.
-
-    Supported: `*` (within a segment), `?` (one char in a segment), `**`
-    (any number of segments), a leading `/` and trailing `/` (directory:
-    matches the directory itself and anything under it). A pattern with a
-    slash is anchored at the project root; one without matches the basename
-    at any depth.
-    """
     pattern = pattern.strip().strip("\r")
     if pattern.startswith("/"):
         pattern = pattern[1:]
@@ -71,13 +46,13 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
             full_segment = i == 0 or pattern[i - 1] == "/"
             after = pattern[i + 2:i + 3]
             if full_segment and after == "/":
-                out.append("(?:[^/]+/)*")   # "**/" matches zero or more segments
+                out.append("(?:[^/]+/)*")
                 i += 3
             elif full_segment and i + 2 == n:
-                out.append(".*")            # trailing "/**": everything below
+                out.append(".*")
                 i += 2
             else:
-                out.append("[^/]*")         # "**" inside a segment acts like "*"
+                out.append("[^/]*")
                 i += 2
         elif pattern[i] == "*":
             out.append("[^/]*")
@@ -97,7 +72,6 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
 
 
 def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
-    """Parse TOML into ordered path rules and configuration error lines."""
     rules: list[Rule] = []
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
@@ -127,7 +101,6 @@ def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
 
 
 def project_root() -> Path:
-    """The project being worked on: CLAUDE_PROJECT_DIR, else the cwd."""
     root = os.environ.get("CLAUDE_PROJECT_DIR") if PROVIDER == "claude" else None
     return Path(root) if root else Path.cwd()
 
@@ -141,11 +114,6 @@ def candidate_paths(tool_name: str, tool_input: dict[str, Any]) -> list[str]:
 
 
 def matching_reminders(rules: list[Rule], rel_path: str) -> list[str]:
-    """Reminder files for *rel_path*, honouring rule order and `!` lines.
-
-    A matching `->` rule adds its files; a matching `!` rule clears
-    everything matched so far, and later rules can add again.
-    """
     found: list[str] = []
     seen: set[str] = set()
     for rule in rules:
@@ -193,7 +161,6 @@ def main() -> int:
         return 0
 
     root = project_root().resolve()
-    # Keep policy lookup at the project root while shell paths follow the call's cwd.
     tool_input = dict(tool_input)
     if event.get("cwd"):
         tool_input.setdefault("cwd", event["cwd"])
@@ -202,7 +169,6 @@ def main() -> int:
     if not common.successful(event.get("tool_response", {})):
         return 0
 
-    # Bundled defaults, then shared user and project rules.
     sources: list[Path] = []
     seen_paths: set[Path] = set()
     for candidate in (

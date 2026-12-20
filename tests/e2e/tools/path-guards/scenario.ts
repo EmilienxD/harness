@@ -1,7 +1,6 @@
 import { E2eProtocolError } from "../../core/anthropic-protocol.js";
 import { OpenAiProtocolError } from "../../core/openai-server.js";
 
-/** Reject unknown identities and incomplete histories without exposing tool payloads. */
 export function guardProgress(history: readonly Record<string, unknown>[], limit: number, provider: "claude" | "chatgpt"): number {
   const claude = provider === "claude";
   const calls = history.filter(item => claude ? item.type === "tool_use" : item.type === "function_call" || item.type === "custom_tool_call");

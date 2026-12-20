@@ -1,4 +1,3 @@
-"""Native Pi transport; the shared hook owns draft policy and commands."""
 from __future__ import annotations
 
 import json
@@ -16,7 +15,6 @@ def request(payload: dict) -> dict:
     root = Path(payload["cwd"]).resolve()
     operation = payload["operation"]
     if operation == "guard":
-        # Parse once and use the same tolerant policy snapshot for the decision.
         patterns = core._configuration(root)
         if os.name == "nt":
             patterns = tuple(tuple(re.compile(pattern.pattern, re.IGNORECASE) for pattern in group) for group in patterns)

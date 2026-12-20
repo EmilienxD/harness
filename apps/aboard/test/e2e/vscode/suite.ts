@@ -20,7 +20,6 @@ async function eventually<T>(read: () => Promise<T | undefined> | T | undefined,
       const value = await read();
       if (value !== undefined) return value;
     } catch (error) {
-      // Observation callbacks only read state; never replay a mutation here.
       if (!isTransientObservationError(error)) throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -36,7 +35,6 @@ async function diagnostics(): Promise<Diagnostics | undefined> {
 }
 
 async function submitHitlAcceptance(cwd: string): Promise<void> {
-  // The fixture acts as the user accepting the handed-off worker's unstaged edits.
   await execFileAsync("git", ["add", "--", "deterministic.txt"], { cwd, windowsHide: true });
   await execFileAsync("git", ["-c", "commit.gpgSign=false", "commit", "-m", "Accept deterministic worker change"], { cwd, windowsHide: true });
 }
@@ -51,8 +49,6 @@ async function endpoint(directory: string, root: string): Promise<CommandEndpoin
 }
 
 async function startAutoRunWithFixtureConsent(): Promise<void> {
-  // The fixture acts as the user approving its own isolated Codex hooks. Every
-  // provider tool, lifecycle hook, guard and visible terminal remains real.
   const original = window.showWarningMessage;
   let refusal: string | undefined;
   window.showWarningMessage = ((message: string, ...options: unknown[]) => {
@@ -188,8 +184,6 @@ export async function run(): Promise<void> {
       assert.equal(typeof cwd === "string" ? resolve(cwd).toLowerCase() : cwd?.fsPath.toLowerCase(), resolve(worktree).toLowerCase());
     }
 
-    // The user is expected to be able to talk to the worker they must accept,
-    // and closing that terminal before acceptance stops the run instead.
     const handoffTerminal = review ? opened[1] : opened[0];
     assert.ok(handoffTerminal && window.terminals.includes(handoffTerminal), "HITL keeps its handoff terminal visible");
     const dirty = (await execFileAsync("git", ["status", "--porcelain=v1"], { cwd: worktree, encoding: "utf8" })).stdout;
@@ -199,8 +193,6 @@ export async function run(): Promise<void> {
     assert.equal(handoffHead, rootHead, "the temporary address checkpoint is reset before acceptance");
     const beforeAcceptance = (await execFileAsync("gh", ["pr", "list", "--repo", repository, "--state", "open", "--json", "number"], { encoding: "utf8" })).stdout;
     assert.deepEqual(JSON.parse(beforeAcceptance), [], "no PR exists before acceptance");
-    // Let the handoff settle so acceptance models a deliberate user follow-up
-    // instead of racing the worker's own task settlement.
     await new Promise((resolve) => setTimeout(resolve, 1500));
     await submitHitlAcceptance(worktree);
 

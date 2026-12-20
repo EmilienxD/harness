@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""Guard and preload context for address-this and review-this invocations.
-
-One `UserPromptSubmit` hook for both worker skills: each invocation matches at
-most one of them, and everything they share -- the clean-worktree precondition,
-the Git plumbing, the blocked-prompt protocol -- is written once here.
-
-`address-this` blocks when the worktree is dirty or a requested primary issue
-cannot be resolved, and injects bounded GitHub issue context when the whole
-argument is a strict list of issue references.
-
-`review-this` injects the pinned target's identity and changed-file list. A
-dirty manual invocation reviews the existing working-tree changes, while
-Aboard may explicitly supply a dirty HITL review range. When its whole argument
-is a strict list of issue numbers it also preloads those issues, which state the
-requirements the pinned diff must satisfy; the diff scope stays the local one.
-
-Both products submit the same payload for this event. `--chatgpt` selects
-JSON blocking output so Windows shell exit-code translation cannot turn a
-rejected prompt into a non-blocking hook failure.
-"""
 
 from __future__ import annotations
 
@@ -41,7 +21,6 @@ NUMBER = re.compile(r"[1-9][0-9]*")
 ISSUE_URL = re.compile(
     r"https://github\.com/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/issues/([1-9][0-9]*)/?"
 )
-# Same-repository references harvested from included bodies.
 BODY_REFERENCE = re.compile(r"(?<![A-Za-z0-9_/&-])#([1-9][0-9]*)\b")
 BODY_LINK_LABEL = re.compile(r"\[(?:\\.|[^\[\]\\]|\[[^\[\]\\]*\])*\]")
 BODY_LINK = re.compile(
@@ -75,14 +54,13 @@ STATUS_NAMES = {
 
 
 class Blocked(Exception):
-    """A prerequisite failed; the prompt must not reach the model."""
+    pass
 
 
 class IssueNotFound(Blocked):
-    """The repository resolved, but the requested issue did not."""
+    pass
 
 
-# shared plumbing
 
 def git(arguments: list[str], cwd: Path, skill: str, requirement: str) -> str:
     result = subprocess.run(
@@ -98,7 +76,6 @@ def git(arguments: list[str], cwd: Path, skill: str, requirement: str) -> str:
 
 
 def require_clean_worktree(cwd: Path, skill: str, git_requirement: str) -> None:
-    """Staged, unstaged, and untracked changes all block; ignored files do not."""
     status = git(
         ["status", "--porcelain", "--untracked-files=all"], cwd, skill, git_requirement
     )
@@ -115,7 +92,6 @@ def require_clean_worktree(cwd: Path, skill: str, git_requirement: str) -> None:
 
 
 def parse_invocation(prompt: str, pattern: re.Pattern[str]) -> str | None:
-    """Return the invocation's argument text, or None for unrelated prompts."""
     match = pattern.search(prompt)
     if match is None:
         return None
@@ -138,7 +114,6 @@ def relation_depth() -> int:
 
 
 def strict_references(argument: str, default_repository: str) -> list[tuple[str, int]] | None:
-    """References only when the entire argument is numbers and/or issue URLs."""
     if not argument:
         return None
     references: list[tuple[str, int]] = []
@@ -155,7 +130,6 @@ def strict_references(argument: str, default_repository: str) -> list[tuple[str,
 
 
 def issue_numbers(argument: str) -> list[int] | None:
-    """Numbers only when the entire argument is a strict comma list of them."""
     if not argument:
         return None
     numbers: list[int] = []
@@ -185,7 +159,6 @@ def current_repository(cwd: Path, skill: str) -> str:
 
 
 def missing_issue_response(payload: object) -> bool:
-    """Recognize only GitHub's issue-level NOT_FOUND, including gh exit 1."""
     if not isinstance(payload, dict):
         return False
     data = payload.get("data")
@@ -255,7 +228,6 @@ def fetch_issue(repository: str, number: int, cwd: Path, skill: str) -> dict | N
 
 
 def graphql(query: str, variables: dict, cwd: Path, skill: str = "issue-context") -> dict:
-    """Shared unbounded GraphQL transport for explicit context commands."""
     arguments = ["gh", "api", "graphql", "-f", f"query={query}"]
     for name, value in variables.items():
         if value is not None:
@@ -293,11 +265,6 @@ def require_issue(
 
 
 def body_issue_numbers(body: str) -> list[int]:
-    """Harvest unlinked local #N mentions, never numbers from link labels or URLs.
-
-    Links retain their destination's meaning in the original issue body. Their
-    labels cannot establish a same-repository issue relation, even for PR links.
-    """
     def reference_label(label: str) -> str:
         return " ".join(label.split()).casefold()
 
@@ -306,7 +273,6 @@ def body_issue_numbers(body: str) -> list[int]:
     }
     text = BODY_LINK_DEFINITION.sub(" ", body)
     text = BODY_LINK.sub(" ", text)
-    # Shortcut reference links have no explicit destination beside the label.
     text = BODY_LINK_LABEL.sub(
         lambda match: " " if reference_label(match[0][1:-1]) in definitions else match[0],
         text,
@@ -316,7 +282,6 @@ def body_issue_numbers(body: str) -> list[int]:
 
 
 def relations(issue: dict) -> list[tuple[str, int, str]]:
-    """Parents, sub-issues, and same-repository body references, in that order."""
     repository = issue["repository"]
     found: list[tuple[str, int, str]] = []
     if issue["parent"]:
@@ -332,7 +297,6 @@ def collect(
     references: list[tuple[str, int]], depth: int, cwd: Path, skill: str,
     open_only: bool,
 ) -> tuple[list, list[str]]:
-    """Breadth-first relation traversal under the related-issue cap."""
     documents: list[tuple[str, dict]] = []
     omissions: list[str] = []
     seen = {reference for reference in references}
@@ -360,7 +324,6 @@ def collect(
                 break
             related += 1
             found = fetch_issue(repository, number, cwd, skill)
-            # A dangling link may name a pull request or a deleted issue.
             if found is None:
                 continue
             documents.append((kind, found))
@@ -420,7 +383,6 @@ def context_for(
     return "\n\n".join([header, *sections])
 
 
-# address-this
 
 ADDRESS_GIT = "a Git repository"
 ADDRESS_INTRO = (
@@ -430,7 +392,6 @@ ADDRESS_INTRO = (
 
 
 def address_checkout_context(cwd: Path) -> str:
-    """Admit an address workflow and describe ownership of its initial checkout."""
     continuation = os.environ.get("ABOARD_WORKER_CONTINUATION") == "1"
     if not continuation:
         require_clean_worktree(cwd, "address-this", ADDRESS_GIT)
@@ -463,7 +424,6 @@ def build_address_context(argument: str, cwd: Path) -> str:
     return f"{checkout}\n\n{context_for(documents, omissions, depth, ADDRESS_INTRO)}"
 
 
-# review-this
 
 REVIEW_GIT = "a Git repository with at least one commit"
 REVIEW_INTRO = (
@@ -479,7 +439,6 @@ def review_git(arguments: list[str], cwd: Path) -> str:
 
 
 def worktree_files(cwd: Path) -> list[str]:
-    """Describe staged, unstaged, and untracked paths for a manual review."""
     status = review_git(["status", "--short", "--untracked-files=all"], cwd)
     entries: list[str] = []
     for line in status.splitlines():
@@ -510,7 +469,6 @@ def parent_sha(cwd: Path) -> str | None:
 
 
 def changed_files(cwd: Path, review_range: str | None = None) -> list[str]:
-    """Name and status for every path the commit touched, renames included."""
     arguments = ["show", "--name-status", "--find-renames", "--format=", "-z", "HEAD"] if review_range is None else ["diff", "--name-status", "--find-renames", "-z", review_range]
     raw = review_git(arguments, cwd)
     fields = [field for field in raw.split("\0") if field]
@@ -595,7 +553,6 @@ def build_review_context(argument: str, cwd: Path) -> str:
     return f"{local}\n\n{context_for(documents, omissions, depth, REVIEW_INTRO)}"
 
 
-# entry point
 
 def main() -> None:
     try:

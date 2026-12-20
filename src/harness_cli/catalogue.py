@@ -1,4 +1,3 @@
-"""Dependency resolution and version validation for catalogue packages."""
 
 from __future__ import annotations
 
@@ -61,7 +60,6 @@ class ResolvedPackage:
 
 
 def resolve_dependencies(requested: list[Tool], available: dict[str, Tool]) -> list[ResolvedPackage]:
-    """Return dependencies before dependents and reject cycles/mismatches."""
 
     explicit = {tool.name for tool in requested}
     visiting: list[str] = []

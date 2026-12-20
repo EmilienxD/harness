@@ -1,4 +1,3 @@
-"""The slash command guard is independently selectable at both Pi scopes."""
 
 import json
 from pathlib import Path

@@ -239,7 +239,6 @@ def test_videos_publish_and_retry_like_images_with_real_ffmpeg(tmp_path, video_c
     if video_clip.suffix == ".mp4":
         content = prepared.read_bytes()
         assert content.index(b"moov") < content.index(b"mdat")
-    # Retries upload the immutable prepared bytes without requiring FFmpeg again.
     monkeypatch.setattr(grill_me_in_cloud_hook.shutil, "which", lambda _: None)
     client.fail = False
     assert runtime.retry_pending(provider, "session")[0]["round_number"] == 1
@@ -467,7 +466,6 @@ def test_hook_reads_project_config_after_the_agent_changes_into_a_subdirectory(t
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
     monkeypatch.chdir(project)
     if provider == "chatgpt":
-        # An inherited Claude variable must not select a different Codex project.
         monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project / "src"))
     write_config(project / "src/.harness/config.local.json", url="https://child.test", code="9999")
     captured = {}
@@ -700,7 +698,6 @@ def test_pi_retry_confirmation_survives_consumed_outbox_and_process_restart(tmp_
     assert not list((root / "outbox").rglob("publication.json"))
     mutations = len(board.requests)
 
-    # The confirmation receipt was left on another leaf, but its originating tool is still an ancestor.
     navigated = request | {"anchor": "new-leaf", "branchIds": ["start", "publication-tool", "new-leaf"]}
     recovered = grill_cloud_pi.handle(navigated)
     assert recovered["published"] == retried["published"]
@@ -709,7 +706,6 @@ def test_pi_retry_confirmation_survives_consumed_outbox_and_process_restart(tmp_
     assert confirmed["published"] == retried["published"]
     assert not confirmed["message"]
 
-    # Neither unrelated branches, files, native sessions, nor boards may inherit the receipt.
     for change in [{"branchIds": ["new-leaf"]}, {"sessionFile": "other.jsonl"}, {"sessionId": "fork"}]:
         assert grill_cloud_pi.handle(navigated | change)["published"] is None
     board.origin = "https://other.test"

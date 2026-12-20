@@ -5,7 +5,6 @@ export const COOKIE_NAME = "harness_grill_access";
 const ATTEMPT_CAPACITY = 10;
 const ATTEMPT_REFILL_MS = 30 * 60 * 1000;
 
-/** Used only when the shared bucket is unreachable, so a database outage cannot remove the limit. */
 const localBucket = { tokens: ATTEMPT_CAPACITY, refilledAt: Date.now() };
 
 function takeLocalAttempt(): boolean {

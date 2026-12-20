@@ -5,11 +5,9 @@ export interface PiScenarioStep {
   readonly checkpoint: string;
   readonly tool: string;
   readonly input: Readonly<Record<string, unknown>>;
-  /** Inspect real tool output in memory only. Throw a structural error on mismatch. */
   readonly verifyResult?: (output: unknown) => void;
 }
 
-/** A linear scenario is selected by a routing marker and reconstructed from full tool history. */
 export function createPiToolScenario(options: {
   readonly name: string;
   readonly marker: string;

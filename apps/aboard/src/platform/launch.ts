@@ -78,7 +78,6 @@ export interface SessionWrapperLayout {
 export interface PlatformLaunchRequest {
   readonly cwd?: string | undefined;
   readonly forkSessionId?: SessionId;
-  /** User-facing reopen lets the provider restore its saved model and effort. */
   readonly preserveSessionModel?: boolean;
   readonly agentId: AgentId;
   readonly sessionId: SessionId;
@@ -89,7 +88,6 @@ export interface PlatformLaunchRequest {
   readonly skill?: string | undefined;
   readonly autoRunRestricted?: true | undefined;
   readonly model?: string | undefined;
-  /** Explicit child selection, ahead of the configured launch profile. */
   readonly modelOverride?: string | undefined;
   readonly effortOverride?: RequestedEffort | undefined;
   readonly effort?: EffortLevel | undefined;

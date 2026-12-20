@@ -266,8 +266,6 @@ test("Chrome is available to both auto-run workers and is replayed on resume", (
   assert.equal(planLaunch(request({ chrome: true })).args.includes("--chrome"), true);
   assert.equal(planLaunch(review).args.includes("--chrome"), true);
   assert.equal(planSessionResume(review).args.includes("--chrome"), true);
-  // The label is an issue's property, so a session outside auto-run cannot ask
-  // for the browser by claiming it.
   assert.throws(
     () => planLaunch(request({
       agentType: "interactive",

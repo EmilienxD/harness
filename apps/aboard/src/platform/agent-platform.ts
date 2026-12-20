@@ -23,7 +23,6 @@ export type { AgentPlatformId } from "../domain/contracts.js";
 
 export interface ConfiguredLaunch {
   readonly platform: AgentPlatformId;
-  /** Opaque to shared orchestration; only the selected adapter interprets it. */
   readonly settings: unknown;
 }
 
@@ -38,7 +37,6 @@ export interface AgentPlatformCapabilities {
 export type PlatformLaunchPlan = LaunchPlan & { readonly platform: AgentPlatformId };
 export type { PlatformLaunchRequest, PlatformResumeRequest } from "./launch.js";
 
-/** Provider boundary used by shared orchestration. */
 export interface AgentPlatform {
   readonly id: AgentPlatformId;
   readonly displayName?: string;
@@ -46,14 +44,8 @@ export interface AgentPlatform {
   readonly capabilities: AgentPlatformCapabilities;
   readonly lifecycleAssets: PlatformLifecycleAssets;
   createSession(): PlatformSessionIdentity;
-  /** Returns the canonical id, or undefined when the observation is stale. */
   bindSession(current: PlatformSessionIdentity, observed: SessionId): SessionId | undefined;
   normalizeLifecycle(kind: PlatformLifecycleKind, payload: unknown): LifecycleObservation;
-  /**
-   * Throws when this provider cannot support the requested launch restrictions.
-   * Pi treats protected paths as worktree guidance, with no filesystem sandbox.
-   * Orchestration calls it before creating anything a failed run would leave behind.
-   */
   requireEnforceableRestrictions(restrictions: LaunchRestrictions): void;
   planLaunch(request: PlatformLaunchRequest): PlatformLaunchPlan;
   planSessionResume(request: PlatformResumeRequest): PlatformLaunchPlan;

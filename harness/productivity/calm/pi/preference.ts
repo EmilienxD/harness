@@ -1,12 +1,3 @@
-// Pi Calm - persisted on/off preference.
-//
-// Copyright (c) 2026 Kun Chen. MIT License - see the package's LICENSE.
-//
-// The preference lives in a plain local state file named "calm" directly under
-// Pi's agent directory (~/.pi/agent by default, PI_CODING_AGENT_DIR when set).
-// The preference is user-owned runtime state, preserved by uninstall. It contains
-// "on\n" or "off\n"; anything else, including a missing or unreadable file,
-// means off.
 
 import { randomUUID } from "node:crypto";
 import {
@@ -22,12 +13,6 @@ import * as PiCodingAgent from "@earendil-works/pi-coding-agent";
 
 export const CALM_PREFERENCE_FILE_NAME = "calm";
 
-/**
- * Resolve Pi's agent directory through Pi's exported getAgentDir(), which
- * honors PI_CODING_AGENT_DIR and tilde expansion. If a future Pi stops
- * exporting it, fall back to the documented environment variable and default
- * path instead of failing.
- */
 export function calmAgentDir(): string {
   if (typeof PiCodingAgent.getAgentDir === "function") return PiCodingAgent.getAgentDir();
   const envDir = process.env.PI_CODING_AGENT_DIR?.trim();
@@ -39,7 +24,6 @@ export function calmPreferencePath(): string {
   return join(calmAgentDir(), CALM_PREFERENCE_FILE_NAME);
 }
 
-/** Missing or unreadable preferences leave Calm disabled. */
 export function loadCalmPreference(): boolean {
   try {
     return readFileSync(calmPreferencePath(), "utf8").trim() === "on";
@@ -48,12 +32,6 @@ export function loadCalmPreference(): boolean {
   }
 }
 
-/**
- * Persist the preference atomically (unique temp file plus rename) so a
- * crashed write never leaves a truncated state file. A failure throws a clear
- * error naming the path so /calm can surface it instead of silently applying
- * a toggle that would not survive a restart.
- */
 export function persistCalmPreference(active: boolean): void {
   const path = calmPreferencePath();
   try {

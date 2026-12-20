@@ -148,8 +148,6 @@ test("Python Stop hook reports final output for every Aboard session", async () 
 
     const report = async (env: NodeJS.ProcessEnv): Promise<void> => {
       const child = spawn("uv", ["run", "--no-project", "python", script, "worker-stop"], {
-        // Force the Windows failure mode on every platform. The hook must use
-        // Claude Code's UTF-8 wire format rather than Python's ambient locale.
         env: { ...process.env, ...env, PYTHONIOENCODING: "cp1252", ABOARD_BRIDGE_PORT: String(address.port), ABOARD_BRIDGE_TOKEN: "secret" },
         stdio: ["pipe", "pipe", "pipe"],
       });
@@ -282,11 +280,8 @@ test("Auto Run Stop reminders do not repeat or mistake a clean review commit for
 
 test("session Python hooks post proof-of-life and reason, and stay silent without boarding env", async () => {
   const script = join(process.cwd(), "assets", "runtime", "abd_hook.py");
-  // Guard path: no ABOARD_AGENT_ID means a hand-started session, which must
-  // exit 0 with neither stdout nor stderr even for the new routes.
   const silent = spawnSync("uv", ["run", "--no-project", "python", script, "session-start"], { input: JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }), encoding: "utf8" });
   assert.equal(silent.status, 0); assert.equal(silent.stdout, ""); assert.equal(silent.stderr, "");
-  // A SessionEnd payload on the session-start route is dropped before any POST.
   const silentEvent = spawnSync("uv", ["run", "--no-project", "python", script, "session-start"], { input: JSON.stringify({ hook_event_name: "SessionEnd", reason: "clear" }), encoding: "utf8", env: { ...process.env, ABOARD_AGENT_ID: "w1" } });
   assert.equal(silentEvent.status, 0); assert.equal(silentEvent.stdout, ""); assert.equal(silentEvent.stderr, "");
 
@@ -304,10 +299,7 @@ test("session Python hooks post proof-of-life and reason, and stay silent withou
   try {
     const address = server.address();
     assert.ok(address !== null && typeof address !== "string");
-    // Session lifecycle applies to every Aboard session, including interactive ones.
     const envFor = { ...process.env, ABOARD_AGENT_ID: "boarded", ABOARD_SESSION_ID: "provisional", ABOARD_AGENT_TYPE: "interactive", ABOARD_BRIDGE_PORT: String(address.port), ABOARD_BRIDGE_TOKEN: "secret" };
-    // Async spawn, like the other live-POST hook tests: a synchronous spawn
-    // would block the event loop that must answer the hook's request.
     const run = (route: string, payload: object) => new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
       const child = spawn("uv", ["run", "--no-project", "python", script, route], { env: envFor, stdio: ["pipe", "pipe", "pipe"] });
       let stdout = ""; let stderr = "";
@@ -363,7 +355,6 @@ function runtimeAssetRoutes(): { readonly names: readonly string[]; readonly tab
   for (const groups of Object.values(entries)) {
     for (const group of groups) {
       for (const hook of group.hooks) {
-        // Exec form only: `args` means no shell tokenizes or rewrites anything.
         assert.equal(hook.command, "uv");
         assert.ok(Array.isArray(hook.args));
         const name = hook.args[hook.args.length - 1]!;
@@ -409,7 +400,6 @@ test("every runtime hook route is path-free and served by a bridge route", async
       body: {},
       signal: AbortSignal.abort(),
     });
-    // A served route may reject an empty body (400) but must never 404.
     assert.notEqual(response.status, 404, `${endpoint} is registered in the runtime asset but no bridge route serves it`);
   }
 });

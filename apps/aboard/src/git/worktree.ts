@@ -11,7 +11,6 @@ export class RunWorkspaceError extends Error {
 export function runWorkspacePath(options: {
   readonly workspaceRoot: string;
   readonly root?: string;
-  /** Also fence a linked source checkout when names are anchored at the main checkout. */
   readonly sourceRoot?: string;
   readonly exists?: (path: string) => boolean;
 }): string {
@@ -40,7 +39,6 @@ function isOutside(path: string, root: string): boolean {
   return offset.length > 0 && (offset === ".." || offset.startsWith(`..${sep}`) || isAbsolute(offset));
 }
 
-/** Case-insensitive on Windows, where two spellings of one path are the same path. */
 export function samePath(left: string, right: string): boolean {
   const normalize = (path: string): string => {
     const resolved = resolve(path.replaceAll("/", sep));
@@ -49,7 +47,6 @@ export function samePath(left: string, right: string): boolean {
   return normalize(left) === normalize(right);
 }
 
-/** The scaffolded setup command for this platform, relative to the source checkout. */
 export function setupCommandPath(platform: NodeJS.Platform = process.platform): string {
   return platform === "win32" ? ".abd/session-setup.ps1" : ".abd/session-setup.sh";
 }
@@ -72,7 +69,6 @@ export function hasSetupCommands(source: string): boolean {
   return false;
 }
 
-/** The program and arguments that run the setup file on this platform. */
 export function setupCommandLine(script: string, platform: NodeJS.Platform = process.platform): {
   readonly command: string;
   readonly args: readonly string[];
@@ -91,7 +87,6 @@ export interface SetupCommandRequest {
 }
 
 export interface SetupCommandRunner {
-  /** Resolves on success; rejects with a reason the user can act on. */
   run(request: SetupCommandRequest): Promise<void>;
 }
 

@@ -56,7 +56,6 @@ def run_download(tmp_path, board, source="project", image_id=IMAGE_ID):
     home = tmp_path / "home"
     env = {key: value for key, value in os.environ.items() if key not in {"HARNESS_GRILL_URL", "HARNESS_GRILL_CODE"}}
     env.update(HARNESS_STATE_DIR=str(state), USERPROFILE=str(home), HOME=str(home))
-    # A committed project config supplies the URL, never the credential.
     config(project / ".harness/config.json", url=board["url"], code="0000")
     if source == "project":
         config(project / ".harness/config.local.json", code="8976")

@@ -14,17 +14,14 @@ import {
 
 export interface FrozenIssue {
   readonly number: number;
-  /** The title as it was when the run started. Branches and commits use this. */
   readonly title: string;
   readonly branch: string;
   readonly disposition: IssueDisposition;
   readonly difficulty?: IssueDifficulty;
-  /** Whether this issue's workers require browser tooling. */
   readonly chrome?: true;
   readonly dependsOn: readonly number[];
 }
 
-/** The settings a run is bound to for its whole life, including every resume. */
 export interface FrozenRunSettings {
   readonly branchMode: AutoRunBranchMode;
   readonly review: boolean;
@@ -34,24 +31,16 @@ export interface FrozenRunSettings {
   readonly mergeRunPullRequest: boolean;
   readonly worktree: WorktreeSettings;
   readonly workspaceRoot?: string;
-  /** Configured note added before any per-run guidance. */
   readonly permanentPrompt?: string;
-  /** Appended to every address and review prompt for this run. */
   readonly additionalGuideline?: string;
 }
 
 export const RUN_CHECKPOINTS = [
-  /** The plan is persisted; nothing has been created yet. */
   "planned",
-  /** The run's own checkout exists (or was never wanted). */
   "workspace-ready",
-  /** The session branch exists locally and on the remote. */
   "session-branch-ready",
-  /** An issue from the plan is being worked. */
   "issue",
-  /** Every plan entry is done; the run's own pull request is being settled. */
   "concluding",
-  /** Terminal: the run reached its conclusion successfully. */
   "complete",
 ] as const;
 
@@ -63,17 +52,12 @@ export type IssueProgress =
       readonly state: "current";
       readonly phase: AutoRunPhase;
       readonly prNumber?: number;
-      /** The branch tip this run last pushed, for force-push detection. */
       readonly headSha?: string;
       readonly reviewed?: true;
       readonly beforeSha?: string;
-      /** Temporary local checkpoint created only by a HITL address when review is enabled. */
       readonly addressCommitSha?: string;
-      /** The checkpoint was mixed-reset back to `beforeSha` and its tree is the handoff. */
       readonly resetCompleted?: true;
-      /** The normal non-committing HITL review turn completed. */
       readonly hitlReviewCompleted?: true;
-      /** Final accepted implementation commit; never the temporary HITL checkpoint. */
       readonly implementationSha?: string;
       readonly reviewedSha?: string;
       readonly expectedBranch?: string;
@@ -84,10 +68,8 @@ export type IssueProgress =
       readonly state: "done";
       readonly result: "landed";
       readonly prNumber: number;
-      /** Whether aboard's best-effort close attempt succeeded. */
       readonly issueClosed: boolean;
       readonly beforeSha?: string;
-      /** Retained as audit evidence; this local checkpoint was never published. */
       readonly addressCommitSha?: string;
       readonly resetCompleted?: true;
       readonly hitlReviewCompleted?: true;
@@ -120,36 +102,27 @@ export interface AutoRunRecord {
   readonly runId: string;
   readonly startedAt: string;
   readonly updatedAt: string;
-  /** 1 for the original attempt; incremented by every resume. */
   readonly attempt: number;
   readonly settings: FrozenRunSettings;
   readonly plan: readonly FrozenIssue[];
-  /** Keyed by issue number as a string, because JSON has no integer keys. */
   readonly progress: Readonly<Record<string, IssueProgress>>;
   readonly sessionBranch: string;
   readonly targetBranch: string | undefined;
-  /** The target's local tip from which this run was cut. */
   readonly targetHeadSha?: string;
-  /** Local target commits absent from origin when the run was frozen. */
   readonly unpublishedTargetCommits?: number;
-  /** Run-owned branch name to the full SHA this run last pushed there. */
   readonly branchShas: Readonly<Record<string, string>>;
   readonly currentIssue: number | undefined;
   readonly checkpoint: RunCheckpoint;
   readonly runPullRequest?: number;
-  /** Issues a review has already checked; a review that finds nothing leaves no trace. */
   readonly reviewedIssues: readonly number[];
   readonly pendingAction?: PendingAction;
   readonly outcome?: RunAttemptOutcome;
-  /** Set once the run's own checkout has actually been created. */
   readonly workspaceCreated?: true;
-  /** The most recent blocking worker, retained only so recovery can offer its exact conversation. */
   readonly workerSession?: {
     readonly agentId: AgentId;
     readonly sessionId: SessionId;
     readonly type: "address" | "review" | "explore";
     readonly issueNumber: number;
-    /** The worker itself failed or returned an unusable completion, rather than a later phase failing. */
     readonly continuable?: true;
   };
 }
@@ -167,7 +140,6 @@ export function withProgress(record: AutoRunRecord, issueNumber: number, progres
   return { ...record, progress: { ...record.progress, [String(issueNumber)]: progress } };
 }
 
-/** Plan entries still to work, in the plan's immutable order. */
 export function remainingIssues(record: AutoRunRecord): readonly FrozenIssue[] {
   return record.plan.filter((issue) => issueProgress(record, issue.number).state !== "done");
 }
@@ -176,7 +148,6 @@ export function completedCount(record: AutoRunRecord): number {
   return record.plan.filter((issue) => issueProgress(record, issue.number).state === "done").length;
 }
 
-/** Issues whose pull request reached the session branch, in plan order. */
 export function landedIssues(record: AutoRunRecord): readonly { readonly number: number; readonly title: string; readonly prNumber: number }[] {
   return record.plan.flatMap((issue) => {
     const progress = issueProgress(record, issue.number);
@@ -192,14 +163,11 @@ export function runSucceeded(record: AutoRunRecord, runPullRequestMerged: boolea
   return !record.settings.mergeRunPullRequest || runPullRequestMerged;
 }
 
-/** Every branch this run owns and expects to exist, given how far it has got. */
 export function runOwnedBranches(record: AutoRunRecord): readonly string[] {
   const branches = [record.sessionBranch];
   if (record.settings.branchMode === "single-branch") return branches;
   for (const issue of record.plan) {
     const progress = issueProgress(record, issue.number);
-    // A landed issue's branch is deleted with its merge, and a no-changes
-    // issue's branch is discarded; neither is expected to still exist.
     if (progress.state === "current") branches.push(issue.branch);
   }
   return branches;
@@ -295,8 +263,6 @@ function orderByDependencies(candidates: readonly CandidateIssue[]): {
       .sort(compareCandidates);
     if (ready.length === 0) {
       const cycle = findDependencyCycle(remaining, dependencies, byNumber);
-      // A finite graph with no ready node contains a cycle. The fallback is a
-      // defensive escape hatch if that invariant is broken by a future edit.
       if (cycle.length === 0) {
         dependencies.get([...remaining].map((number) => byNumber.get(number)!).sort(compareCandidates)[0]!.number)?.clear();
         continue;

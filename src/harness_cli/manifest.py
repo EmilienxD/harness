@@ -1,4 +1,3 @@
-"""Discovery and parsing of per-tool ``harness.toml`` manifests."""
 
 from __future__ import annotations
 
@@ -14,7 +13,7 @@ from harness_cli.platforms import DESTINATION_ROOTS, Platform
 
 
 class ManifestError(Exception):
-    """A manifest is missing, malformed, or points at files that do not exist."""
+    pass
 
 
 class SupportStatus(str, Enum):
@@ -33,14 +32,6 @@ class PlatformSupport:
 
 @dataclass(frozen=True)
 class FileSpec:
-    """One source-to-destination copy instruction.
-
-    ``root`` is a logical destination root: ``workspace``, ``platform``,
-    ``skills``, ``hooks`` (Claude/ChatGPT), ``extensions`` (Pi entry points),
-    or ``support`` (Pi helpers under the platform's ``harness`` directory).
-    ``platforms`` may select payload variants; omitted entries are shared by
-    every platform the tool declares supported.
-    """
 
     src: str
     dest: str
@@ -67,7 +58,6 @@ class ExpandedFile:
 
 @dataclass(frozen=True)
 class PackageDependency:
-    """A catalogue package dependency with an optional version constraint."""
 
     name: str
     constraint: str = ""
@@ -77,7 +67,6 @@ class PackageDependency:
 
 @dataclass(frozen=True)
 class HostAction:
-    """An acquisition or machine-level action performed by the installer."""
 
     type: str
     data: dict[str, object]
@@ -123,7 +112,6 @@ class Tool:
     def expand(
         self, platform: Platform | str = Platform.CLAUDE, scope: str = "project"
     ) -> list[ExpandedFile]:
-        """Flatten applicable file specs into concrete payload files."""
         selected = Platform.parse(platform)
         out: list[ExpandedFile] = []
         seen: set[tuple[str, str]] = set()
@@ -145,8 +133,6 @@ class Tool:
                     raise ManifestError(f"{self.name}: payload escapes package root: {child}")
                 suffix = child.relative_to(src).as_posix() if src.is_dir() else ""
                 dest = f"{spec.dest}/{suffix}" if suffix else spec.dest
-                # Package destinations must be unique on every supported
-                # filesystem; Windows treats differently-cased names as one.
                 key = (spec.root, dest.casefold())
                 if key in seen:
                     raise ManifestError(

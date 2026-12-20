@@ -7,7 +7,6 @@ import type { DiscardBehavior } from "./auto-run.js";
 
 export interface BranchDeletion {
   readonly name: string;
-  /** The SHA the run recorded; deletion is refused unless the ref still matches. */
   readonly expectedSha: string;
 }
 
@@ -20,12 +19,10 @@ export interface PullRequestClosure {
 export interface DiscardPlan {
   readonly behavior: DiscardBehavior;
   readonly closeTerminals: boolean;
-  /** The run's own checkout, when it created one and it is clean. */
   readonly removeWorkspace: boolean;
   readonly localBranches: readonly BranchDeletion[];
   readonly remoteBranches: readonly BranchDeletion[];
   readonly pullRequests: readonly PullRequestClosure[];
-  /** What is deliberately being left in place, and why. Shown before confirming. */
   readonly retained: readonly string[];
 }
 
@@ -57,8 +54,6 @@ export function planDiscard(
   const remoteBranches: BranchDeletion[] = [];
   for (const name of ownedBranches(record)) {
     const expectedSha = record.branchShas[name];
-    // No recorded SHA means the run never proved it created this branch. Ownership
-    // is never guessed at from a name.
     if (expectedSha === undefined) continue;
     if (isLanded(record, name)) {
       retained.push(`${name} carries work that already merged and is kept`);
@@ -91,12 +86,10 @@ export function planDiscard(
   return { behavior, closeTerminals: true, removeWorkspace, localBranches, remoteBranches, pullRequests, retained };
 }
 
-/** Branches this run created, whether or not it still expects them to exist. */
 function ownedBranches(record: AutoRunRecord): readonly string[] {
   return record.settings.branchMode === "single-branch" ? [record.sessionBranch] : [record.sessionBranch, ...record.plan.map((issue) => issue.branch)];
 }
 
-/** Whether a branch's work already reached the session branch, or is the session branch after its own merge. */
 function isLanded(record: AutoRunRecord, branch: string): boolean {
   if (branch === record.sessionBranch) return record.checkpoint === "complete";
   const issue = record.plan.find((entry) => entry.branch === branch);
@@ -118,18 +111,15 @@ function ownedPullRequests(record: AutoRunRecord): readonly PullRequestClosure[]
   return closures;
 }
 
-/** What actually happened, so leftovers can be listed without failing the discard. */
 export interface DiscardResult {
   readonly behavior: DiscardBehavior;
   readonly deletedLocalBranches: readonly string[];
   readonly deletedRemoteBranches: readonly string[];
   readonly closedPullRequests: readonly number[];
   readonly workspaceRemoved: boolean;
-  /** Everything that could not be cleaned up, phrased for the user. */
   readonly leftovers: readonly string[];
 }
 
-/** The modal summary, built from the same plan the boundary will execute. */
 export function describeDiscard(plan: DiscardPlan): string {
   const lines: string[] = [];
   if (plan.closeTerminals) lines.push("Close this run's terminals.");

@@ -1,4 +1,3 @@
-"""The issue-context CLI consumes GitHub GraphQL pages, not local issue state."""
 import json
 from pathlib import Path
 import subprocess

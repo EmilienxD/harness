@@ -10,7 +10,6 @@ import type { PlatformLaunchPlan, PlatformLifecycleAssets, PromptSpillStore } fr
 
 export class PromptSpillPathError extends Error {}
 
-/** A short root whose atomic creation isolates one extension activation. */
 export function createPromptSpillRoot(parent = tmpdir()): Promise<string> {
   return mkdtemp(join(parent, "abd-"));
 }
@@ -41,7 +40,6 @@ export class FileSystemPromptSpillStore implements PromptSpillStore {
   async #write(file: RuntimeFile, allowedRoot = this.runtimeRoot): Promise<string> {
     const path = this.#resolvePath(file.relativePath, allowedRoot);
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
-    // Prompt bodies can carry issue content the user considers private.
     await writeFile(path, file.contents, { encoding: "utf8", mode: 0o600 });
     return path;
   }
@@ -68,7 +66,6 @@ export class FileSystemPromptSpillStore implements PromptSpillStore {
         throw error;
       });
       if (!installed?.equals(contents)) {
-        // Concurrent launches and live terminals must never see a partial script.
         const temporary = `${hookScript}.${randomUUID()}.tmp`;
         try {
           await writeFile(temporary, contents, { mode: 0o600 });
@@ -80,8 +77,6 @@ export class FileSystemPromptSpillStore implements PromptSpillStore {
     } else {
       await cp(assets.script, hookScript, { force: true });
     }
-    // Codex receives hooks through launch-scoped `-c hooks.*` arguments. Only
-    // Claude consumes a generated per-agent settings file.
     if (plan.platform === "claude") {
       const hooks = replaceHookScript(
         JSON.parse(await readFile(assets.settings, "utf8")) as unknown,

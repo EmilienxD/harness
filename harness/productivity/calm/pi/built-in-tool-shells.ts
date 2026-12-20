@@ -1,11 +1,3 @@
-// Pi Calm - gapless universal tool-shell presentation adapter.
-//
-// Adapted from the Firstmate project's Calm implementation.
-// Copyright (c) 2026 Kun Chen. MIT License - see the package's LICENSE.
-//
-// Apply presentation filtering at Pi's common tool-row boundary, independent of
-// tool names, sources, definitions, or custom renderers. Execution and stored
-// results remain owned by Pi; image components remain visible.
 import { ToolExecutionComponent } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component } from "@earendil-works/pi-tui";
 import { calmHidesTranscriptChrome, getCalmToolCalls, getCalmToolSpinner, type CalmToolCall } from "./visibility.ts";
@@ -58,7 +50,6 @@ export function installCalmBuiltInToolShellLayout(): () => void {
   patch.hidesShell = hidesShell;
   patch.calls = getCalmToolCalls;
   patch.spinnerFrame = getCalmToolSpinner;
-  // Reload refreshes this callback, so a live process uses the new drawing code.
   patch.renderCurrent = (component, width): string[] => {
     const state = component as unknown as ToolRowPresentationState;
     patch.requestRender = () => state.ui.requestRender();
@@ -74,7 +65,6 @@ export function installCalmBuiltInToolShellLayout(): () => void {
       }
       else {
         const edge = "─".repeat(width - 2);
-        // Summaries contain the tool identifier followed by its routing arguments.
         const separator = call.summary.indexOf(" ");
         const name = separator < 0 ? call.summary : call.summary.slice(0, separator);
         const detail = separator < 0 ? "" : call.summary.slice(separator + 1);

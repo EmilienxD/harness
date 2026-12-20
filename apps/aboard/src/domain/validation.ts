@@ -502,8 +502,6 @@ export function parseAgentSession(value: unknown): ValidationResult<AgentSession
     telemetry,
     ...(chromeEnabled === undefined ? {} : { chromeEnabled }),
     ...(lastResult === undefined ? {} : { lastResult }),
-    // An empty array carries no attribution, so it round trips as absence
-    // rather than as a session bound to nothing.
     ...(issueNumbers === undefined || issueNumbers.length === 0 ? {} : { issueNumbers: issueNumbers as number[] }),
     ...(cwd === undefined ? {} : { cwd }),
     ...(autoRunRestricted === undefined ? {} : { autoRunRestricted }),
@@ -727,8 +725,6 @@ export function parseActivityDto(value: unknown): ValidationResult<ActivityDto> 
     const title = typeof entry.title === "string" && entry.title.trim() !== "" ? entry.title : undefined;
     const outcome = AGENT_OUTCOMES.includes(entry.outcome as AgentOutcome) ? entry.outcome as AgentOutcome : undefined;
     if (dropped.length > 0 || agentId === undefined || type === undefined || description === undefined || outcome === undefined) continue;
-    // A malformed reopen block costs the reopen action, not the row: the outcome
-    // is still worth showing.
     const reopen = parseReopenable(entry.reopen);
 
     seen.add(id);

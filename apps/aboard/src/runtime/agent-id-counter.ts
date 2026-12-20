@@ -37,8 +37,6 @@ export class WorkspaceAgentIdCounter {
       const value = (record as Record<string, unknown>).value;
       return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
     } catch {
-      // Corrupt or unreadable: bootstrap rather than fail activation. Returning
-      // 0 defers to the fleet ceiling, which protects the exact range at risk.
       return 0;
     }
   }

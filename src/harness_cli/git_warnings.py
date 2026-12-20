@@ -1,4 +1,3 @@
-"""Warnings for project layouts that Git may not reproduce on checkout."""
 
 from __future__ import annotations
 

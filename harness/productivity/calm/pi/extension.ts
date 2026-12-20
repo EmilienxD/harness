@@ -1,6 +1,3 @@
-// Forked from kunchenguid/dotfiles, revision 9a4a6387d0dd6f4bf9b8a5a732b406916bbbf95d.
-// Copyright (c) 2026 Kun Chen. MIT License - see the package's LICENSE.
-// Harness retains Pi's native working indicator and supports Pi 1.2 renderer copies.
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getKeybindings, stripTerminalSequences } from "@earendil-works/pi-tui";
 import { installCalmBuiltInToolShellLayout } from "./built-in-tool-shells.ts";
@@ -25,7 +22,6 @@ function toolCallSummary(name: string, args: unknown): string {
   else if (name === "grep" || name === "find") detail = [text("pattern"), path].filter(Boolean).join(" ");
   else if (name === "web_search") detail = text("query");
   else if (name === "web_fetch") detail = text("url");
-  // Show routing arguments, never write contents or edit text.
   const summary = stripTerminalSequences([name, detail].filter(Boolean).join(" "))
     .replace(/\r\n?/g, "\n").replace(/\t/g, "    ")
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, " ");
@@ -66,7 +62,6 @@ export default function (pi: ExtensionAPI): void {
   };
   const toolRows = new Map<string, string>();
   const calls = new Map<string, CalmToolCall>();
-  // Late streaming updates must not resurrect completed or expired calls.
   const completedCalls = new Set<string>();
   const updateToolDisplay = (): void => {
     clearTimeout(displayTimer);
@@ -147,7 +142,6 @@ export default function (pi: ExtensionAPI): void {
     completeToolCall(event.toolCallId, event.isError);
   });
   pi.on("agent_settled", () => {
-    // An interrupted call without a completion event must never look successful.
     for (const [id, call] of calls) if (call.status === "running") completeToolCall(id, true);
   });
 

@@ -1,4 +1,3 @@
-"""Regression tests for the native ChatGPT issues hook adapter."""
 
 import importlib.util
 import io
@@ -32,7 +31,6 @@ adapter_spec.loader.exec_module(adapter)
 
 @pytest.fixture(autouse=True)
 def isolated_store(tmp_path, monkeypatch):
-    """Keep locks and notices out of the developer's real home directory."""
     monkeypatch.setenv(core.STATE_DIR_VARIABLE, str(tmp_path / "state"))
 
 
@@ -193,8 +191,6 @@ def test_chatgpt_publish_dry_run_uses_shared_oversized_body_logic(
     response = json.loads(capsys.readouterr().out)
     assert response["decision"] == "block"
     assert "2 parts (1 continuation comment(s))" in response["reason"]
-    # A dry run touches nothing: the draft survives and no bookkeeping file
-    # appears beside it.
     assert [path.name for path in drafts.iterdir()] == [draft.name]
 
 
@@ -228,7 +224,6 @@ def test_chatgpt_publish_is_scoped_to_the_current_session(
     other = adapter.issues_session_id("thr_other")
     drafts = tmp_path / ".harness/issue-drafts"
     drafts.mkdir(parents=True)
-    # Both sessions share one flat directory, so scoping is the filename's job.
     for batch_id, title in ((current, "Current"), (other, "Other")):
         (drafts / f"{batch_id}.issue-0.md").write_text(
             f"# {title}\n\n> mode:afk\n\nbody\n", encoding="utf-8"

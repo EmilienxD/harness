@@ -1,4 +1,3 @@
-"""The desktop command consumes prompts and opts only this session into Stop alerts."""
 import importlib.util
 import io
 import json

@@ -6,7 +6,6 @@ export interface IssueCommentSnapshot {
   readonly body: string;
 }
 
-/** Everything a worker needs to know about an issue, already parsed. */
 export interface IssueSnapshot {
   readonly number: number;
   readonly title: string;
@@ -14,9 +13,7 @@ export interface IssueSnapshot {
   readonly labels: readonly string[];
   readonly state: "open" | "closed";
   readonly comments: readonly IssueCommentSnapshot[];
-  /** The parent issue GitHub associates with this issue, when there is one. */
   readonly parentIssueNumber?: number | undefined;
-  /** Sub-issues and same-repository issue references inferred from the body. */
   readonly dependencyIssueNumbers?: readonly number[] | undefined;
 }
 
@@ -27,7 +24,6 @@ export interface PullRequestSnapshot {
   readonly headBranch: string;
   readonly baseBranch: string;
   readonly state: "open" | "closed" | "merged";
-  /** The issue this pull request closes, when it declares one. */
   readonly issueNumber?: number | undefined;
 }
 
@@ -44,7 +40,6 @@ export type PromptSourceKind =
   | "pull-request"
   | "pull-request-diff";
 
-/** A record of what was resolved. Carries counts, never content, so it is loggable. */
 export interface PromptSource {
   readonly kind: PromptSourceKind;
   readonly number: number;
@@ -62,7 +57,6 @@ export type PromptResolutionRequest =
       readonly instruction: string;
       readonly issueNumbers: readonly number[];
       readonly codebaseContext?: string;
-      /** Relation levels to traverse; defaults to `DEFAULT_ISSUE_CONTEXT_DEPTH`. */
       readonly issueContextDepth?: number;
     }
   | {
@@ -79,11 +73,8 @@ export type PromptResolutionRequest =
   | { readonly kind: "free-form"; readonly instruction: string };
 
 export interface PromptResolutionLimits {
-  /** Soft limit on the resolved prompt, enforced only after a complete document. */
   readonly maxPromptChars: number;
-  /** Hard bound on recursively resolved parents/dependencies. */
   readonly relatedIssueCount: number;
-  /** Maximum number of newest comments rendered for each issue. */
   readonly issueCommentCount: number;
 }
 
@@ -115,7 +106,6 @@ export function freshCodebaseContextPrompt(codebaseContext: string): string {
   return `<fresh-codebase-context>\n${FRESH_CODEBASE_CONTEXT_INSTRUCTION}\n\n${codebaseContext.trim()}\n</fresh-codebase-context>`;
 }
 
-/** Complete opening user messages for Auto Run workers. */
 export function autoRunExplorePrompt(issue: Pick<IssueSnapshot, "number" | "title">): string {
   return (
     `explore the current checkout for issue #${issue.number}; ${issue.title} and identify the codebase context needed to address this issue. ` +
@@ -265,7 +255,6 @@ class PromptBuilder {
   }
 }
 
-/** Appends configured and one-off guidance in one final section. */
 export function appendAutoRunGuidance(
   prompt: ResolvedPrompt | undefined,
   permanentPrompt: string | undefined,
@@ -282,12 +271,10 @@ export function appendAutoRunGuidance(
   };
 }
 
-/** The prompt emitted when a task has spilled into a temporary file. */
 export function promptFileReference(path: string): string {
   return `Perform the task described in @${path}.`;
 }
 
-/** Repeated at each Pi turn, including after compaction and conversation resume. */
 export function worktreeGuidance(cwd: string, originalPaths: readonly string[]): string {
   return `Your assigned working checkout is ${cwd}. Perform this task's file changes, commands, staging, and commits in that checkout. ` +
     `Keep the original checkout unchanged: ${originalPaths.join(", ")}.`;
@@ -299,12 +286,10 @@ export function skillInvocation(character: SkillInvocationCharacter, skill: stri
   return `${character}${skill}`;
 }
 
-/** Injects the platform's invocation character into an otherwise shared skill prompt. */
 export function skillInvocationPrompt(character: SkillInvocationCharacter, skill: string, prompt: string): string {
   return `${skillInvocation(character, skill)}\n\n${prompt}`;
 }
 
-/** Re-grounds a compacted worker with the original task when it is available. */
 export function workerContinuationPrompt(
   issues: string,
   task: { readonly path: string; readonly contents: string } | undefined,
@@ -314,7 +299,6 @@ export function workerContinuationPrompt(
   return `${continuation}\n\nReminder: Perform the task described in @${task.path}.\n\n${task.contents}`;
 }
 
-/** Rejects an empty explore handoff before address starts. */
 export function requireExploreReport(value: string): string {
   const report = value.trim();
   if (report.length === 0) throw new Error("explore returned no codebase context");
@@ -435,8 +419,6 @@ export class PromptResolver {
     const pending: { readonly number: number; readonly kind: "parent-issue" | "related-issue"; readonly level: number }[] = [];
     const enqueue = (number: number | undefined, kind: "parent-issue" | "related-issue", level: number): void => {
       if (number === undefined || visited.has(number) || level > depth) return;
-      // Mark on enqueue, not after the read: siblings can point at each other
-      // (or themselves through a parent) and must still cost one fetch.
       visited.add(number);
       pending.push({ number, kind, level });
     };
@@ -450,8 +432,6 @@ export class PromptResolver {
       const next = pending.shift()!;
       attempted += 1;
       const related = await this.#github.getIssue(next.number);
-      // A missing link may name a pull request or deleted issue. It stays in
-      // `visited`, so a cycle through it still cannot trigger repeated reads.
       if (related === undefined) continue;
       builder.document(
         next.kind,
@@ -548,7 +528,6 @@ export class PromptResolver {
 
 }
 
-/** A redacted, loggable summary. Never includes prompt content. */
 export function describeResolvedPrompt(prompt: ResolvedPrompt | undefined): string {
   if (prompt === undefined) return "prompt=none";
   const sources = prompt.sources

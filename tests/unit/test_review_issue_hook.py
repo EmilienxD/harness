@@ -1,4 +1,3 @@
-"""Commit metadata, issue preloading, and worktree blocking for review."""
 
 import importlib.util
 import io
@@ -48,7 +47,6 @@ def issue(number, *, body="", state="OPEN", sub_issues=()):
 
 
 def fake_github(monkeypatch, issues):
-    """Answer gh calls from a fixed issue table; run git for real."""
     real = subprocess.run
     requested = []
 
@@ -208,7 +206,6 @@ def test_ignored_files_do_not_count_as_dirty(tmp_path, monkeypatch, capsys):
 def test_missing_repository_blocks(tmp_path, monkeypatch, capsys):
     plain = tmp_path / "plain"
     plain.mkdir()
-    # Prevent Git from searching upward into a repository that contains tmp_path.
     (plain / ".git").write_text("not a gitdir", encoding="utf-8")
     error = blocked("/review-this", plain, monkeypatch, capsys)
     assert "requires a Git repository" in error

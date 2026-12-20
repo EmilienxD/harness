@@ -1,4 +1,3 @@
-"""Load skills that Claude Code or ChatGPT leaves unexpanded later in a prompt."""
 from __future__ import annotations
 
 import json
@@ -27,7 +26,6 @@ def config_dir() -> Path:
 
 
 def project_dirs(cwd: Path) -> list[Path]:
-    """The working directory and its parents up to the repository root."""
     chain = [cwd, *cwd.parents]
     for index, directory in enumerate(chain):
         if (directory / ".git").exists():
@@ -36,12 +34,10 @@ def project_dirs(cwd: Path) -> list[Path]:
 
 
 def configuration_roots(cwd: Path) -> list[Path]:
-    """Claude Code's precedence: managed over personal over project."""
     return [*(root / ".claude" for root in MANAGED_ROOTS), config_dir(), *(d / ".claude" for d in project_dirs(cwd))]
 
 
 def find_skill(name: str, cwd: Path) -> Path | None:
-    """A skill directory wins over a command file of the same name at any location."""
     if any(part in {"", ".", ".."} for part in name.split(":")):
         return None
     roots = configuration_roots(cwd)
@@ -58,7 +54,6 @@ def find_skill(name: str, cwd: Path) -> Path | None:
 
 
 def find_chatgpt_skill(name: str, cwd: Path) -> Path | None:
-    """Resolve a bare Codex skill mention from documented local skill roots."""
     if any(part in {"", ".", ".."} for part in name.split("/")):
         return None
     codex_home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
@@ -106,13 +101,11 @@ def skill_overrides(project: Path) -> dict:
 
 
 def runs_inline(fields: dict) -> bool:
-    """Whether typing the skill's name would load it into the current context."""
     invocable = str(fields.get("user-invocable", "true")).lower() not in {"false", "no", "off", "0"}
     return invocable and fields.get("context") != "fork"
 
 
 def split_frontmatter(text: str) -> tuple[dict, str]:
-    """Top-level scalar and list fields only; that is all the rendering needs."""
     lines = text.splitlines(keepends=True)
     if not lines or lines[0].rstrip() != "---":
         return {}, text
@@ -143,7 +136,6 @@ def argument_names(fields: dict) -> list[str]:
 
 
 def substitute(body: str, args: str, names: list[str]) -> tuple[str, bool]:
-    """Expand argument placeholders in one pass so inserted values are never expanded again."""
     try:
         words = shlex.split(args)
     except ValueError:
@@ -175,7 +167,6 @@ def substitute(body: str, args: str, names: list[str]) -> tuple[str, bool]:
 
 
 def render(name: str, path: Path, args: str, session: str, project: Path, overrides: dict) -> str | None:
-    """The skill's content in the shape Claude Code gives the model, or None when typing it would not load it."""
     fields, body = split_frontmatter(path.read_text(encoding="utf-8"))
     if not runs_inline(fields) or overrides.get(name) == "off":
         return None
@@ -194,7 +185,6 @@ def render(name: str, path: Path, args: str, session: str, project: Path, overri
 
 
 def render_chatgpt(name: str, path: Path) -> str:
-    """Render the instruction body a native explicit Codex skill would load."""
     _, body = split_frontmatter(path.read_text(encoding="utf-8"))
     return (
         f"<skill-name>${name}</skill-name>\n"
@@ -230,7 +220,6 @@ def handle(payload: dict, provider: str = "claude") -> dict | None:
     cwd = Path(payload.get("cwd") or os.getcwd())
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or cwd)
     fences = [fence.span() for fence in FENCE.finditer(prompt)]
-    # Native leading invocations expand after UserPromptSubmit, so leave them to Claude.
     found = [
         (match, find_skill(match.group(1), cwd)) for match in INVOCATION.finditer(prompt)
         if prompt[:match.start()].strip()
@@ -241,7 +230,6 @@ def handle(payload: dict, provider: str = "claude") -> dict | None:
     blocks = []
     for index, (match, path) in enumerate(found):
         name = match.group(1)
-        # Arguments run to the next skill or the end of the line, so a skill cannot absorb the following lines.
         end = found[index + 1][0].start() if index + 1 < len(found) else len(prompt)
         line_end = prompt.find("\n", match.end())
         if line_end != -1:

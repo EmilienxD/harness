@@ -87,7 +87,6 @@ import { homedir } from "node:os";
 import { isHeadlessExecution, type AgentId, type AgentSession, type AgentType, type IsoTimestamp, type SessionId, type TerminalId as TerminalIdBrand } from "./domain/contracts.js";
 
 
-/** Generous worker proof-of-life window: cold starts include `uv` resolving the hook shim and the agent CLI boot. */
 const STARTUP_PROOF_TIMEOUT_MS = 60_000;
 const SESSION_LIVENESS_POLL_MS = 5_000;
 
@@ -151,17 +150,13 @@ function workerConfigurations(workspaceRoot: string, source: FileLaunchConfigura
   };
 }
 
-/** Exposed so the VS Code integration suite can locate command discovery. */
 export interface AboardExtensionApi {
   readonly agentWorkspaceStorageRoot: string;
-  /** Where `/commands` publishes this window's port and command-scoped token. */
   readonly commandEndpointDirectory: string;
   readonly delegationEndpointDirectory: string;
 }
 
 export async function activate(context: ExtensionContext): Promise<AboardExtensionApi | undefined> {
-  // Window-local UI and Auto Run use the first folder; delegated execution uses
-  // the durable child's cwd within any explicitly opened folder.
   const workspaceRoots = workspace.workspaceFolders?.map((folder) => folder.uri.fsPath) ?? [];
   const workspaceRoot = workspaceRoots[0];
   if (workspaceRoot === undefined) return undefined;
@@ -205,8 +200,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
   if (initialDiagnostics.length > 0) void window.showWarningMessage(initialDiagnostics.map((item) => item.message).join(" "));
   let currentConfiguration = initialConfiguration.value;
   let bridgeEnvironment: { port: number; token: string } | undefined;
-  // Declared early so the auto-run engine's change callback can refresh the
-  // panel; assigned once the services it renders exist.
   let fleetUi: NativeFleetUiRegistration | undefined;
   let lifecycle: WorkerLifecycleReconciler | undefined;
   let sessionLifecycle: SessionLifecycleService | undefined;
@@ -244,9 +237,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     onStartupTimeout: (agentId, sessionId, timeoutMs) => {
       const label = fleet.get(agentId)?.terminal.name ?? `agent ${agentId}`;
       output.appendLine(`${label} (agent ${agentId}, session ${sessionId}) did not produce a lifecycle start observation within ${Math.round(timeoutMs / 1000)}s; closing the terminal as a failed launch.`);
-      // Settle the timeout before TerminalController closes the terminal. Its
-      // close event then observes an already-failed session instead of emitting
-      // a second, misleading "killed" failure notification.
       void lifecycle?.timeout(agentId, sessionId).catch((error: unknown) => {
         output.appendLine(`Startup-timeout reconciliation failed: ${error instanceof Error ? error.message : "unknown error"}`);
       });
@@ -262,8 +252,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       if (event.type === "terminal-closed") {
         activeAutoRun?.terminalClosed(event.terminalId);
         output.appendLine(`Terminal ${event.terminalId} closed (${event.reason}, exit ${event.exitCode ?? "unknown"})`);
-        // The terminal close is authoritative: stop tracking the process so a
-        // later poll does not report it as dead when the shell dumped it.
         sessionMonitor.untrack(event.agentId);
         sessionProofs.cancel(event.agentId);
       }
@@ -272,8 +260,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       if (closed === undefined) return;
       if (!reportsResult(closed)) {
         const occurredAt = event.occurredAt as IsoTimestamp;
-        // The reconciler would have released the lease; do it here for the paths
-        // that skip it, or an interactive agent's lease outlives its terminal.
         lease.releaseForTerminalOutcome(event.agentId, occurredAt, "agent terminal closed");
         void rememberEndedSession(closed, occurredAt);
         fleet.remove(event.agentId, occurredAt);
@@ -298,11 +284,7 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     const saved = agentId === undefined || agentId === null ? undefined : fleet.get(agentId as AgentId);
     if (saved !== undefined && isLiveSession(saved) && !isHeadlessExecution(saved.identity.type, saved.executionMode)) terminals.adopt(saved, native, saved.cwd ?? workspaceRoot);
   }
-  // Presence belongs to this project, so the relay lives exactly as long as the
-  // project is initialized: an uninitialized workspace neither reports nor polls.
   let grillRelay: GrillCloudRelay | undefined;
-  // Tracked separately from the relay itself: an unconfigured host yields no
-  // relay, and retrying that on every `.abd/` write would repeat its diagnostic.
   let grillRelayResolved = false;
   const promptSubmissions = new PromptSubmissions();
   const syncGrillRelay = (): void => {
@@ -338,7 +320,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       if (uri.path !== "/focus-parent") return;
       const parameters = new URLSearchParams(uri.query);
       const childSessionId = parameters.get("childSessionId");
-      // asExternalUri may append its own window-routing query parameters.
       if (childSessionId === null || !childSessionId.trim()) {
         void window.showWarningMessage("That Aboard terminal link is invalid.");
         return;
@@ -354,8 +335,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       terminals.show(terminalId);
     },
   }));
-  // A visible child opens as a tab beside its parent agent rather than in
-  // whichever editor group the user happens to be working in.
   const parentEditorPane = async (parentSessionId: string | undefined, runtime?: ManualDelegationLaunch): Promise<{ readonly editorPane?: object }> => {
     if (parentSessionId === undefined) return {};
     const sessionId = await providerSession(delegationStateDirectory, parentSessionId, runtime).catch(() => parentSessionId);
@@ -473,8 +452,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     reason?: string,
   ): Promise<void> => {
     if (!initialized) return;
-    // Capture this before the async transcript read: process-end settlement may
-    // release the still-open terminal while the check is in flight.
     const terminalId = terminals.liveTerminalForAgent(session.identity.agentId);
     const conversationStarted = await sessionIsResumable(session.platform, session.sessionId, session.cwd ?? workspaceRoot, session.identity.type)
       .catch((error: unknown) => {
@@ -534,8 +511,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     ...activity.entries().flatMap((entry) => entry.kind === "agent" && entry.reopen !== undefined ? [entry.agentId as string] : []),
   ]));
   const wrapperLayout = sessionWrapperLayout(runtime.root, join(context.extensionPath, "assets", "runtime", "abd_wrapper.py"));
-  // `sessionMonitor` is constructed below, after the settlement callbacks it
-  // needs; the observer is only ever called from a launch, long after that.
   const settleFailedStartup = async (agentId: AgentId, error: unknown): Promise<unknown> => {
     const failure = startupFailures.get(agentId);
     startupFailures.delete(agentId);
@@ -568,11 +543,9 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
   const releaseAbandonedTerminal = (agentId: AgentId, autoRunOwnsTerminal = false): void => {
     const terminalId = terminals.liveTerminalForAgent(agentId);
     if (terminalId === undefined) return;
-    // Auto-run closes its successful workers as soon as their results have
-    // been consumed and retains every other terminal for recovery or cleanup.
     if (autoRunOwnsTerminal) return;
     if (currentConfiguration.closeTerminalOnSessionEnd) {
-      try { terminals.kill(terminalId); } catch { /* already closed */ }
+      try { terminals.kill(terminalId); } catch {  }
       return;
     }
     terminals.release(terminalId);
@@ -594,15 +567,11 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     }
     startupFailures.set(agentId, `The configured agent command ${cause}`);
     output.appendLine(`Launch failed for agent ${agentId} (session ${sessionId}): the configured agent command ${cause}. The terminal holds the error.`);
-    // The launch is settled; the proof's timeout must not fire later and kill a
-    // terminal whose error message is the whole point of keeping it.
     sessionProofs.cancel(agentId);
     const at = new Date().toISOString() as IsoTimestamp;
     const failed = fleet.get(agentId);
     if (failed !== undefined) {
       lease.releaseForTerminalOutcome(agentId, at, "launch failed before the session started");
-      // Recorded before the fleet forgets it: a launch that died on its way up
-      // leaves nothing else behind but the terminal holding the error text.
       if (initialized) activity.recordAgent(failed, "launch-failed", at, { reason: cause, conversationStarted: false });
       fleet.remove(agentId, at);
     }
@@ -613,8 +582,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     probe: lockMarkerLive,
     debug: (message) => output.appendLine(`[liveness] ${message}`),
     onProcessEnded: (observation) => {
-      // The exit record is consumed either way, so a spent one can never be
-      // read back against a later launch of the same agent.
       const exit = takeSessionExitRecord(observation.lockFile);
       void runtimeFiles.remove?.(observation.agentId).catch(() => undefined);
       if (observation.phase === "launching") {
@@ -679,8 +646,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     git,
     gitFor: (cwd) => new CachingGitClient(new ProcessGitClient(cwd)),
     workspaceRoot,
-    // Where a run works. In its own checkout beside the project when the user
-    // asked for one, in their files otherwise.
     workspaces: new WorktreeRunWorkspaces({
       workspaceRoot,
       mainCheckoutRoot,
@@ -689,8 +654,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       settings: () => currentConfiguration.autoRun.worktree,
       notify: (message) => output.appendLine(message),
       log: (message) => output.appendLine(message),
-      // Auto Run's own provider has to enforce the boundary, so it is the one
-      // asked whether the project path is representable at all.
       requireEnforceableIsolation: async (protectedPaths) => {
         const provider = (await launchFile.load()).value.autoRunProvider;
         platforms.get(provider)?.requireEnforceableRestrictions({ protectedPaths });
@@ -808,7 +771,7 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       try {
         const shell = shellTerminals.get(terminalId);
         if (shell) shell.show(false); else terminals.show(terminalId as TerminalId);
-      } catch { /* user closed it while the batch completed */ }
+      } catch {  }
     },
   });
   const launchLocal = async (plan: WorkspaceLaunchPlan, onProgress?: (progress: WorkspaceLaunchProgress) => void, destination: "current" | "new" = "new") => {
@@ -961,8 +924,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     await delegationEndpoint.publish(delegationRecord);
     output.appendLine(`Command endpoint published at ${published}`);
     } catch (error) {
-    // A script losing its way in is worth a line; it is not worth refusing to
-    // activate, and every other route reaches the bridge without this file.
     output.appendLine(`Command endpoint could not be published: ${error instanceof Error ? error.message : "unknown error"}`);
     }
     });
@@ -1023,11 +984,7 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     await commands.executeCommand("setContext", "aboard.autoRunActive", state !== undefined);
   };
   await publishAutoRunState(undefined);
-  // Persisting into an uninitialized project would recreate `.abd/` behind the
-  // user's back; including right after they deleted it.
   persistence = new PersistOnChange((listener) => fleet.onDidChange(listener), async () => { if (initialized) await fleetStore.save(fleet.toPersistenceDto()); }, (error) => output.appendLine(`Fleet persistence failed: ${error instanceof Error ? error.message : "unknown error"}`));
-  // Disposed through subscriptions like every other resource; `deactivate` also
-  // awaits it so queued writes are flushed on a normal shutdown.
   context.subscriptions.push({ dispose: () => void persistence?.dispose() });
   const runAgentOn = async (provider: AgentPlatformId, warn: (message: string) => void = (message) => { void window.showWarningMessage(message); }): Promise<void> => {
     if (!requireInitialized()) return;
@@ -1035,7 +992,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     try {
       const selection = await pickCheckout(checkouts, workspaceRoot);
       if (!selection) return;
-      // Validate the source provider before creation; the target's authority is read again after setup.
       await launchFile.getForWorktree(provider, "interactive", selection.kind === "existing" ? selection.path : workspaceRoot);
       const checkoutRoot = await prepareCheckout(checkouts, selection, (message) => output.appendLine(message), () => output.show());
       if (!checkoutRoot) return;
@@ -1066,15 +1022,12 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     const stale = fleet.list().filter((session) => isLiveSession(session) && !openTerminalIds.has(session.terminal.terminalId));
     for (const session of stale) {
       if (isHeadlessExecution(session.identity.type, session.executionMode)) {
-        // Detached wrappers outlive the extension. Restore observation without spawning.
         const lockFile = wrapperLayout.lockPathFor(session.identity.agentId);
         sessionMonitor.track({ agentId: session.identity.agentId, sessionId: session.sessionId, lockFile });
         continue;
       }
       const at = new Date().toISOString() as IsoTimestamp;
       if (initialized) void rememberEndedSession(session, at, "interrupted", "the extension host restarted under it");
-      // A lease held by an agent whose terminal is gone would block every later
-      // write-capable launch.
       lease.releaseForTerminalOutcome(session.identity.agentId, at, "session did not survive the extension host");
       fleet.remove(session.identity.agentId, at);
       void runtimeFiles.remove?.(session.identity.agentId).catch(() => undefined);
@@ -1086,7 +1039,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
 
   const publishScaffoldState = async () => {
     scaffoldState = await readScaffoldState(workspaceRoot, expectedScaffoldRevision).catch(() => "uninitialized" as const);
-    // Optional project assets never control the lifetime of terminals or runtime services.
     await startRuntimeBridge();
     syncGrillRelay();
     await commands.executeCommand("setContext", "aboard.initialized", initialized);
@@ -1109,8 +1061,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
   );
   const scaffold = async () => {
     try {
-      // Only set when Claude Code is installed; its workers are the ones a
-      // disabled auto-compact would cut off mid-run.
       const autoCompactEnabled = workspace.getConfiguration("claudeCode").get<boolean>("autoCompact");
       const first = await readScaffoldState(workspaceRoot, expectedScaffoldRevision) === "uninitialized";
       const report = await scaffoldProject({
@@ -1166,7 +1116,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       },
       launch: async (request) => {
         if (!requireInitialized()) return;
-        // Reject invalid profiles before creating a checkout or opening another window.
         for (const provider of new Set(request.preset.panes.flatMap((pane) => pane.providers).filter(Boolean))) await launchFile.getForWorktree(provider as AgentPlatformId, "interactive", request.checkout?.kind === "existing" ? request.checkout.path : workspaceRoot);
         let selection = request.checkout ?? { kind: "current" as const };
         if (selection.kind === "new" && !selection.useExistingBranch && await checkouts.branchExists(selection.branch)) {
@@ -1207,8 +1156,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
         if (!requireInitialized()) return;
         return callback(...args);
       }),
-      // `matchOnDetail` so "ended", or an age, filters the list, which is how a
-      // user with a long history finds the one they mean.
       pick: (items, placeholder, load) => pickReopenSession(
         window.createQuickPick(), items, placeholder, load, (message) => output.appendLine(message),
       ),
@@ -1222,8 +1169,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
       if (state.focused) autoRun.repositoryChanged();
     }),
   );
-  // Recovery has no notification: the Auto Run view is the place, and it
-  // revalidates on activation, on visibility, on focus, and on a timer.
   void autoRun.refresh();
   const reloadConfiguration = (restartHint: (before: typeof currentConfiguration, after: typeof currentConfiguration) => boolean) => {
     const next = configuration(projectSettings.values);
@@ -1250,7 +1195,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
   context.subscriptions.push({ dispose: () => void bridge?.stop() });
   if (startupHandoff !== undefined && initialized && workspaceStartup !== undefined) {
     const handoff = startupHandoff;
-    // The owner remains autonomous if its source closes. The durable claim prevents replay on reload.
     void Promise.resolve(window.withProgress({ location: ProgressLocation.Window, title: "Starting workspace terminals", cancellable: false }, async (progress) => {
       progress.report({ message: "Preparing the terminal layout…" });
       let completed = 0;
@@ -1276,8 +1220,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
 let activeSessionMonitor: SessionProcessMonitor | undefined;
 
 export async function deactivate(): Promise<void> {
-  // Stopping is a pause with no resume promise: nothing is rolled back, and the
-  // persisted record is what an explicit resume re-enters from.
   activeSessionMonitor?.stop();
   activeSessionMonitor = undefined;
   activeAutoRun?.interrupt("the extension is shutting down");
@@ -1287,7 +1229,6 @@ export async function deactivate(): Promise<void> {
   persistence = undefined;
   await bridge?.stop();
   bridge = undefined;
-  // The published record names a port and a token that both die with the bridge.
   await commandEndpointRegistry?.clear().catch(() => undefined);
   commandEndpointRegistry = undefined;
   await delegationEndpointRegistry?.clear().catch(() => undefined);

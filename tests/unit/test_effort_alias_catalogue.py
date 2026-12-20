@@ -1,4 +1,3 @@
-"""Effort-alias is a standalone Pi thinking-command alias at both installation scopes."""
 
 import json
 

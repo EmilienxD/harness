@@ -129,7 +129,6 @@ export function parseLaunchFile(text: string, selection?: LaunchSelection): Pars
   const chatgpt = parseChatGptLaunchFile(selectedSection(providerValues, "chatgpt", selection));
   const pi = parsePiLaunchFile(selectedSection(providerValues, "pi", selection));
   const unknownFields = [
-    // `grill` belongs to the grill-me-in-cloud hook, which shares this file.
     ...Object.keys(root).filter((field) => !["version", "autoRun", "providers", "session", "loop", "grill"].includes(field)),
     ...Object.keys(autoRun).filter((field) => field !== "provider").map((field) => `autoRun.${field}`),
     ...Object.keys(providerValues).filter((field) => !AGENT_PLATFORM_IDS.includes(field as AgentPlatformId)).map((field) => `providers.${field}`),
@@ -218,10 +217,7 @@ export class FileLaunchConfigurationSource implements DelegationConfigurationSou
       return offset === "" || offset !== ".." && !offset.startsWith(`..${sep}`) && !isAbsolute(offset);
     };
     const inProject = contains(projectRoot, cwd);
-    // A delegation can start below the checkout root. Resolve its Git checkout,
-    // not cwd/.harness, and never fall back to the other window's configuration.
     const checkoutRoot = await new ProcessGitClient(cwd).checkoutRoot().catch(() => inProject ? projectRoot : cwd);
-    // Preserve explicitly opened subfolder projects, including non-Git folders.
     if (inProject && contains(checkoutRoot, projectRoot)) return new FileLaunchConfigurationSource(this.#paths);
     return new FileLaunchConfigurationSource({ ...this.#paths, project: join(checkoutRoot, ".harness", "config.json") });
   }

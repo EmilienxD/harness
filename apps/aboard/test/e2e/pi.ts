@@ -19,7 +19,6 @@ import type { PlatformLaunchPlan } from "../../src/platform/agent-platform.js";
 import { createDelegationRoutes, type ManualDelegationLaunch } from "../../src/bridge/manual-delegation.js";
 import type { BridgeRequestHandler } from "../../src/bridge/protocol.js";
 
-/** Exercise the production adapter and assets with real Pi; only inference and the bridge are local fixtures. */
 export async function runPiSmoke(): Promise<void> {
   const scenario = createPiToolScenario({ name: "aboard-pi", marker: "ABOARD_PI_JOURNEY", steps: [
     { checkpoint: "deny-owned-git", tool: "bash", input: { command: "git checkout -b forbidden-aboard-pi" }, verifyResult: (result) => assert.match(String(result), /blocked/u) },
@@ -130,7 +129,6 @@ export async function runPiSmoke(): Promise<void> {
     assert.equal(fixture.assertions().inferenceRequests, beforeAuto);
     assert.equal(observations.filter((e) => e.route === "/hooks/auto").length, 1);
     assert.equal(observations.filter((e) => e.route === "/hooks/prompt-submit" && e.body.agentId === "agent-auto").length, 0);
-    // A broken mandatory extension must stop before the first model request.
     const broken = join(fixture.root, "broken.ts");
     await writeFile(broken, "this is invalid TypeScript {");
     const bad = await execute({ ...plan, args: plan.args.map((value) => value.endsWith("abd_pi.ts") ? broken : value) });
@@ -143,8 +141,6 @@ export async function runPiSmoke(): Promise<void> {
     assert.notEqual(unreadable.code, 0);
     assert.equal(fixture.assertions().inferenceRequests, beforeAuto);
     await runFixtureInstaller(fixture.workspace, "uninstall", ["pi-auto-consumer"], { catalogueRoot });
-    // The actual Harness request core crosses Aboard's production bridge, then
-    // the native extension and process wrapper settle its durable execution.
     const python = resolve("../../.venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
     const runtimeSource = resolve("../../harness/productivity/subagents/runtime/src");
     const parentId = randomUUID();
@@ -190,7 +186,6 @@ export async function runPiSmoke(): Promise<void> {
     assert.equal(durable.request[4], "exited");
     assert.equal(fixture.assertions().inferenceRequests - beforeDelegation, 3);
     assert.equal(await readFile(join(fixture.workspace.projectRoot, "result.txt"), "utf8"), "aboard Pi complete\n");
-    // A late duplicate native Stop cannot redeliver an acknowledged request.
     await execute(launchedPlan!, [], launchedEnvironment!, true);
     const replay = await runPython([
       "import json", "from subagents_runtime.delegation import claim_parent_delivery",
@@ -212,8 +207,6 @@ export async function runPiSmoke(): Promise<void> {
     ].join("\n"));
     assert.deepEqual(resumedDelegation.requests, [["succeeded", durable.request[1], durable.request[2]], ["succeeded", durable.request[1], durable.request[2]]]);
     assert.equal(fixture.assertions().inferenceRequests - beforeResume, 1);
-    // A one-shot process closes the interactive child after its first unarmed
-    // answer, exercising wrapper cancellation through the same native events.
     const unarmed = await runPython([
       "import json", "from subagents_runtime import sessions", "from subagents_runtime.delegation import ensure_inbox,process_inbox",
       `parent=${JSON.stringify(parentId)}`, "inbox=ensure_inbox(parent).inbox",

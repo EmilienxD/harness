@@ -1,4 +1,3 @@
-"""A real Git checkout exercises the Lead's structural Python test contract."""
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -30,7 +29,7 @@ def test_stub_contract_allows_only_filling_anchored_tests(tmp_path, capsys):
     git(tmp_path, "commit", "-m", "criteria")
     anchor = git(tmp_path, "rev-parse", "HEAD")
     arguments = ["check", "--root", str(tmp_path), "--base", base, "--anchor", anchor]
-    assert ship_stubs.main(arguments) == 1  # Deliberate failure is still a stub.
+    assert ship_stubs.main(arguments) == 1
     stub.write_text(source.replace('assert False, "stub"', 'assert 1 == 1'))
     assert ship_stubs.main(arguments) == 0
     stub.write_text('import pytest\n@pytest.mark.skip\n' + stub.read_text())
@@ -40,12 +39,11 @@ def test_stub_contract_allows_only_filling_anchored_tests(tmp_path, capsys):
     assert ship_stubs.main(arguments) == 1
     stub.write_text(source.replace('assert False, "stub"', 'assert 1 == 1'))
     (tmp_path / "other_test.py").write_text("def test_extra():\n    assert True\n")
-    assert ship_stubs.main(arguments) == 1  # Untracked tests outside the stub folder count.
+    assert ship_stubs.main(arguments) == 1
     capsys.readouterr()
 
 
 def test_tests_arriving_with_a_target_merge_are_not_implementer_additions(tmp_path, capsys):
-    """The Lead's single target sync may bring other delivered tests; only the implementer's additions break the contract."""
     git(tmp_path, "init", "-b", "main")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.com")
@@ -73,5 +71,5 @@ def test_tests_arriving_with_a_target_merge_are_not_implementer_additions(tmp_pa
     arguments = ["check", "--root", str(tmp_path), "--base", base, "--anchor", anchor]
     assert ship_stubs.main(arguments) == 0
     (tests / "test_prerequisite.py").write_text('def test_prerequisite():\n    """Delivered elsewhere."""\n    assert True\n\n\ndef test_sneaked():\n    assert True\n')
-    assert ship_stubs.main(arguments) == 1  # The implementer still cannot add tests beside merged ones.
+    assert ship_stubs.main(arguments) == 1
     capsys.readouterr()

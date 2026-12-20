@@ -37,7 +37,6 @@ test("browser capability parsing ignores missing, malformed, and unrelated decla
   assert.deepEqual(parseBrowserBackends("[mcp_servers.browser.env]\nBROWSER_USE_AVAILABLE_BACKENDS = \" , , \"\n"), []);
   assert.deepEqual(parseBrowserBackends("[shell_environment_policy.env]\nBROWSER_USE_AVAILABLE_BACKENDS = \"chrome\"\n"), []);
   assert.deepEqual(parseBrowserBackends("[mcp_servers.browser]\nBROWSER_USE_AVAILABLE_BACKENDS = \"chrome\"\n"), []);
-  // A commented-out declaration is not an effective declaration.
   assert.deepEqual(parseBrowserBackends("[mcp_servers.browser.env]\n# BROWSER_USE_AVAILABLE_BACKENDS = \"chrome\"\n"), []);
 });
 

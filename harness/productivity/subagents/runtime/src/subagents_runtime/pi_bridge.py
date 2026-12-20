@@ -1,8 +1,3 @@
-"""Versioned operations for the native Pi extension over the shared delegation runtime.
-
-Pi passes lifecycle events (native session ID, tool completion, final messages) instead of
-emulating Claude/Codex hook payloads. Every response is one JSON object on stdout.
-"""
 
 from __future__ import annotations
 
@@ -45,7 +40,6 @@ class BridgeError(ValueError):
 
 
 def _session(request: dict[str, Any]) -> tuple[str, str | None, str | None]:
-    """The bound Harness session, its parent, and its delegated execution mode."""
     session_id = request.get("harnessSessionId")
     if not isinstance(session_id, str) or not session_id:
         raise BridgeError("harnessSessionId is required")
@@ -60,7 +54,6 @@ def _session(request: dict[str, Any]) -> tuple[str, str | None, str | None]:
 
 
 def _execution_id(session_id: str) -> str | None:
-    """Only the delegated conversation itself speaks for its launch execution."""
     if session_id != os.environ.get("HARNESS_SESSION_ID"):
         return None
     return os.environ.get("HARNESS_EXECUTION_ID")
@@ -73,7 +66,6 @@ def session_start(request: dict[str, Any]) -> dict[str, Any]:
     cwd = Path(request.get("cwd") or Path.cwd())
     reason = request.get("reason")
     if reason in {"new", "fork"}:
-        # In-process /new and /fork start conversations of the user's own.
         sessions.register_observed(native, cwd, "pi")
         session_id = native
     else:
@@ -121,7 +113,6 @@ def prompt(request: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(text, str):
         raise BridgeError("text is required")
     if parent and mode == "interactive":
-        # A new user turn proves an armed turn did not complete; expire it first.
         clear_reply_authorization(session_id)
     cwd = _role_directory(session_id)
     skill = next(
@@ -163,7 +154,6 @@ def inbox_scan(request: dict[str, Any]) -> dict[str, Any]:
 def settled(request: dict[str, Any]) -> dict[str, Any]:
     session_id, parent, mode = _session(request)
     if not parent or mode != "interactive":
-        # Headless children report through their supervisor's JSON stream.
         return {"reported": False, "notice": None}
     success = request.get("success") is True
     message = request.get("message") if isinstance(request.get("message"), str) else ""
@@ -215,7 +205,6 @@ OPERATIONS = {
     "prompt": prompt,
     "previous_reply": previous_reply,
     "inbox_scan": inbox_scan,
-    # Sessions with an older loaded extension can still use the upgraded runtime.
     "inbox_write": inbox_scan,
     "settled": settled,
     "shutdown": shutdown,

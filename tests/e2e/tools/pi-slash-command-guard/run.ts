@@ -56,7 +56,6 @@ export async function runPiSlashCommandGuardJourney(scope: "project" | "user") {
     assert.equal((await rpc.prompt("/still-missing")).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 0);
 
-    // These markers are supplied by native expansion, not by invocation arguments.
     for (const text of ["/skill:guard-skill", "/guard-template", "/guard-template\targuments", `${marker} discuss /missing`]) {
       assert.equal((await rpc.prompt("/clear")).status, "handled");
       assert.equal((await rpc.prompt(text)).status, "success");
@@ -64,7 +63,6 @@ export async function runPiSlashCommandGuardJourney(scope: "project" | "user") {
     assert.equal(fixture.assertions().inferenceRequests, 4);
     await rpc.close();
     const headless = await fixture.runJson({ prompt: "/missing" });
-    // JSON mode has no RPC "handled" disposition or agent settlement for intercepted input.
     assert.ok(headless.eventTypes.includes("session"));
     assert.ok(!headless.eventTypes.some((type) => ["agent_start", "message_start", "extension_error"].includes(type)));
     assert.equal(fixture.assertions().inferenceRequests, 4);

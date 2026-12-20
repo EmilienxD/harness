@@ -1,4 +1,3 @@
-"""Pi adapters retain complete context and isolate native draft batches."""
 import json
 from pathlib import Path
 import sys

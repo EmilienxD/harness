@@ -1,7 +1,5 @@
 import { rename } from "node:fs/promises";
 
-/** Readers and antivirus can briefly deny replacement on Windows. Never unlink
- * the destination: its durable claim must survive every failed replacement. */
 export async function atomicReplace(
   source: string,
   destination: string,

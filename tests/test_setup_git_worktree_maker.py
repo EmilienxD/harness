@@ -1,4 +1,3 @@
-"""Catalogue and installation contract for setup-git-worktree-maker."""
 
 from harness_cli.installer import CatalogueInstaller, Target
 from harness_cli.manifest import SupportStatus, discover

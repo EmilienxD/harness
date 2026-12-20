@@ -1,4 +1,3 @@
-"""Polished code blocks are Pi-only and receipt-owned at either install scope."""
 
 import json
 

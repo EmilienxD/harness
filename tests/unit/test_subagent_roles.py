@@ -52,7 +52,6 @@ def test_explicit_skill_launch_and_resume(project, monkeypatch, provider, mode, 
     assert cwd == project
     assert visible == (mode == "interactive")
     assert environment["HARNESS_PROVIDER"] == provider
-    # Assert invocation syntax, not instruction wording.
     if selected:
         prefix = {"claude": "/", "chatgpt": "$", "pi": "/skill:"}[provider]
         assert argv[-1].split()[0] == prefix + selected

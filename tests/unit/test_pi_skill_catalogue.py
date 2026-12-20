@@ -1,4 +1,3 @@
-"""Real catalogue payload installation and ownership for the shared Pi skills."""
 
 import pytest
 
@@ -42,7 +41,6 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
     tool = available[name]
     assert tool.support_for(Platform.PI).status is SupportStatus.SUPPORTED
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "custom-pi-agent"))
-    # These packages declare external CLIs but have no installer host actions.
     monkeypatch.setattr("harness_cli.installer.shutil.which", lambda executable: executable)
     target = (
         Target.for_user(Platform.PI)
@@ -84,7 +82,6 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
     assert {path.name for path in installed_paths if path.name != "SKILL.md"} == expected_support
     assert installer.reconcile({name}) == []
 
-    # Removal uses the durable receipt, including both todo-hitl skill directories.
     reloaded = ReceiptStore.load(store.path)
     CatalogueInstaller(available, target, reloaded).reconcile(set())
 

@@ -117,7 +117,6 @@ test("removing private runtime state drops the activity cache instead of resurre
   await recorder.settle();
   assert.equal(recorder.entries().length, 1);
 
-  // Project reset closes admission, then removes private runtime state.
   initialized = false;
   await admission.close();
   await rm(root, { recursive: true, force: true });
@@ -127,7 +126,6 @@ test("removing private runtime state drops the activity cache instead of resurre
   assert.equal(changes, before + 1);
   assert.equal(existsSync(root), false);
 
-  // Initializing again starts from the store on disk, not from this process.
   initialized = true;
   admission.open();
   await recorder.load();
@@ -138,7 +136,6 @@ test("removing private runtime state drops the activity cache instead of resurre
   assert.deepEqual(persisted.entries.map((entry) => entry.kind === "run" ? entry.runId : entry.kind), ["run_after"]);
 });
 
-/** A complete Auto Run record, so each test states only what it is about. */
 function fixedPlanRecord(): AutoRunRecord {
   return {
     version: 1,
@@ -284,8 +281,6 @@ test("every pending-action and progress shape survives a round trip", async () =
   }
 });
 
-// A malformed record is rejected rather than thrown on: that reads as "there is
-// no run to recover", which is the safe answer.
 test("an unusable auto-run record degrades to nothing to recover", () => {
   const valid = fixedPlanRecord();
   assert.ok(parseAutoRunRecord(valid));
@@ -318,8 +313,6 @@ test("an unusable auto-run record degrades to nothing to recover", () => {
     ...valid,
     workerSession: { agentId: "worker-20", sessionId: "session", type: "explore", issueNumber: 35 },
   })?.version, 1);
-  // An authoritative record is all-or-nothing: silently turning damaged
-  // progress into pending work could repeat an issue or a side effect.
   const damaged = parseAutoRunRecord({ ...valid, progress: { ...valid.progress, "35": { state: "halfway" } } });
   assert.equal(damaged, undefined);
 });

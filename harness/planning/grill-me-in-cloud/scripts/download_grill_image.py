@@ -36,7 +36,6 @@ def grill_section(path: Path) -> dict:
 
 
 def target(project: Path) -> tuple[str, str]:
-    # Match HostedClient.from_environment: resolve each field independently.
     user_root = Path(os.environ.get("HARNESS_STATE_DIR") or Path.home() / ".harness").expanduser()
     local = grill_section(project / ".harness/config.local.json")
     shared = grill_section(project / ".harness/config.json")
@@ -55,7 +54,6 @@ def target(project: Path) -> tuple[str, str]:
 
 
 def image_directory() -> Path:
-    # Keep downloaded feedback beside the runtime's inboxes, outside skill files.
     override = os.environ.get("HARNESS_STATE_DIR")
     if override:
         root = Path(override).expanduser() / "grill"

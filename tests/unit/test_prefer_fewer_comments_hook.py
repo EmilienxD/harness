@@ -1,11 +1,3 @@
-"""Tests for the prefer-fewer-comments hook.
-
-The hook is a standalone script inside the platform's `hooks/` directory, so
-it's imported by path like the other harness hook tests. What's pinned down is
-the detection: which added comments go over budget, which are left alone, that
-strings are never mistaken for comments, and that every write path -- Claude's
-edit tools, ChatGPT's apply_patch, a shell heredoc -- reaches the same scanner.
-"""
 import io
 import json
 import sys
@@ -25,13 +17,11 @@ import prefer_fewer_comments_hook as hook  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def marker_dir(tmp_path, monkeypatch):
-    """Keep each test's throttle state to itself."""
     monkeypatch.setattr(hook.tempfile, "gettempdir", lambda: str(tmp_path))
     return tmp_path
 
 
 def run_hook(payload, raw=None, session="s1"):
-    """Invoke main() with a stdin payload, returning (exit code, parsed stdout)."""
     if raw is None:
         payload = {"session_id": session, "hook_event_name": "PostToolUse", **payload}
     old_stdin, old_stdout = sys.stdin, sys.stdout
@@ -121,7 +111,6 @@ def test_long_docstring_is_reported_as_a_docstring():
 def test_file_header_docstring_gets_its_own_budget():
     header = '"""' + "\n".join(f"line {n}" for n in range(8)) + '"""\nvalue = 1\n'
     assert not findings_for("a.py", header)
-    # Even below a shebang and a licence comment, it is still the header.
     assert not findings_for("a.py", "#!/usr/bin/env python3\n" + header)
     essay = '"""' + "\n".join(f"line {n}" for n in range(20)) + '"""\nvalue = 1\n'
     assert findings_for("a.py", essay)

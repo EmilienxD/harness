@@ -7,14 +7,10 @@ export interface CommandEndpointRecord {
   readonly version: 2;
   readonly host: "127.0.0.1";
   readonly port: number;
-  /** The window's workspace folder: how a script recognizes its own project. */
   readonly workspaceRoot: string;
-  /** Explicit folders this host can serve; the primary root remains the UI default. */
   readonly workspaceRoots?: readonly string[];
   readonly commandToken: string;
-  /** Capability for creating manual delegated agents, and no other route. */
   readonly delegationToken: string;
-  /** Extension host process, so a reader can tell a live window from a leftover. */
   readonly pid: number;
   readonly activatedAt: string;
 }
@@ -50,7 +46,6 @@ function recordFileName(activationId: string): string {
 
 export interface CommandEndpointRegistryOptions {
   readonly directory: string;
-  /** Defaults to signal-0 probing. A dead pid means a window that never cleaned up. */
   readonly isProcessAlive?: (pid: number) => boolean;
 }
 
@@ -59,7 +54,6 @@ function defaultIsProcessAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    // EPERM means the process exists and belongs to someone else.
     return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
@@ -80,7 +74,6 @@ export class FileCommandEndpointRegistry {
   }
 
   public async publish(record: CommandEndpointRecord | DelegationEndpointRecord): Promise<string> {
-    // Each activation owns its record, including across overlapping reloads.
     const fileName = recordFileName(this.#activationId);
     this.#fileName = fileName;
     const path = join(this.#directory, fileName);
@@ -88,7 +81,6 @@ export class FileCommandEndpointRegistry {
     await this.#pruneAbandoned(fileName);
     const temporaryPath = `${path}.${process.pid}.tmp`;
     await writeFile(temporaryPath, `${JSON.stringify(record, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
-    // Windows does not consistently replace an existing destination with rename().
     await rm(path, { force: true });
     await rename(temporaryPath, path);
     return path;
@@ -100,7 +92,6 @@ export class FileCommandEndpointRegistry {
     this.#fileName = undefined;
   }
 
-  /** Only prune abandoned records. A project can belong to several live windows. */
   public async clearWorkspace(workspaceRoot: string): Promise<void> {
     void workspaceRoot;
     await this.#pruneAbandoned(this.#fileName ?? "");
@@ -121,7 +112,6 @@ export class FileCommandEndpointRegistry {
           const parsed = JSON.parse(await readFile(path, "utf8")) as { pid?: unknown };
           if (typeof parsed.pid === "number" && this.#isProcessAlive(parsed.pid)) return;
         } catch {
-          // Unreadable or unparseable: it can never be used, so it is litter.
         }
         await rm(path, { force: true }).catch(() => undefined);
       }));

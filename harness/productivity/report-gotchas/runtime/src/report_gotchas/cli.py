@@ -1,4 +1,3 @@
-"""Post Markdown to Discord and report the confirmed result."""
 
 from __future__ import annotations
 

@@ -54,42 +54,29 @@ export interface DelegationLaunchInput {
   readonly forkSessionId?: SessionId;
   readonly harnessStateDirectory?: string;
   readonly harnessRuntimePath?: string;
-  /** Stable Harness request identity for idempotency and child hook binding. */
   readonly requestId?: string;
   readonly harnessSessionId?: string;
   readonly executionId?: string;
-  /** Window-scoped link that lets an interactive child reveal its parent terminal. */
   readonly parentTerminalUri?: string;
   readonly type: AgentType;
   readonly prompt?: string;
-  /** Trusted skill invocation selected by a manual delegation boundary. */
   readonly skill?: string;
-  /** Persistent configured note, ordered before the per-run guideline. */
   readonly permanentPrompt?: string;
   readonly additionalGuideline?: string;
   readonly description: string;
-  /** Every issue whose resolved contract belongs in the opening prompt, in the caller's order. */
   readonly issues?: readonly number[];
-  /** How many relation levels of issue context the resolved prompt preloads. */
   readonly issueContextDepth?: number;
-  /** Fresh bounded codebase evidence supplied only to an address. */
   readonly codebaseContext?: string;
   readonly pullRequest?: number;
-  /** Set only by auto-run when the worker's frozen issue has `[AI]-chrome`. */
   readonly chrome?: true;
-  /** Set only by the auto-run engine, and only when the run has its own checkout. */
   readonly isolation?: LaunchIsolation;
   readonly difficulty?: IssueDifficulty;
   readonly executionMode?: ExecutionMode;
-  /** Pinned parent for a worker whose successful turn must add exactly one commit. */
   readonly completionCommitStartingSha?: string;
-  /** Immutable implementation range for a review working from an uncommitted HITL handoff. */
   readonly reviewRange?: string;
-  /** A provider-explicit manual launch may bypass the project's default provider. */
   readonly configuration?: ConfiguredLaunch;
 }
 
-/** What the engine needs back from a launch: the handles plus the result. */
 export interface AutomatedLaunchOutcome {
   readonly agentId: AgentId;
   readonly sessionId: SessionId;
@@ -108,7 +95,6 @@ export interface ReopenTarget {
   readonly harnessRuntimePath?: string;
   readonly harnessSessionId?: string;
   readonly executionId?: string;
-  /** Refreshed for each process because VS Code external URIs are window-scoped. */
   readonly parentTerminalUri?: string;
   readonly requestId?: string;
   readonly executionMode?: ExecutionMode;
@@ -121,21 +107,14 @@ export interface ReopenTarget {
   readonly issueNumbers?: readonly number[];
   readonly difficulty?: IssueDifficulty;
   readonly chromeEnabled?: true;
-  /** Default is the controller's; a bulk restore passes `false` explicitly. */
   readonly focus?: boolean;
-  /** Replays the command fence carried by a session that originated in auto-run. */
   readonly autoRunRestricted?: true;
   readonly cwd?: string;
-  /** A continuation's first message; ordinary reopen leaves the conversation idle. */
   readonly prompt?: string;
-  /** Ordinary reopen is attended; continuation derives this from the target role. */
   readonly attended?: boolean;
-  /** Reacquires the auto-run write lease before restoring an unattended worker. */
   readonly origin?: LaunchOrigin;
-  /** Pinned parent retained when continuing an Auto Run completion-commit worker. */
   readonly completionCommitStartingSha?: string;
   readonly reviewRange?: string;
-  /** This is the exact automated worker conversation continuing over its preserved edits. */
   readonly workerContinuation?: true;
 }
 
@@ -146,9 +125,7 @@ export interface InteractiveLaunchHandles {
 }
 
 export interface DelegationConfigurationSource {
-  /** Resolves the provider selected for a new Auto Run. */
   get(type: AgentType): Promise<ConfiguredLaunch>;
-  /** Resolves one explicit or session-owned provider without consulting the Auto Run default. */
   getFor(platform: AgentPlatformId, type: AgentType): Promise<ConfiguredLaunch>;
   getForWorktree?(platform: AgentPlatformId, type: AgentType, cwd: string): Promise<ConfiguredLaunch>;
   getDelegationFor?(platform: AgentPlatformId, task: DelegationTask): Promise<ConfiguredLaunch>;
@@ -160,12 +137,9 @@ export interface DelegationPromptResolver {
 }
 
 export interface DelegationCoordinatorOptions {
-  /** Runtime admission gate; closed synchronously before reset cleanup begins. */
   readonly admission?: () => boolean;
   readonly workspaceRoot: string;
-  /** Absolute mutable-state root supplied by the extension host. */
   readonly runtimeDirectory?: string;
-  /** Activation-owned temporary root for prompt files referenced with `@`. */
   readonly promptRoot?: string;
   readonly fleet: FleetRegistry;
   readonly lease: WriteLease;
@@ -173,13 +147,11 @@ export interface DelegationCoordinatorOptions {
   readonly sessions?: { observe(agentId: AgentId): SessionObservation };
   readonly onStaleLeaseRecovered?: (holder: WriteLeaseHolder, observation: LeaseHolderObservation) => void;
   readonly configurations: DelegationConfigurationSource;
-  /** Installed runtime integrations, selected explicitly by config.json. */
   readonly platforms: ReadonlyMap<AgentPlatformId, AgentPlatform>;
   readonly prompts: DelegationPromptResolver;
   readonly spills: PromptSpillStore;
 
   readonly shell: ShellKind;
-  /** Infrastructure-level restrictions applied to every delegated launch and resume. */
   readonly restrictions?: LaunchRestrictions;
   readonly command?: () => readonly string[] | undefined;
   readonly effort?: () => EffortLevel | undefined;
@@ -190,7 +162,6 @@ export interface DelegationCoordinatorOptions {
   readonly awaitIdleStartup?: (agentId: AgentId, terminalId: AgentSession["terminal"]["terminalId"]) => Promise<void>;
   readonly settleFailedStartup?: (agentId: AgentId, error: unknown) => Promise<unknown>;
   readonly wrapper?: SessionWrapperLayout;
-  /** Whether a wrapper marker still stands for a live process; a bare file by default. */
   readonly lockProbe?: (lockFile: string) => boolean;
   readonly resolveWorktreeGitMetadataRoots?: (worktreeRoot: string, projectRoot: string) => Promise<readonly string[]>;
 }
@@ -238,14 +209,11 @@ export class DelegationCoordinator {
   public async runAutomated(input: DelegationLaunchInput, signal?: AbortSignal): Promise<AutomatedLaunchOutcome> {
     const launched = await this.#launch(input, { mode: "tool-result" }, "auto-run", false, "auto-run", "auto-run");
     const stopWorker = (): void => {
-      try { this.options.terminals.kill(launched.terminalId); } catch { /* terminal already settled */ }
+      try { this.options.terminals.kill(launched.terminalId); } catch {  }
     };
     if (signal?.aborted) stopWorker();
     else signal?.addEventListener("abort", stopWorker, { once: true });
     try {
-      // Auto-run owns this terminal. Cancelling it stops the worker, but the
-      // result wait remains attached until terminal lifecycle has classified
-      // the kill and released the lease.
       const result = await this.#waitForResult(launched.agentId);
       return { ...launched, result };
     } finally {
@@ -262,11 +230,8 @@ export class DelegationCoordinator {
   }
 
 
-  /** Reopens a persisted active worker after the extension host restarted. */
   public async resumePersisted(session: AgentSession): Promise<InteractiveLaunchHandles> {
 
-    // Automated-only research types have no user conversation to hand off, so a
-    // restore whose result caller is gone leaves nobody to talk to.
     if (isNonRestorablePersistedAgentType(session.identity.type)) {
       throw new DelegationError(
         "unresumable-session",
@@ -283,8 +248,6 @@ export class DelegationCoordinator {
       ...(session.chromeEnabled === true ? { chromeEnabled: true as const } : {}),
       ...(session.cwd === undefined ? {} : { cwd: session.cwd }),
       ...(session.autoRunRestricted === true ? { autoRunRestricted: true as const } : {}),
-      // Restoration opens several terminals at once, so none of them steals
-      // focus; the caller shows the one the user should land in.
       focus: false,
     });
   }
@@ -296,8 +259,6 @@ export class DelegationCoordinator {
     const saved = this.options.fleet.get(target.agentId);
     const executionMode = target.executionMode ?? saved?.executionMode ?? "interactive";
     if (executionMode !== "interactive" && !target.prompt?.trim()) throw new DelegationError("unresumable-session", "Background continuation requires a next message");
-    // Where the session ran is where its conversation is: a session that ran in
-    // an auto-run's own checkout has no transcript under the workspace at all.
     const cwd = target.cwd ?? this.options.workspaceRoot;
     const task = executionMode === "loop" ? "loop" : target.delegationTask;
     const configured = target.autoRunRestricted !== true && task !== undefined && this.options.configurations.getDelegationForWorktree !== undefined
@@ -444,7 +405,6 @@ export class DelegationCoordinator {
     }
   }
 
-  /** Restores one ended auto-run worker and waits for its next report. */
   public async resumeAutomated(
     session: AgentSession,
     prompt: string,
@@ -456,8 +416,6 @@ export class DelegationCoordinator {
     if (session.autoRunRestricted !== true || !["completed", "failed"].includes(session.lifecycle.status)) {
       throw new DelegationError("unresumable-session", `Agent ${session.identity.agentId} is not an ended auto-run session`);
     }
-    // The first automated wait receives the result directly from `complete`;
-    // discard its retained blocking copy before waiting for the continuation.
     this.options.fleet.takeBlockingResult(session.identity.agentId, this.#timestamp());
     const launched = await this.reopen({
       platform: session.platform,
@@ -478,7 +436,7 @@ export class DelegationCoordinator {
       workerContinuation: true,
     });
     const stopWorker = (): void => {
-      try { this.options.terminals.kill(launched.terminalId); } catch { /* terminal already settled */ }
+      try { this.options.terminals.kill(launched.terminalId); } catch {  }
     };
     if (signal?.aborted) stopWorker();
     else signal?.addEventListener("abort", stopWorker, { once: true });
@@ -491,7 +449,6 @@ export class DelegationCoordinator {
   }
 
 
-  /** Called by the worker result boundary after lifecycle classification. */
   public complete(agentId: AgentId, result: WorkerResult): boolean {
     const session = this.#requireAgent(agentId);
     if (session.lifecycle.status === "completed" || session.lifecycle.status === "failed") return false;
@@ -609,8 +566,6 @@ export class DelegationCoordinator {
           telemetry: EMPTY_TELEMETRY,
           ...(input.chrome === true ? { chromeEnabled: true as const } : {}),
           ...(input.issues === undefined ? {} : { issueNumbers: input.issues }),
-          // This policy is not derivable from the stable review identity: a
-          // manual review is user-driven and deliberately unrestricted.
           ...(origin === "auto-run" ? { autoRunRestricted: true as const } : {}),
           ...(cwd === undefined ? {} : { cwd }),
         }, occurredAt);
@@ -629,8 +584,6 @@ export class DelegationCoordinator {
   }
 
   #startupTimeout(plan: PlatformLaunchPlan, executionMode: ExecutionMode, forkSessionId?: SessionId): number | undefined {
-    // An idle Codex TUI, including a reopened conversation, has no SessionStart
-    // hook until its next prompt. Confirm its provider process instead.
     if (plan.platform === "chatgpt" && executionMode === "interactive" && plan.promptDelivery === "none" && forkSessionId === undefined) return undefined;
     return this.options.startupTimeoutMs;
   }
@@ -667,7 +620,6 @@ export class DelegationCoordinator {
   #recoverStaleLease(holder: WriteLeaseHolder, occurredAt: IsoTimestamp): boolean {
     const observation: LeaseHolderObservation = {
       terminal: this.options.terminals.liveTerminalForAgent(holder.agentId) === undefined ? "closed" : "open",
-      // No observer wired means liveness is unobservable, not absent.
       session: this.options.sessions?.observe(holder.agentId) ?? "live",
     };
     const recovered = this.options.lease.recoverStale(
@@ -712,13 +664,11 @@ export class DelegationCoordinator {
     return platform;
   }
 
-  /** Spread so an unset command leaves the field absent under exactOptionalPropertyTypes. */
   #command(): { readonly command?: readonly string[] } {
     const command = this.options.command?.();
     return command === undefined ? {} : { command };
   }
 
-  /** Spread like `#command`, so an unset level stays absent rather than explicitly undefined. */
   #effort(): { readonly effort?: EffortLevel } {
     const effort = this.options.effort?.();
     return effort === undefined ? {} : { effort };

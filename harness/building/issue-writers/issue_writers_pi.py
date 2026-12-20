@@ -1,4 +1,3 @@
-"""Native Pi draft identity and deterministic publishing adapter."""
 from __future__ import annotations
 
 import json

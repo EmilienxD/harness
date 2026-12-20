@@ -2,12 +2,10 @@ import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { stripFrontmatter } from "@earendil-works/pi-coding-agent";
 
-/** Load only resources resolved by Pi, without rediscovering skills or dispatching commands. */
 export default function (pi: any): void {
   pi.on("input", async (event: any) => {
     const text: string = event.text;
     const excluded: [number, number][] = [];
-    // Closing fences may be longer than their opener. An unclosed fence protects the rest of the input.
     const lines = [...text.matchAll(/[^\n]*(?:\n|$)/g)];
     let fence: { start: number; character: string; length: number } | undefined;
     for (const line of lines) {
@@ -24,7 +22,6 @@ export default function (pi: any): void {
     for (const match of text.matchAll(/(`+)([^`]|(?!\1)`)*?\1/g)) excluded.push([match.index!, match.index! + match[0].length]);
     const protectedAt = (index: number) => excluded.some(([start, end]) => start <= index && index < end);
     const loaded = new Set<string>();
-    // Native expansion runs after input handlers; never expand or duplicate that first skill here.
     const leading = /^\/skill:([^\s]+)/.exec(text);
     if (leading) loaded.add(leading[1]!);
     for (const match of text.matchAll(/<skill\s+name="([^"]+)"\s+location="[^"]*">[\s\S]*?<\/skill>/g)) {

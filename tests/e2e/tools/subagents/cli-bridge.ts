@@ -88,11 +88,7 @@ function writeStatus(root: string | undefined, role: string, value: Record<strin
   if (!root) return;
   mkdirSync(root, { recursive: true });
   const content = `${JSON.stringify({ schemaVersion: 1, role, cwd: process.cwd(), ...value }, null, 2)}\n`;
-  // Interactive launches have both a provider bridge and an outer terminal driver.
-  // Only the outer driver can certify the whole launch ended; otherwise its late
-  // write can resurrect a deleted status while a resumed launch is still running.
   const interactive = ["interactive", "loop"].includes(process.env.HARNESS_EXECUTION_MODE ?? "");
   if (!provider || !interactive) writeFileSync(join(root, `${role}.json`), content, "utf8");
-  // Journeys with several launches of one role need every process's outcome.
   writeFileSync(join(root, `${role}-${process.pid}.json`), content, "utf8");
 }

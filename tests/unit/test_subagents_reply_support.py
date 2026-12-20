@@ -1,4 +1,3 @@
-"""Interactive prerequisites never provision provider resources."""
 import json
 from pathlib import Path
 
@@ -19,7 +18,6 @@ def project(tmp_path, monkeypatch):
 
 
 def install(root, provider):
-    """Stage installer-shaped payloads; the runtime must only read them."""
     base = root / {"claude": ".claude", "chatgpt": ".agents", "pi": ".pi"}[provider]
     if provider == "pi":
         package = base / "npm/node_modules/harness-pi-subagents"

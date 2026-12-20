@@ -1,4 +1,3 @@
-"""Clean-slate catalogue reconciliation with durable ownership receipts."""
 
 from __future__ import annotations
 
@@ -34,7 +33,6 @@ class InstallError(Exception):
 
 
 class UnownedFileError(InstallError):
-    """Installing would replace existing files no receipt accounts for."""
 
     def __init__(self, paths: Sequence[Path]):
         self.paths = tuple(paths)
@@ -44,7 +42,6 @@ class UnownedFileError(InstallError):
 
 
 class UnownedHostProductError(InstallError):
-    """Installing would take over host products no receipt accounts for."""
 
     def __init__(self, products: Sequence[str]):
         self.products = tuple(products)
@@ -82,7 +79,6 @@ class Target:
 
     def installation(self, store: ReceiptStore, *, create: bool = False) -> dict[str, Any]:
         if self.platform is Platform.PI and self.is_user:
-            # A project rooted at the agent directory has different payload paths.
             return store.installation(self.scope_root, self.platform.value, create, scope="user")
         return store.installation(self.scope_root, self.platform.value, create)
 
@@ -148,8 +144,6 @@ def _python_command() -> tuple[str, list[str]]:
     )
     failures = []
     for label, name, args in candidates:
-        # An override is one executable, not a shell command. Paths containing
-        # spaces are accepted without quoting in the environment variable.
         executable = name if Path(name).is_file() else shutil.which(name)
         if not executable:
             failures.append(f"{label}: executable not found")
@@ -190,8 +184,6 @@ def _substitute(value: Any, target: Target, python: tuple[str, list[str]] | None
                 raise InstallError("this package requires Python 3.11+")
             command = [python[0], *python[1]]
             if target.platform is Platform.CHATGPT and os.name == "nt":
-                # Codex parses the executable from the command string itself.
-                # Quoting this path prevents the hook from starting on Windows.
                 launcher = Path(python[0]).as_posix()
                 if any(char.isspace() for char in launcher):
                     raise InstallError(
@@ -261,12 +253,6 @@ def _prepare_actions(actions: list[HostAction]) -> list[PreparedAction]:
 
 
 def _prepare_rollback_actions(actions: list[HostAction]) -> list[PreparedAction | None]:
-    """Fetch undo artifacts for receipt actions without demanding success.
-
-    A receipt pins the artifact that was installed earlier, and a pinned release
-    can be withdrawn.  Being unable to restore that artifact narrows the undo we
-    can offer; it must never stop a removal or an upgrade from proceeding.
-    """
     prepared: list[PreparedAction | None] = []
     for action in actions:
         try:
@@ -292,7 +278,6 @@ class _FileSnapshot:
 
 
 class _LocalTransaction:
-    """Restore installer-owned local state if reconciliation does not commit."""
 
     def __init__(self, paths: set[Path], store: ReceiptStore, links: set[Path] | None = None):
         self._store = store
@@ -310,8 +295,6 @@ class _LocalTransaction:
         self._files = [
             _FileSnapshot(
                 path,
-                # A file beneath a managed directory link belongs to its target;
-                # the target is snapshotted separately under .agents.
                 path.read_bytes() if path.is_file() and not path.is_symlink()
                 and not any(parent.is_symlink() for parent in path.parents) else None,
                 stat.S_IMODE(path.stat().st_mode) if path.is_file() and not path.is_symlink()
@@ -329,8 +312,6 @@ class _LocalTransaction:
 
     def rollback(self) -> None:
         errors: list[str] = []
-        # Remove files before their directories, then restore directories and links
-        # before their children. This covers copy-to-link and link-to-copy switches.
         for snapshot in sorted(self._files, key=lambda item: len(item.path.parts), reverse=True):
             try:
                 if any(parent.is_symlink() for parent in snapshot.path.parents):
@@ -369,7 +350,6 @@ class _LocalTransaction:
 
 
 class CatalogueInstaller:
-    """Reconcile one target to a set of selected or retained root packages."""
 
     def __init__(
         self, available: dict[str, Tool], target: Target, store: ReceiptStore | None = None,
@@ -392,8 +372,6 @@ class CatalogueInstaller:
                 or self._has_shared_skill_links()
             ) else "copy"
         )
-        # None reconciles the whole catalogue (the explicit upgrade command).
-        # A set opts into preserving installed packages except named updates.
         self.update_packages: set[str] | None = None
         self._preserved: set[str] = set()
         self._pi_package_directory: tempfile.TemporaryDirectory | None = None
@@ -402,7 +380,6 @@ class CatalogueInstaller:
         self._upstream_staging: upstream_skills.Staging | None = None
 
     def _has_shared_skill_links(self) -> bool:
-        """Recover the shared layout when a checkout has no local skill receipts."""
         if self.target.platform is not Platform.CLAUDE:
             return False
         scope = "user" if self.target.is_user else "project"
@@ -444,7 +421,6 @@ class CatalogueInstaller:
         }
         while True:
             if self.target.platform is Platform.PI:
-                # Rebuild the full consumer chain, including constraint-promoted helpers.
                 while True:
                     consumers = {
                         name for name in self._preserved
@@ -468,8 +444,6 @@ class CatalogueInstaller:
                     ),
                     platform_support={self.target.platform: PlatformSupport(SupportStatus.SUPPORTED)},
                 )
-            # Promote only dependencies whose installed versions cannot satisfy
-            # the requirements of a newly installed or explicitly updated tool.
             pending = list(requested_names)
             visited: set[str] = set()
             required: set[str] = set()
@@ -647,8 +621,6 @@ class CatalogueInstaller:
                 if entry.endswith("/") or any(
                     character in str(relative.parent) for character in "*?[]"
                 ):
-                    # Directory rules and globbed parent paths need root-relative
-                    # matching; relocating them would change their meaning.
                     locations.setdefault(self.target.scope_root / ".gitignore", []).append(entry)
                 else:
                     path = self.target.scope_root / relative.parent / ".gitignore"
@@ -666,16 +638,10 @@ class CatalogueInstaller:
         return ignores
 
     def _gitignore_peers(self, name: str, path: Path, removed: set[str]) -> list[tuple[str, list[str]]]:
-        """Blocks sharing this `.gitignore` that also want a removed pattern.
-
-        `gitignore.apply` writes a pattern only into the first block that wants it,
-        so removing that block must hand the pattern to a remaining one.
-        """
         if not removed:
             return []
         installations = [self.installation]
         if not self.target.is_user:
-            # Every platform of one project shares its root `.gitignore`.
             root = str(self.target.scope_root.resolve())
             installations.extend(
                 installation
@@ -692,11 +658,8 @@ class CatalogueInstaller:
         ]
 
     def _validate_receipt_paths(self, packages: dict[str, Any]) -> None:
-        """Reject receipt paths that could make an operation touch elsewhere."""
         root = self.target.scope_root.resolve()
         for package, receipt in packages.items():
-            # Pi's user receipt follows its agent directory, while shared user
-            # data lives at home. Allow only declared workspace file paths there.
             workspace_paths = set()
             if self.target.platform is Platform.PI and self.target.is_user:
                 tool = self.available.get(package)
@@ -858,7 +821,6 @@ class CatalogueInstaller:
         return resolved, changes
 
     def _missing_host_actions(self, tool: Tool) -> list[HostAction]:
-        """List host products that are absent or differ from their catalogue pin."""
         return [
             action for action in tool.actions
             if not host_action_is_installed(action) or not host_action_is_current(action)
@@ -918,13 +880,11 @@ class CatalogueInstaller:
         return links
 
     def conflicts(self, requested_names: set[str]) -> list[Path]:
-        """List existing files an install would replace without owning them."""
 
         resolved, _ = self.plan(requested_names)
         return self._audit_destinations(resolved, set())
 
     def unowned_host_products(self, requested_names: set[str]) -> dict[str, list[str]]:
-        """Map each package to host products present that no receipt claims."""
 
         resolved, _ = self.plan(requested_names)
         return self._audit_host_products(resolved, set())
@@ -932,12 +892,6 @@ class CatalogueInstaller:
     def _audit_host_products(
         self, resolved: list[ResolvedPackage], adopted: set[str]
     ) -> dict[str, list[str]]:
-        """Report host products an install would take over without owning.
-
-        Only a package this installation has no receipt for can surprise us.
-        A product another installation already owns is shared on purpose, and
-        an upgrade keeps managing what its own receipt installed.
-        """
         packages = self.installation["packages"]
         found: dict[str, list[str]] = {}
         for item in resolved:
@@ -957,7 +911,6 @@ class CatalogueInstaller:
         return found
 
     def _audit_destinations(self, resolved: list[ResolvedPackage], approved: set[str]) -> list[Path]:
-        """Reject unsafe destinations and report the unowned files left to decide."""
 
         desired = {item.tool.name for item in resolved}
         packages = self.installation["packages"]
@@ -1388,8 +1341,6 @@ class CatalogueInstaller:
         for action in prepared:
             apply_host_action(action)
             if action.action.type == "vscode-extension":
-                # All projects/providers share this host product. Keep their
-                # recorded source aligned when a local build or release replaces it.
                 identity = action.action.data["extension_id"]
                 for installation in self.store.data["installations"].values():
                     peer = installation.get("packages", {}).get(tool.name)
@@ -1507,10 +1458,6 @@ class CatalogueInstaller:
                         try:
                             other_fragment = _substitute(raw, self.target, _python_command())
                         except InstallError:
-                            # A peer's receipt is already resolved and remains the
-                            # authoritative ownership record.  If its source can no
-                            # longer be substituted (for example, uv disappeared),
-                            # retain that receipt rather than making uninstall fail.
                             pass
                 if isinstance(other_fragment, dict) and other_fragment:
                     shared.append(other_fragment)
@@ -1518,9 +1465,6 @@ class CatalogueInstaller:
             if not fragment:
                 fragment = None
         if isinstance(fragment, dict) and fragment and self.target.settings_path.is_file():
-            # Leave the configuration file behind even once it holds nothing:
-            # an empty config reads as "no hooks configured", where a vanished
-            # one reads as a file the installer had no business deleting.
             _write_json(
                 self.target.settings_path,
                 self.target.adapter.unmerge_config(self.target.read_settings(), fragment),
@@ -1538,8 +1482,6 @@ class CatalogueInstaller:
             after = gitignore.remove(path.read_text(encoding="utf-8"), block)
             for peer_block, peer_patterns in self._gitignore_peers(name, path, set(patterns)):
                 after = gitignore.apply(after, peer_block, peer_patterns)
-            # Files the user created under an ignore, such as a local secret, outlive the
-            # package; dropping their ignore would expose them to the next `git add`.
             base = path.parent
             retained = [
                 pattern for pattern in patterns
@@ -1558,7 +1500,6 @@ def reconcile_targets(
     overwrite: Iterable[Path] = (),
     adopt: Iterable[str] = (),
 ) -> list[list[Change]]:
-    """Reconcile several targets as one local and host-level transaction."""
     if not requests:
         return []
     store = requests[0][0].store

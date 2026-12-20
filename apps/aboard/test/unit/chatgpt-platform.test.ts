@@ -36,7 +36,6 @@ test("Codex grants every new terminal, fork, and resume access to stable session
     const hooks = hookConfigurations(plan.args);
     assert.deepEqual(Object.keys(hooks).sort(), ["hooks.SessionEnd", "hooks.SessionStart", "hooks.Stop", "hooks.UserPromptSubmit"]);
     assert.match(hooks["hooks.SessionStart"]!, /matcher="startup\|resume\|fork"/u);
-    // Delivery confirmation must never hold up the user's own prompt.
     assert.match(hooks["hooks.UserPromptSubmit"]!, /prompt-submit/u);
     assert.match(hooks["hooks.UserPromptSubmit"]!, /async=true/u);
     assert.ok(hooks["hooks.SessionStart"]!.includes(
@@ -582,8 +581,6 @@ test("an isolated ChatGPT worker denies writes to the original checkout without 
   });
   const profile = plan.args.find((argument) => argument.startsWith("permissions.aboard-worktree=")) ?? "";
 
-  // Codex takes native separators inside the path but needs the portable `/**`
-  // suffix for a read subtree, and a POSIX checkout must keep its own separators.
   assert.ok(profile.includes(`${JSON.stringify("C:\\project/**")}="read"`));
   for (const metadata of ["C:\\project\\.git\\worktrees\\work", "C:\\project\\.git\\objects"]) {
     assert.ok(profile.includes(`${JSON.stringify(metadata)}=true`), metadata);
@@ -651,14 +648,11 @@ test("a browser-required ChatGPT launch no longer needs its backend declared", a
   assert.equal(plan.chromeRequired, true);
   assert.match(plan.args.at(-1) ?? "", /^\$address-this /u);
   await platform.preflight(plan);
-  // The worker is told to skip the step when it has no browser tool, so a
-  // missing Codex backend declaration must not hold up its launch.
   assert.deepEqual(required, []);
 
   const resumed = platform.planSessionResume({ ...address, sessionId: actual, prompt: "Continue", chrome: true });
   assert.equal(resumed.chromeRequired, true);
   assert.equal(resumed.args.at(-1), "Continue");
-  // The resume message must not replace the frozen task the reground hook restores.
   assert.equal(resumed.task, undefined);
   assert.equal(resumed.args.includes('web_search="disabled"'), true);
   assert.equal(resumed.args.filter((argument) => argument.startsWith("$address-this")).length, 0);
@@ -692,8 +686,6 @@ test("a Chrome-required ChatGPT launch survives a backend probe that would refus
   const platform = chatGpt({ browserProbe: { require: async () => { throw new Error("chrome is not declared"); } } });
   const plan = platform.planLaunch({ ...address, prompt: "Address the issue.", chrome: true });
 
-  // Backend enforcement is retained but disabled, so a refusing probe is never
-  // consulted and cannot block the worker.
   await platform.preflight(plan);
   assert.throws(
     () => platform.planLaunch({ agentId, sessionId: provisional, agentType: "interactive", shell: "powershell", configuration: { shape: "default" }, prompt: "Hello.", chrome: true }),

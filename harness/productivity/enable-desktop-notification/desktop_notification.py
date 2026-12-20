@@ -1,4 +1,3 @@
-"""Native desktop notifications using operating-system tools (no Python dependencies)."""
 
 import base64
 import json
@@ -7,8 +6,6 @@ import subprocess
 import sys
 
 
-# Use a stable per-user identity so Windows can expose notification preferences.
-# No activation action is needed: these notifications only display text.
 _WINDOWS_SCRIPT = r'''
 $ErrorActionPreference = 'Stop'
 try {
@@ -48,7 +45,6 @@ def _backend():
 
 
 def backend_available() -> bool:
-    """Whether this platform has its native notification executable installed."""
     try:
         _backend()
     except RuntimeError:
@@ -57,13 +53,11 @@ def backend_available() -> bool:
 
 
 def send_notification(title: str, body: str) -> None:
-    """Submit a notification, raising RuntimeError when delivery fails."""
     executable = _backend()
     kwargs = dict(check=True, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=8)
     if sys.platform == 'win32':
         script = base64.b64encode(_WINDOWS_SCRIPT.encode('utf-16-le')).decode('ascii')
         args = [executable, '-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', script]
-        # ASCII JSON avoids Windows PowerShell console encoding differences.
         kwargs.update(input=json.dumps({'title': title, 'body': body}, ensure_ascii=True), creationflags=0x08000000)
     elif sys.platform == 'darwin':
         args = [executable, '-e', _MAC_SCRIPT, '--', title, body]

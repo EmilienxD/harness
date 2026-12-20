@@ -1,4 +1,3 @@
-"""Command-line interface for local web search and page fetching."""
 
 from __future__ import annotations
 
@@ -8,7 +7,6 @@ import re
 import sys
 import time
 
-# Pages up to this size print whole; longer ones print this much and save the rest.
 INLINE_CHARS = 10_000
 OUTLINE_LIMIT = 40
 SAVED_PAGE_TTL = 24 * 3600
@@ -69,7 +67,6 @@ def _save(url: str, text: str) -> str:
 
 
 def _outline(lines: list[str], start: int) -> list[str]:
-    """Markdown headings from line ``start`` on, with their 1-based line numbers."""
     headings = []
     fence = None
     for number, line in enumerate(lines, 1):
@@ -81,7 +78,6 @@ def _outline(lines: list[str], start: int) -> list[str]:
                 fence = None
             continue
         if fence is None and number > start and re.match(r"#{1,6} \S", line):
-            # Heading anchors and permalinks only add URLs to the outline.
             heading = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line).replace("¶", "").strip()
             headings.append(f"  {number}: {heading}")
     if len(headings) > OUTLINE_LIMIT:
@@ -115,7 +111,6 @@ def _run_fetch(args: argparse.Namespace) -> int:
             body += "\n\n[Truncated. Read the full text for the rest.]"
     print("\n".join(header) + "\n\n" + body, flush=True)
     if page.status is not None and page.status >= 400:
-        # The error page is printed above: it often explains the failure.
         print(f"error: HTTP {page.status}", file=sys.stderr)
         return 1
     return 0
@@ -123,7 +118,6 @@ def _run_fetch(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
-        # Agents read UTF-8; Windows pipes otherwise use the legacy code page.
         stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args(argv)
     from web_toolkit.browser import BrowserError

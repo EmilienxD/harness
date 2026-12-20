@@ -78,7 +78,6 @@ async function verify(project: string, plan: Step[], completed: number, context:
   if (step.name === "shell-write-authorized") assert.equal((await readFile(join(project, "blocked.txt"), "utf8")).trim(), "after");
   if (step.name === "native-write-authorized") assert.equal(await readFile(join(project, "blocked-native.txt"), "utf8"), "after\n");
   if (step.name === "native-read-authorizes-write") assert.equal(await readFile(join(project, "native-read.txt"), "utf8"), "after\n");
-  // Resource identities carried by hook feedback, independent of instruction wording.
   if (step.guidance) assert.ok(JSON.stringify(context).includes(step.guidance), `missing guidance resource at ${step.name}`);
 }
 
@@ -113,7 +112,6 @@ export async function runSharedLocalGuards(provider: "claude" | "chatgpt", child
   const plan = steps(provider, childTools);
   const installed = childTools ? [...packages, "command-guard", "no-new-documents", "prefer-fewer-comments"] : packages;
   try {
-    // Reuse the allowlisted, external installer workspace; no Pi CLI is launched here.
     const workspace = await preparePiWorkspace(root, "http://127.0.0.1:1/v1", "unused-fixture-key");
     const project = workspace.projectRoot;
     await stage(workspace, provider);
@@ -173,7 +171,6 @@ export async function runSharedLocalGuards(provider: "claude" | "chatgpt", child
         }
         const step = plan[completed];
         if (!step) return { scenario: "shared-path-guards", checkpoint: "complete", output: { type: "message", id: "msg_shared_done", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Fixture complete.", annotations: [] }] } };
-        // A protected second path must deny the entire patch, including its first path.
         const extra = step.path === "blocked-native.txt" ? "*** Add File: sibling.txt\n+after\n" : "";
         const args = step.tool === "write" ? `*** Begin Patch\n${extra}*** Add File: ${step.path}\n+${step.content!.trimEnd()}\n*** End Patch` : {
           cmd: step.command, ...(childTools ? { workdir: join(project, "sub") } : {}), yield_time_ms: 10_000, max_output_tokens: 12000,
@@ -187,7 +184,6 @@ export async function runSharedLocalGuards(provider: "claude" | "chatgpt", child
           type: "custom_tool_call", id: `ctc_${id}`, call_id: `call_${id}`, name: "apply_patch", status: "completed", input: String(args),
         } : { type: "function_call", id: `fc_${id}`, call_id: `call_${id}`, name: "exec_command", status: "completed", arguments: JSON.stringify(args) } };
       } });
-      // Codex reads files through its shell; the native Read check belongs to Claude and Pi.
       plan.splice(7, 2);
       const modelCatalog = join(root, "codex-models.json");
       await writeFile(modelCatalog, JSON.stringify({ models: [{ slug: "codex-e2e", display_name: "codex-e2e", description: null,

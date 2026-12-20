@@ -17,7 +17,6 @@ export interface WorkingTreeInspector {
   isClean(cwd: string): Promise<boolean>;
 }
 
-/** Thin adapter over the git boundary; the cwd is the worker's, not the host's. */
 export class GitWorkingTreeInspector implements WorkingTreeInspector {
   public constructor(private readonly client: (cwd: string) => GitClient = (cwd) => new ProcessGitClient(cwd)) {}
 
@@ -39,7 +38,6 @@ export interface WorkerLifecycleReconcilerOptions {
   readonly lease: WriteLease;
   readonly completions: WorkerCompletionSink;
   readonly workingTree: WorkingTreeInspector;
-  /** Observes the classified terminal outcome before the fleet row is retired. */
   readonly onFinished?: (session: AgentSession, result: WorkerResult) => void;
 }
 
@@ -70,8 +68,6 @@ export class WorkerLifecycleReconciler {
       if (exitCode !== 0) {
         return this.#finish(observation.agentId, failure("crashed", exitCode, observation.lastAssistantMessage));
       }
-      // Auto Run classifies repository acceptance after process settlement,
-      // including a successful HITL turn that deliberately leaves open edits.
       if (this.options.fleet.get(observation.agentId)?.autoRunRestricted !== true && this.options.lease.current()?.agentId === observation.agentId) {
         let clean = false;
         try {

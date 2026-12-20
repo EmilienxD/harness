@@ -1,4 +1,3 @@
-"""Behavior tests for the cross-platform command-guard hook."""
 
 import json
 import os
@@ -292,7 +291,6 @@ def test_installed_hook_uses_session_start_directory(tmp_path, platform, locatio
     other_policy = current / ".harness/guards/command-guard.toml"
     other_policy.parent.mkdir(parents=True)
     other_policy.write_text('version=1\n[[rules]]\nreason="current directory policy"\npatterns=["echo harmless"]\n', encoding="utf-8")
-    # Claude's hook process may follow its changing cwd. Codex's stays at launch cwd.
     environment = {**os.environ, "CLAUDE_PROJECT_DIR": str(project if platform == "claude" else current)}
     code, output, stderr = run_payload({
         "cwd": str(current), "tool_input": {"command": command, "cwd": str(current)},

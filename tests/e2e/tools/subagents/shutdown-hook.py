@@ -1,4 +1,3 @@
-"""Reproduce an automatic CLI that emits SessionEnd without a usable Stop."""
 from __future__ import annotations
 
 import json
@@ -12,7 +11,6 @@ from subagents_runtime.storage import connect
 payload = json.load(sys.stdin)
 automatic_child = bool(os.environ.get("HARNESS_REQUEST_ID")) and os.environ.get("HARNESS_EXECUTION_MODE") == "auto"
 event = payload.get("hook_event_name")
-# Exec integrations must recover the native result even when Stop is unavailable.
 if not (automatic_child and event == "Stop"):
     output = hooks.handle(payload, provider="chatgpt")
     if output is not None:

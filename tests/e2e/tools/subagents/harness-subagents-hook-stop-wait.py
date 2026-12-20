@@ -1,4 +1,3 @@
-"""Observe a real parent Stop wait while forwarding all runtime hook events."""
 import json
 import os
 import sys

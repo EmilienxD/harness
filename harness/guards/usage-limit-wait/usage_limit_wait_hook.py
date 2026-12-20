@@ -1,38 +1,4 @@
 #!/usr/bin/env python3
-"""
-Hook that sleeps through a subscription usage-limit reset.
-
-The installer passes `--claude` or `--chatgpt`, which selects the provider
-section below: how usage is read, where state lives, and what the user is
-called. Everything after the reading -- caching, the verdict, the wait, the
-notices -- is the same on both.
-
-Registered on the events that immediately precede a model request, which is
-the only useful place to stall: `UserPromptSubmit` and `PostToolBatch` on
-Claude Code, `UserPromptSubmit` and `PostToolUse` on ChatGPT.
-
-Neither product renders a hook's output until every hook on the event has
-finished. The process therefore sends a platform-native desktop notification
-itself immediately before sleeping; returning `systemMessage` there would
-leave the announcement buffered until the wait was already over.
-
-The waiter blocks -- literally `time.sleep` -- until the window resets,
-re-polling along the way so an early reset, a cancelled subscription, or a ban
-ends the wait promptly. The session then continues on its own instead of dying
-with "limit reached".
-
-Everything fails open. The hook is only meaningful for a subscription, so any
-sign of another credential path (API key, bearer gateway, Bedrock, Vertex,
-Foundry), a missing token, or an initially unreadable usage response means
-exit 0 immediately and let the product handle its own errors. Once a confirmed
-wait has begun, a transient read failure is not mistaken for a reset: the last
-announced reset remains authoritative until it arrives. It never blocks a tool
-call, never writes to the model's context, and never waits longer than
-`USAGE_LIMIT_WAIT_MAX_WAIT` (7 days: a reset further out than that means there
-is no subscription behind this session).
-
-Configuration is environment-only; see the README for the full table.
-"""
 from __future__ import annotations
 
 import json
@@ -54,51 +20,35 @@ from urllib import request as urlrequest
 CLAUDE = "claude"
 CHATGPT = "chatgpt"
 
-# Set from argv by `main`; every provider-specific branch reads it.
 PROVIDER = CLAUDE
 
-# What the user calls the thing that is out of usage, and what the desktop
-# notification claims to be.
 PRODUCT = {CLAUDE: "Claude", CHATGPT: "Codex"}
 NOTIFIER = {CLAUDE: "Claude Code", CHATGPT: "Codex"}
 
 FALSEY = ("", "0", "false", "no", "off")
 
-# Wait two minutes after the announced reset before resuming. This gives the
-# usage service time to apply the reset, avoiding a request that lands at the
-# wall and wastes a whole poll cycle.
 GRACE_SECONDS = 120.0
 
-# Never re-poll faster than this, even when the announced reset is already in
-# the past (which happens, and would otherwise spin on the network).
 MIN_SLEEP_SECONDS = 5.0
 
-# The CLI fallback spawns a whole `claude` process, so it polls far less often.
 CLI_MIN_POLL_SECONDS = 300.0
 
-# Below this, usage is nowhere near the wall and the cached reading can be old.
 RELAXED_PERCENT = 90.0
 ALERT_CACHE_TTL = 30.0
 
-# An exhausted reading stays briefly reusable so simultaneous sessions do not
-# all hit the usage endpoint at once.
 BLOCKED_CACHE_TTL = 15.0
 
-# A notice older than this is forgotten, so the throttle file cannot grow
-# without bound as sessions come and go.
 NOTICE_TTL = 86400.0
 
 DEFAULTS = {
     "THRESHOLD": 98.0,
     "WARN": RELAXED_PERCENT,
-    "MAX_WAIT": 604800.0,  # 7 days
+    "MAX_WAIT": 604800.0,
     "POLL": 60.0,
     "CACHE_TTL": 300.0,
     "NOTIFY_EVERY": 600.0,
 }
 
-# `kind` values as each provider spells them, mapped to what a human calls the
-# window. Claude reports all four; ChatGPT only ever reports the first two.
 WINDOW_LABELS = {
     "session": "5-hour",
     "weekly_all": "weekly",
@@ -113,9 +63,6 @@ class Verdict(NamedTuple):
     kind: str | None
 
 
-# What the user is told about, and why. `waiting` is the only state that
-# precedes an actual pause; the rest exist so the notice never promises a wait
-# the waiter is not going to perform.
 class Notice(NamedTuple):
     state: str
     kind: str | None
@@ -123,10 +70,8 @@ class Notice(NamedTuple):
     reset_at: float | None
 
 
-# configuration
 
 def provider_from_argv(argv: list[str]) -> str:
-    """The provider the installer wired this hook into."""
     for token in argv:
         if token == "--" + CHATGPT:
             return CHATGPT
@@ -140,12 +85,10 @@ def _env(name: str, default: str = "") -> str:
 
 
 def _on(name: str) -> bool:
-    """An opt-in flag: off unless explicitly turned on."""
     return _env(name).strip().lower() not in FALSEY
 
 
 def _off(name: str) -> bool:
-    """An opt-out flag: on unless explicitly turned off."""
     return _env(name).strip().lower() in FALSEY[1:]
 
 
@@ -176,15 +119,12 @@ def _write_json(path: Path, data: Any) -> None:
         temporary.write_text(json.dumps(data), encoding="utf-8")
         os.replace(temporary, path)
     except (OSError, ValueError):
-        # This is bookkeeping. Losing it costs a request or a repeated notice,
-        # never a session.
         try:
             temporary.unlink()
         except OSError:
             pass
 
 
-# where each provider keeps its state
 
 def claude_dir() -> Path:
     configured = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
@@ -200,17 +140,12 @@ def config_dir() -> Path:
     return codex_dir() if PROVIDER == CHATGPT else claude_dir()
 
 
-# Claude: credentials, then the usage endpoint, then the CLI
 
-# Environment variables that each mean "this session is not billed to a Claude
-# subscription". A subscription session sets none of them.
 API_KEY_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 PROVIDER_ENV = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")
 
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 
-# Verified against a live subscription session. `anthropic-beta` is what makes
-# the endpoint accept an OAuth bearer token instead of an API key.
 USAGE_HEADERS = {
     "Accept": "application/json, text/plain, */*",
     "Content-Type": "application/json",
@@ -220,13 +155,6 @@ USAGE_HEADERS = {
 
 
 def third_party_session() -> bool:
-    """True when this session is billed to anything other than a subscription.
-
-    An API key or auth token counts whenever it is set to a non-empty value;
-    the provider switches are read as booleans, so `CLAUDE_CODE_USE_VERTEX=0`
-    is correctly read as "not on Vertex". ChatGPT has no equivalent: Codex owns
-    its own credentials and the reader below simply fails to read anything.
-    """
     if PROVIDER != CLAUDE:
         return False
     if any(os.environ.get(name, "").strip() for name in API_KEY_ENV):
@@ -235,11 +163,6 @@ def third_party_session() -> bool:
 
 
 def access_token() -> str | None:
-    """The subscription's OAuth access token, or None if there isn't one.
-
-    Read fresh on every call: Claude Code rotates this file, and a wait can
-    outlive the token that was current when it started.
-    """
     data = _read_json(claude_dir() / ".credentials.json") or {}
     oauth = data.get("claudeAiOauth")
     if isinstance(oauth, dict):
@@ -250,7 +173,6 @@ def access_token() -> str | None:
 
 
 def _keychain_token() -> str | None:
-    """macOS keeps the credentials in the Keychain, not in a file."""
     if sys.platform != "darwin":
         return None
     try:
@@ -272,7 +194,6 @@ def _keychain_token() -> str | None:
 
 
 def fetch_claude_usage(token: str) -> dict[str, Any] | None:
-    """The raw usage payload, or None on any failure at all."""
     headers = dict(USAGE_HEADERS, Authorization="Bearer " + token)
     try:
         with urlrequest.urlopen(urlrequest.Request(USAGE_URL, headers=headers), timeout=10) as response:
@@ -300,12 +221,6 @@ def _iso_to_epoch(value: Any) -> float | None:
 
 
 def snapshot_from_api(payload: dict[str, Any]) -> dict[str, Any] | None:
-    """Normalize a usage payload into the shape the rest of the hook speaks.
-
-    `limits[]` is the modern list and covers every window the account has;
-    the older `five_hour`/`seven_day` objects are the fallback, mapped onto the
-    same `kind` names so `USAGE_LIMIT_WAIT_IGNORE` means one thing.
-    """
     windows = []
     for entry in payload.get("limits") or []:
         if not isinstance(entry, dict):
@@ -332,7 +247,6 @@ def snapshot_from_api(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _credits_from_api(payload: dict[str, Any]) -> dict[str, bool] | None:
-    """Pay-as-you-go state, or None when the payload doesn't say."""
     extra = payload.get("extra_usage")
     if not isinstance(extra, dict):
         return None
@@ -342,11 +256,6 @@ def _credits_from_api(payload: dict[str, Any]) -> dict[str, bool] | None:
     }
 
 
-# `claude -p /usage` renders one line per window. The separator between the
-# percentage and the reset is a non-ASCII bullet, so match anything non-word.
-# The clock is rendered for humans, which means a whole hour drops its minutes
-# ("resets Aug 16, 4am", not "4:00am"), and the `Current ...:` prefix is what
-# keeps the percentages further down the report from matching.
 CLI_SUBSCRIPTION = re.compile(r"using your subscription", re.IGNORECASE)
 CLI_WINDOW = re.compile(
     r"Current\s+(session|week)[^:]*:\s*(\d+(?:\.\d+)?)\s*%\s*used"
@@ -357,12 +266,6 @@ CLI_KINDS = {"session": "session", "week": "weekly_all"}
 
 
 def _cli_reset_epoch(month: str, day: str, hour: str, minute: str | None, meridiem: str, now: float) -> float | None:
-    """`Aug 16, 3:59am` -> epoch.
-
-    The CLI prints the user's local time and omits the year, so the year is
-    whichever one puts the reset in the future -- a reset printed in December
-    and read in January belongs to the new year.
-    """
     stamp = "%s %s %s:%s%s" % (month, day, hour, minute or "00", meridiem.lower())
     for year in (datetime.fromtimestamp(now).year, datetime.fromtimestamp(now).year + 1):
         try:
@@ -376,7 +279,6 @@ def _cli_reset_epoch(month: str, day: str, hour: str, minute: str | None, meridi
 
 
 def snapshot_from_cli(text: str, now: float | None = None) -> dict[str, Any] | None:
-    """Parse `claude -p /usage` output, or None if it isn't a subscription."""
     now = time.time() if now is None else now
     if not text or not CLI_SUBSCRIPTION.search(text):
         return None
@@ -393,26 +295,15 @@ def snapshot_from_cli(text: str, now: float | None = None) -> dict[str, Any] | N
         })
     if not windows:
         return None
-    # The CLI says nothing about pay-as-you-go credits; unknown, not absent.
     return {"source": "cli", "windows": windows, "credits": None}
 
 
 def read_usage_via_cli(now: float | None = None) -> dict[str, Any] | None:
-    """Ask the CLI itself, for when the undocumented endpoint stops answering.
-
-    The nested session fires `UserPromptSubmit` hooks -- this very hook -- so
-    the child is spawned with the kill switch set. Without that, the hook waits
-    on itself.
-    """
     if _off("FALLBACK"):
         return None
     executable = shutil.which("claude")
     if not executable:
         return None
-    # `USAGE_LIMIT_WAIT_DISABLE` is the recursion guard. The MSYS pair is for
-    # Git Bash and friends, which rewrite an argument that looks like a POSIX
-    # path before the native program sees it -- `/usage` arrives as
-    # `C:/Program Files/Git/usage` and the command fails.
     child_env = dict(
         os.environ,
         USAGE_LIMIT_WAIT_DISABLE="1",
@@ -444,11 +335,6 @@ def read_claude_snapshot(now: float) -> dict[str, Any] | None:
     return snapshot
 
 
-# ChatGPT: usage through Codex's local app-server
-#
-# Reading through the app-server protocol leaves Codex responsible for
-# credential storage, token refresh, workspace selection, and the private
-# ChatGPT endpoint. The hook never reads or redeems reset tickets.
 
 APP_SERVER_TIMEOUT = 20.0
 
@@ -503,7 +389,6 @@ def _read_response(
 
 
 def fetch_chatgpt_usage() -> dict[str, Any] | None:
-    """Read rate limits through Codex without handling its credentials here."""
     executable = shutil.which("codex")
     if not executable:
         return None
@@ -622,21 +507,12 @@ def read_chatgpt_snapshot(now: float) -> dict[str, Any] | None:
     return snapshot_from_app_server(payload) if payload is not None else None
 
 
-# cache
 
 def cache_path() -> Path:
-    # Usage is per-account, not per-project, so the cache is global even when
-    # the hook itself was installed into one project's config directory.
     return config_dir() / ".usage-limit-wait.cache.json"
 
 
 def cache_ttl(snapshot: dict[str, Any] | None) -> float:
-    """How long a reading stays usable, scaled by how close the wall is.
-
-    A failed reading is cached too: a session on an API key or a logged-out
-    machine would otherwise pay a network round trip on every single prompt
-    and tool batch, forever, to learn the same nothing.
-    """
     base = _number("CACHE_TTL")
     if snapshot is None:
         return base
@@ -682,11 +558,6 @@ def write_cache(snapshot: dict[str, Any] | None, now: float) -> None:
 
 
 def read_usage(force: bool = False, now: float | None = None) -> dict[str, Any] | None:
-    """The current snapshot, from cache when it is fresh enough.
-
-    Returns None when usage can't be read at all, which the caller treats as
-    "not our business" rather than as an error.
-    """
     now = time.time() if now is None else now
     if not force:
         cached = read_cache(now)
@@ -702,24 +573,14 @@ def read_usage(force: bool = False, now: float | None = None) -> dict[str, Any] 
     return snapshot
 
 
-# decision
 
 def evaluate(snapshot: dict[str, Any] | None) -> Verdict:
-    """Is the account blocked right now, and when does that end?
-
-    `reset_at` is the *earliest* reset among the exhausted windows. When more
-    than one window is exhausted that isn't the moment work resumes, but the
-    caller re-evaluates after every sleep, so the wait extends itself and picks
-    up early resets for free.
-    """
     if snapshot is None:
         return Verdict(False, None, None)
 
     if _on("USE_CREDITS"):
         credits = snapshot.get("credits")
         if isinstance(credits, dict) and credits.get("enabled") and not credits.get("exhausted"):
-            # The user would rather pay than wait, and there is something to
-            # pay with: the session keeps working on credits.
             return Verdict(False, None, None)
 
     ignored = _ignored_kinds()
@@ -740,18 +601,12 @@ def evaluate(snapshot: dict[str, Any] | None) -> Verdict:
 
     datable = [window for window in blocked if isinstance(window.get("resets_at"), (int, float))]
     if not datable:
-        # Exhausted with no announced reset: nothing to wait for.
         return Verdict(True, None, blocked[0].get("kind"))
     soonest = min(datable, key=lambda window: window["resets_at"])
     return Verdict(True, soonest["resets_at"], soonest.get("kind"))
 
 
 def poll_interval(snapshot: dict[str, Any] | None) -> float:
-    """How long to go between re-checks while waiting.
-
-    Never below `MIN_SLEEP_SECONDS`, whatever the configuration says: a poll
-    interval of zero would turn the wait into a spin on the network.
-    """
     poll = max(_number("POLL"), MIN_SLEEP_SECONDS)
     if snapshot is not None and snapshot.get("source") == "cli":
         return max(poll, CLI_MIN_POLL_SECONDS)
@@ -764,14 +619,6 @@ def wait_for_reset(
     sleep: Callable[[float], None] = time.sleep,
     refresh: Callable[[], dict[str, Any] | None] | None = None,
 ) -> tuple[float, str | None]:
-    """Block until the exhausted window resets. Returns (seconds, kind).
-
-    Stops early -- and always exits 0 -- on anything unexpected: a reset
-    further out than the cap (which means this is not a subscription any more)
-    or the cap itself. A read failure during a confirmed wait keeps the last
-    valid verdict until its announced reset; rate-limited usage endpoints and
-    the CLI fallback can both become temporarily unreadable at the wall.
-    """
     refresh = refresh or (lambda: read_usage(force=True, now=now()))
     started = now()
     deadline = started + _number("MAX_WAIT")
@@ -787,17 +634,10 @@ def wait_for_reset(
         remaining = deadline - now()
         if remaining <= 0:
             break
-        # Sleep to the announced reset, but never past one poll: providers hand
-        # out early resets, and a subscription can end mid-wait. The floor keeps
-        # an already-past reset from spinning on the network.
         until_reset = max(verdict.reset_at + GRACE_SECONDS - now(), MIN_SLEEP_SECONDS)
         sleep(min(until_reset, poll_interval(snapshot), remaining))
         refreshed = refresh()
         if refreshed is None:
-            # An exhausted account can make the usage reader temporarily
-            # unreadable. Absence of a reading is not evidence that usage
-            # dropped. Keep the last valid verdict until the reset it
-            # announced, then fail open if it still cannot be verified.
             if now() < verdict.reset_at + GRACE_SECONDS:
                 continue
             break
@@ -821,7 +661,6 @@ def wait_for_reset(
 
 @contextmanager
 def exclusive_wait_lock() -> Iterator[None]:
-    """Serialize parallel ChatGPT PostToolUse waiters; OS locks vanish on exit."""
     path = config_dir() / ".usage-limit-wait.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:
@@ -855,16 +694,8 @@ def exclusive_wait_lock() -> Iterator[None]:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
-# telling the user
 
 def assess(snapshot: dict[str, Any] | None, now: float) -> Notice | None:
-    """What the user should be told right now, or None for "nothing".
-
-    This deliberately re-derives the waiter's decision through `evaluate` so a
-    notice can never announce a pause that is not going to happen: an exhausted
-    window with no announced reset, or one that resets past the cap, produces a
-    notice saying exactly that.
-    """
     if snapshot is None:
         return None
     ignored = _ignored_kinds()
@@ -892,7 +723,6 @@ def assess(snapshot: dict[str, Any] | None, now: float) -> Notice | None:
 
     if snapshot.get("ordinary_usage_allowed") is True:
         return Notice("warn", peak.get("kind"), peak["percent"], peak.get("resets_at"))
-    # The only remaining way past `evaluate` at this level is the credits opt-out.
     return Notice("credits", window.get("kind"), window["percent"], window.get("resets_at"))
 
 
@@ -901,7 +731,6 @@ def _clock(epoch: float) -> str:
 
 
 def notice_text(notice: Notice, now: float) -> str:
-    """The one line the user sees, in their own terms: window, wall, clock."""
     product = PRODUCT[PROVIDER]
     kind_label = WINDOW_LABELS.get(notice.kind, notice.kind) if notice.kind else "usage"
     window = "%s window is %d%% used" % (kind_label, round(notice.percent))
@@ -945,12 +774,6 @@ def notices_path() -> Path:
 
 
 def announce_once(key: str, session_id: str, now: float, interval: float) -> bool:
-    """True when this notice has not been shown recently in this session.
-
-    Without this the warning would reappear after every prompt and every tool
-    batch, which is the noise this hook exists to avoid. State is per session,
-    so a second session in another project still gets told once.
-    """
     stored = _read_json(notices_path()) or {}
     sessions = stored.get("sessions")
     sessions = sessions if isinstance(sessions, dict) else {}
@@ -969,13 +792,6 @@ def announce_once(key: str, session_id: str, now: float, interval: float) -> boo
 
 
 def desktop_notification(title: str, body: str) -> bool:
-    """Ask the host OS to show a notification, independently of the product.
-
-    This call must finish before the wait starts: both products buffer hook
-    output until the process exits, but an OS notification is an immediate
-    side effect. Every backend is best-effort and bounded so a broken desktop
-    notifier can never hold up the session.
-    """
     if _off("OS_NOTIFICATION"):
         return False
 
@@ -994,9 +810,6 @@ def desktop_notification(title: str, body: str) -> bool:
     elif sys.platform == "win32":
         executable = shutil.which("powershell.exe") or shutil.which("powershell")
         if executable:
-            # Keep user-controlled text out of the PowerShell program. The
-            # fixed script reads it from the child environment and XML-escapes
-            # it before handing the toast to Windows Runtime.
             script = (
                 "$ErrorActionPreference='Stop';"
                 "[Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,"
@@ -1039,7 +852,6 @@ def desktop_notification(title: str, body: str) -> bool:
     return result.returncode == 0
 
 
-# entry point
 
 def format_duration(seconds: float | int) -> str:
     seconds = int(seconds)
@@ -1053,7 +865,6 @@ def format_duration(seconds: float | int) -> str:
 
 
 def run(session_id: str = "", now: float | None = None) -> dict[str, str] | None:
-    """Report a warning, or notify and wait when a limit is exhausted."""
     now = time.time() if now is None else now
     snapshot = read_usage(now=now)
     notice = assess(snapshot, now)
@@ -1068,8 +879,6 @@ def run(session_id: str = "", now: float | None = None) -> dict[str, str] | None
 
     notifier = NOTIFIER[PROVIDER]
     if PROVIDER == CHATGPT:
-        # ChatGPT fires this hook once per parallel tool call, so the waiters
-        # queue behind one lock and re-check before committing to a wait.
         with exclusive_wait_lock():
             snapshot = read_usage(force=True)
             current = time.time()
@@ -1096,7 +905,6 @@ def run(session_id: str = "", now: float | None = None) -> dict[str, str] | None
 
 
 def hook_input() -> dict[str, Any]:
-    """The event payload, or an empty one -- it is never worth failing over."""
     try:
         raw = sys.stdin.read()
     except (OSError, ValueError):
@@ -1116,20 +924,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if _on("DISABLE") or third_party_session():
             return 0
-        # Version 1.1.0 briefly installed a parallel notifier entry. Keep an
-        # updated script harmless when somebody replaces it by hand without
-        # also removing that old settings entry; the --wait/default process
-        # performs both jobs now.
         if "--notify" in argv:
             return 0
         payload = run(str(event.get("session_id") or ""))
     except Exception:
-        # A hook that fails must never take the session with it.
         return 0
     if payload:
-        # `systemMessage` goes to the user only. Plain stdout would land in the
-        # model's context on UserPromptSubmit, which is the one thing this hook
-        # promises not to do.
         print(json.dumps(payload))
     return 0
 

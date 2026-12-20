@@ -1,5 +1,3 @@
-// node tests/unit/statusline_host.mjs <installed Pi package directory>
-// Real Pi loader/session binding and TUI, with a controllable footer data provider.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -126,7 +124,6 @@ try {
   assert.deepEqual(component.render(43).map(strip), [
     "demo (long-feature-branch)", "anthropic other-model off  125k/200k/256k",
   ]);
-  // A location wider than the terminal must not evict fitting second-row details.
   branch = "proto/complete-analysis-with-a-very-long-branch-name";
   for (const [width, details] of [
     [45, "anthropic other-model off  125k/200k/256k"],

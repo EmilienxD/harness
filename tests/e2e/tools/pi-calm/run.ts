@@ -17,7 +17,7 @@ async function piPackageRoot(): Promise<string> {
     try {
       const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
       if (manifest.name === "@earendil-works/pi-coding-agent") return root;
-    } catch { /* ascend from the CLI entry to its package */ }
+    } catch {  }
     const parent = dirname(root);
     if (parent === root) throw new Error("Calm rendering checks require Pi's installed npm SDK");
     root = parent;

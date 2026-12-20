@@ -1,14 +1,3 @@
-"""One shared headless Chrome per machine, started on demand and closed when idle.
-
-The first command that needs a browser starts a detached keeper process (see
-``keeper``), which launches Chrome with a dedicated profile and an ephemeral
-DevTools port and closes it once idle.  Every command attaches over the Chrome
-DevTools Protocol, works in its own tab, and closes that tab.
-
-Automation stays minimal on purpose: no automation flags, no ``Runtime.enable``,
-and a user agent without the "HeadlessChrome" token.  Search engines block
-browsers that show any of these signals.
-"""
 
 from __future__ import annotations
 
@@ -37,7 +26,7 @@ class BrowserError(Exception):
 
 
 class BrowserClosed(BrowserError):
-    """The browser went away mid-operation; nothing in the tab can be retried."""
+    pass
 
 
 def state_dir() -> Path:
@@ -86,7 +75,6 @@ def find_executable() -> str:
 
 def _major_version(executable: str) -> int | None:
     path = Path(executable)
-    # Windows installs keep the full version as a directory beside the executable.
     versions = [entry.name for entry in path.parent.iterdir() if re.fullmatch(r"\d+(\.\d+){3}", entry.name)]
     if not versions and os.name != "nt":
         try:
@@ -113,7 +101,6 @@ def _chrome_arguments(executable: str) -> list[str]:
     arguments = [
         executable,
         "--headless=new",
-        # Chrome's process sandbox cannot start inside agent sandboxes such as Codex's.
         "--no-sandbox",
         "--remote-debugging-port=0",
         f"--user-data-dir={_profile()}",
@@ -133,7 +120,6 @@ def _chrome_arguments(executable: str) -> list[str]:
 
 
 def _spawn_keeper(executable: str) -> None:
-    # The base interpreter keeps the tool's environment unlocked while Chrome runs.
     interpreter = getattr(sys, "_base_executable", None) or sys.executable
     command = [interpreter, "-I", keeper.__file__, str(state_dir()), json.dumps(_chrome_arguments(executable))]
     options: dict[str, Any] = {
@@ -145,14 +131,12 @@ def _spawn_keeper(executable: str) -> None:
         return
     flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
     try:
-        # Outlive agent sandboxes that terminate a command's whole job on exit.
         subprocess.Popen(command, creationflags=flags | subprocess.CREATE_BREAKAWAY_FROM_JOB, **options)
     except OSError:
         subprocess.Popen(command, creationflags=flags, **options)
 
 
 def ensure() -> str:
-    """Return the shared browser's WebSocket URL, starting the browser if needed."""
     _touch()
     state = state_dir()
     if endpoint := keeper.endpoint(state):
@@ -175,7 +159,6 @@ def ensure() -> str:
 
 
 class Cdp:
-    """Request/response calls over one DevTools connection; events are ignored."""
 
     def __init__(self, websocket: ClientConnection):
         self._websocket = websocket
@@ -213,11 +196,9 @@ class Tab:
         self._session = session
 
     def navigate(self, url: str) -> str | None:
-        """Start loading ``url``; return Chrome's error text when it cannot."""
         return self._cdp.call("Page.navigate", self._session, url=url).get("errorText") or None
 
     def evaluate(self, expression: str) -> Any:
-        """Evaluate JavaScript and return its JSON value; None while the page is replaced."""
         try:
             result = self._cdp.call("Runtime.evaluate", self._session, expression=expression, returnByValue=True)
         except BrowserClosed:
@@ -231,7 +212,6 @@ class Tab:
 
 @contextmanager
 def tab() -> Iterator[Tab]:
-    """Open a background tab in the shared browser and close it afterwards."""
     try:
         connection = connect(ensure(), max_size=None, open_timeout=10, close_timeout=0.2)
     except (OSError, InvalidHandshake) as exc:

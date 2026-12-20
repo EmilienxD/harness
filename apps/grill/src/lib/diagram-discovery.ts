@@ -1,5 +1,4 @@
 export type DiagramTarget = { id: string; source: string; caption: string; host: HTMLElement };
-/** Discover only authored direct children; preserve the figure, caption, HTML and init_js DOM. */
 export function discoverDiagrams(root: HTMLElement): DiagramTarget[] {
   return Array.from(root.querySelectorAll<HTMLElement>("figure[data-grill-diagram]")).flatMap((figure) => {
     const pre = figure.querySelector<HTMLElement>(":scope > pre.mermaid");

@@ -10,12 +10,10 @@ from typing import Any
 import urllib.error
 import urllib.request
 
-# Enforced locally: a worker restriction must not depend on a bridge round trip.
 GUARD_ROUTE = "worker-guard"
 SUBAGENT_TOOLS: frozenset[str] = frozenset({"Agent", "spawn_agent"})
 UNREADABLE = "aboard cannot read the restriction list for this worker, so the call is blocked."
 
-# Opaque, path-free names avoid MSYS rewriting hook arguments on Windows.
 ROUTES: dict[str, str] = {
     "worker-post-compact": "/hooks/worker/post-compact",
     "worker-reground": "/hooks/worker/reground",
@@ -178,8 +176,6 @@ def stop_reminder(payload: dict[str, Any]) -> str | None:
 
 
 def main() -> int:
-    # Agent hook wire formats are UTF-8 regardless of the ambient Windows code
-    # page.
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
@@ -195,8 +191,6 @@ def main() -> int:
     payload: dict[str, Any] = payload_raw if isinstance(payload_raw, dict) else {}
 
     if route == "pi-runtime":
-        # Aboard owns delegated process lifecycle even when project extensions
-        # are untrusted or restricted. Reuse Harness's durable state core.
         from pathlib import Path
         from subagents_runtime import sessions
         from subagents_runtime.delegation import report_child_stop
@@ -223,8 +217,6 @@ def main() -> int:
         return 0
 
     if route == GUARD_ROUTE:
-        # Reporting routes may drop an event they cannot read; a restriction
-        # that cannot read its own event has to block instead.
         return guard(payload) if isinstance(payload_raw, dict) else deny(UNREADABLE)
     if not isinstance(payload_raw, dict):
         return 0
@@ -240,8 +232,6 @@ def main() -> int:
         if reminder is not None:
             print(json.dumps({"decision": "block", "reason": reminder}))
             return 0
-    # Runtime-assigned platforms report the canonical conversation id here;
-    # client-assigned platforms report the same id Aboard placed in the env.
     session_id = payload.get("session_id") or os.environ.get("ABOARD_SESSION_ID")
 
     body: dict[str, Any]
@@ -250,8 +240,6 @@ def main() -> int:
             return 0
         body = {"agentId": agent_id, "sessionId": session_id, "source": payload.get("source")}
     elif endpoint == "/hooks/prompt-submit":
-        # Every agent type reports this: it confirms that a prompt Aboard typed
-        # reached the provider, and one nobody is waiting on is ignored.
         if event != "UserPromptSubmit":
             return 0
         body = {"agentId": agent_id, "sessionId": session_id}

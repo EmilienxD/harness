@@ -1,4 +1,3 @@
-"""Invocation parsing, worktree blocking, and bounded issue preloading."""
 
 import importlib.util
 import io
@@ -62,7 +61,6 @@ def issue(number, *, body="", state="OPEN", parent=None, sub_issues=(), comments
 
 
 def fake_github(monkeypatch, issues, *, repo_failure=False):
-    """Answer gh calls from a fixed issue table; run git for real."""
     real = subprocess.run
     requested = []
 

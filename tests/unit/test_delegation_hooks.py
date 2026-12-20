@@ -14,8 +14,6 @@ from subagents_runtime import hooks, sessions
         (["--claude"], "claude"),
         (["--chatgpt"], "chatgpt"),
         ([], None),
-        # Anything that is not the flag is not a provider, including the bare
-        # word older settings used to pass.
         (["claude"], None),
         (["chatgpt"], None),
         (["--verbose"], None),
@@ -65,7 +63,6 @@ def test_stop_wait_keeps_saved_session_directory(tmp_path, monkeypatch, provider
     monkeypatch.delenv("HARNESS_EXECUTION_ID", raising=False)
     monkeypatch.chdir(project)
     hooks.handle({"session_id": "stable", "hook_event_name": "SessionStart", "cwd": str(project)}, provider)
-    # Saved identity remains authoritative even if the process directory changes later.
     monkeypatch.chdir(child)
     timeouts = []
     monkeypatch.setattr(loop, "is_implementer", lambda _: implementer)

@@ -116,7 +116,7 @@ def test_live_transcript_keeps_last_complete_measurement_and_unknown_window(tmp_
 
     usage = read_context_usage(transcript, "chatgpt")
 
-    assert usage.used_tokens == 0  # A genuine zero count is distinct from no measurement.
+    assert usage.used_tokens == 0
     assert usage.used_percentage is None
     assert usage.remaining_percentage is None
     assert read_context_usage(transcript, "chatgpt", context_window=200000).used_percentage == 0

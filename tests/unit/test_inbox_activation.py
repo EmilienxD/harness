@@ -31,7 +31,6 @@ def runtime(tmp_path, monkeypatch):
 @pytest.mark.parametrize("provider", IDENTITIES)
 def test_activation_creates_short_inbox_once_for_the_native_conversation(runtime, monkeypatch, capsys, provider):
     sessions.register_observed("parent", runtime, provider)
-    # A native conversation can have a different identity from its Harness launch.
     with sessions._connect() as connection:
         connection.execute("UPDATE sessions SET provider_session_id='native-parent' WHERE id='parent'")
     monkeypatch.setenv("HARNESS_PROVIDER", provider)

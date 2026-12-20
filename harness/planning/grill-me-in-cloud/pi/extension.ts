@@ -38,7 +38,7 @@ export default function (pi: any) {
       });
       if (!relay) {
         try { relay = new GrillRelay(pi, ctx, result.relay); relay.wake(); }
-        catch { /* Retry relay initialization on the next operation. */ }
+        catch {  }
       }
     }
     return result;
@@ -48,14 +48,12 @@ export default function (pi: any) {
     stop();
     if (active(ctx)) {
       try { await request("prepare", ctx); }
-      catch { /* Preparation retries before the next user turn. */ }
+      catch {  }
     }
   });
   pi.on("session_tree", (_event: any, ctx: any) => {
     stop();
     needsLocations = true;
-    // Pi persists the selected leaf on the next append. Pin it now so restart cannot restore
-    // the previous leaf and make an abandoned publication eligible for recovery again.
     if (ctx.sessionManager.getEntries().some((entry: any) => entry.type === "custom" && entry.customType === RECEIPT && entry.data?.sessionId === ctx.sessionManager.getSessionId())) {
       pi.appendEntry(RECEIPT, { phase: "branch", sessionId: ctx.sessionManager.getSessionId() });
     }
@@ -77,7 +75,6 @@ export default function (pi: any) {
   });
   pi.on("before_agent_start", async (event: any, ctx: any) => {
     if (event.messageType !== "user" || !active(ctx)) return;
-    // Prepared paths travel with the actual input, rather than a pending flag another extension can strand.
     if (source && typeof event.prompt === "string" && event.prompt.includes(source)) return;
     try {
       const result = await request("prepare", ctx, needsLocations);

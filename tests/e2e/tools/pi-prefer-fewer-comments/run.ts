@@ -98,8 +98,6 @@ export async function runPiCommentsStateJourney() {
     ],
   }) }));
   const fixture = await createPiFixture({ ...scenario, transition: (request) => {
-    // Each explicit user turn has its own closed scenario. Keep its entire call
-    // history; unrelated earlier turns do not become steps in this workflow.
     for (const route of [...continuing].reverse()) {
       const index = request.input.reduce((last, item, current) => item.role === "user" && JSON.stringify(item.content).includes(route.marker) ? current : last, -1);
       if (index >= 0) return route.scenario.transition({ ...request, input: request.input.slice(index) });
@@ -125,8 +123,6 @@ export async function runPiCommentsStateJourney() {
     ]);
     const counts = JSON.parse(await readFile(join(project, "counts.json"), "utf8"));
     assert.deepEqual({ ...counts, parallel: undefined }, { denied: true, parallel: undefined, secondFile: 2, unchanged: 1 });
-    // The separate edit reminder may race its own cooldown between siblings;
-    // comment cooldown and comment receipts must still be serialized exactly.
     assert.ok(counts.parallel.every((count: number) => count >= 1 && count <= 3));
     assert.ok(counts.parallel.reduce((total: number, count: number) => total + count, 0) >= 4);
     assert.equal(await readFile(join(project, "parallel.py"), "utf8"), comments + "value = 1\n");

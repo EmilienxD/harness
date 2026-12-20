@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""Native Claude Code and ChatGPT commit hook.
-
-Provider handlers select changed files, then stage, commit, and report.
-
-`--ai` is the one exception to "zero model calls": it makes <message>
-optional by generating one from the staged diff via a single, cheap
-Gemini call. That is a direct API call to a small model, not a Claude turn,
-so the session history is never re-sent.
-
-Any other prompt is let through untouched.
-"""
 from __future__ import annotations
 
 import errno
@@ -34,7 +23,6 @@ COMMIT_PATTERN = re.compile(
     r"(?<!\S)(?:[/$]commit|\[\$commit\]\([^\r\n]+\))(?=$|\s)(?:\s+(.*))?$", re.DOTALL
 )
 
-# Leading flags accepted before the commit message.
 DRY_FLAGS = {"--dry", "-n"}
 AI_FLAGS = {"--ai"}
 
@@ -44,13 +32,8 @@ class Flags(NamedTuple):
     use_ai: bool
 
 
-# Tools whose invocation means "this file was modified on disk".
-# Read/Grep/Glob are excluded: they touch nothing.
 WRITE_TOOLS = {"Edit", "MultiEdit", "Write", "NotebookEdit", "Update"}
 
-# Result of reading a transcript. Everything the dry run needs to explain
-# itself, including the paths that were deliberately discarded -- those are
-# the silent filters, and silent filters are what make a hook baffling.
 class WriteScan(NamedTuple):
     paths: list[str]
     outside: list[str]
@@ -62,14 +45,6 @@ class WriteScan(NamedTuple):
 
 
 def split_flags(rest: str) -> tuple[Flags, str]:
-    """
-    Peel recognised flags off the front of `/commit ...`, returning
-    (Flags, message). Flags must precede the message, otherwise a message
-    legitimately containing the word --dry would be misread as a flag.
-
-    With --ai the message is optional; whatever text follows becomes
-    steering guidance for the generator rather than the message itself.
-    """
     dry = use_ai = False
     while rest:
         stripped = rest.lstrip()
@@ -88,11 +63,6 @@ def split_flags(rest: str) -> tuple[Flags, str]:
 
 
 def _iter_transcript(transcript_path: str) -> Iterator[dict[str, Any]]:
-    """
-    Yield parsed records from a JSONL transcript, skipping anything
-    unparseable. Transcripts are appended to live, so the final line can
-    be a partial write; a bad line must never sink the whole commit.
-    """
     with open(transcript_path, "r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
             line = line.strip()
@@ -107,7 +77,6 @@ def _iter_transcript(transcript_path: str) -> Iterator[dict[str, Any]]:
 
 
 def _content_blocks(record: dict[str, Any]) -> list[dict[str, Any]]:
-    """Tool blocks live under message.content, which is a list or a bare string."""
     message = record.get("message")
     if not isinstance(message, dict):
         return []
@@ -115,51 +84,26 @@ def _content_blocks(record: dict[str, Any]) -> list[dict[str, Any]]:
     return content if isinstance(content, list) else []
 
 
-# Files changed by shell commands
-#
-# Claude edits files without the Edit/Write tools more often than it should: a
-# heredoc redirect, `sed -i`, an inline `python - <<'PY'` calling open(p, "w"),
-# a PowerShell Set-Content. Those changes are as committable as the tool-driven
-# ones, so their targets are read off the command string too. Without this a
-# session that mixed both stages only the tool writes -- the Bash-written files
-# are never handed to `git add` and quietly miss the commit. (`prefer-edit-tool`
-# nudges Claude out of the habit, but /commit cannot assume it is installed.)
-#
-# Where a write is recognisable but its target is not -- `git apply`, a path
-# held in a variable, a glob -- report unresolved evidence and stop automatic
-# commit rather than attributing unrelated changes.
 
 SHELL_TOOLS = {"Bash", "PowerShell"}
 
-# Redirect sinks that discard output instead of naming a file.
 NULL_SINKS = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty",
               "nul", "null", "$null", "con", "-"}
 
-# `> path` / `>> path`. The operator has to start a word, which is how shell
-# redirects are written and how the things that only look like one are ruled
-# out: `2>` and other fd captures, `&>`, and the `->`, `=>`, `<div>` that turn
-# up inside quoted source code.
 REDIRECT = re.compile(
     r"(?:^|(?<=\s))>>?\s*(?![&>|])(\"[^\"]*\"|'[^']*'|[^\s;&|)`<>]+)"
 )
 
-# `<<'PY'` ... `PY`: the body is data, so it is dropped before the command
-# itself is parsed. The literal paths inside it are still read (see below) --
-# an inline script writing a file is the whole point.
 HEREDOC_OPEN = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
 
-# Interpreter writes whose target is a literal in the source.
 QUOTED_TARGETS = [
-    # python: open("f", "w"), Path("f").write_text(...)
     re.compile(r"open\s*\(\s*(['\"])(?P<path>[^'\"]+)\1\s*,\s*['\"][rwaxbt+]*[wax+]"),
     re.compile(r"Path\s*\(\s*(['\"])(?P<path>[^'\"]+)\1\s*\)\s*\.\s*write_(?:text|bytes)"),
-    # node: fs.writeFileSync("f", ...), Bun.write("f", ...), Deno.writeTextFile("f", ...)
     re.compile(
         r"(?:writeFile|appendFile|createWriteStream|outputFile)(?:Sync)?"
         r"\s*\(\s*(['\"`])(?P<path>[^'\"`]+)\1"
     ),
     re.compile(r"(?:Bun\.write|Deno\.write\w*)\s*\(\s*(['\"`])(?P<path>[^'\"`]+)\1"),
-    # powershell / dd
     re.compile(
         r"\[(?:System\.)?IO\.File\]::(?:Write|Append)\w*\s*\(\s*(['\"])(?P<path>[^'\"]+)\1",
         re.IGNORECASE,
@@ -167,10 +111,6 @@ QUOTED_TARGETS = [
     re.compile(r"\bof=(?P<path>[^\s;&|)`]+)"),
 ]
 
-# "Something here wrote a file", used only to tell a write whose target we
-# failed to read from an ordinary command with no target to read. Kept
-# narrower than a nudge-hook's version would be: a false positive here stages
-# the whole repo, so a bare `.write(` is deliberately not on the list.
 WRITE_SIGNALS = re.compile(
     r"(?:^|[;&|(`\n{])\s*(?:sudo\s+)?(?:tee|patch|dd|truncate|mv|cp|rm|touch)\b"
     r"|\bgit\s+apply\b"
@@ -191,11 +131,7 @@ PS_WRITE_CMDLETS = {"set-content", "add-content", "out-file", "export-csv", "exp
 PS_PATH_FLAGS = {"-path", "-filepath", "-literalpath"}
 VALUE_FLAGS = {"-e", "-f", "--expression", "--file"}
 EXPRESSION_FLAG = re.compile(r"^-[A-Za-z]*[ef][A-Za-z]*$|^--(?:expression|file)=")
-# A target we can see but cannot name: $VAR, %VAR%, a glob.
 COMPUTED = re.compile(r"[$*?`]|%\w+%")
-# `cd sub && sed -i ... f`: a relative target in the command is relative to
-# somewhere this hook can't know, so it can't be resolved against the record's
-# cwd the way every other path is.
 CHANGES_DIR = re.compile(r"(?:^|[;&|(`\n{])\s*(?:cd|pushd|popd|Set-Location)\b", re.IGNORECASE)
 NUMERIC = re.compile(r"^[\d.]+$")
 WORD_CHAR = re.compile(r"\w")
@@ -210,7 +146,6 @@ def _clean_token(token: str) -> str:
 
 
 def _strip_heredocs(command: str) -> str:
-    """Drop heredoc bodies, keeping the header lines that carry the redirect."""
     kept, terminator = [], None
     for line in command.splitlines():
         if terminator is not None:
@@ -227,7 +162,6 @@ def _strip_heredocs(command: str) -> str:
 
 
 def _tokenize(segment: str) -> list[str]:
-    """Shell-ish tokens. posix=False keeps Windows backslashes intact."""
     try:
         tokens = shlex.split(segment, posix=False)
     except ValueError:
@@ -240,7 +174,6 @@ def _bare_operands(args: Sequence[str]) -> list[str]:
 
 
 def _in_place(args: Sequence[str]) -> bool:
-    """An -i flag anywhere: `-i`, `-i.bak`, `perl -pi -e`, `awk -i inplace`."""
     return any(
         arg == "--in-place" or arg == "inplace"
         or (arg.startswith("-") and not arg.startswith("--") and "i" in arg.lstrip("-"))
@@ -249,7 +182,6 @@ def _in_place(args: Sequence[str]) -> bool:
 
 
 def _editor_operands(name: str, args: Sequence[str]) -> list[str]:
-    """File operands of an in-place sed/perl/awk, script and flag values dropped."""
     value_flags = set(VALUE_FLAGS) | ({"-i", "-v"} if name in ("awk", "gawk") else set())
     operands, skip = [], False
     for arg in args:
@@ -260,15 +192,12 @@ def _editor_operands(name: str, args: Sequence[str]) -> list[str]:
             skip = arg in value_flags
             continue
         operands.append(arg)
-    # Without an -e/-f flag the first bare operand is the inline script.
     if operands and not any(EXPRESSION_FLAG.match(a) for a in args):
         operands = operands[1:]
     return operands
 
 
 def _ps_operands(args: Sequence[str]) -> list[str]:
-    """The file a PowerShell write cmdlet targets: -Path, else the first
-    operand shaped like one (`-Encoding utf8` must not read as a path)."""
     named, take_next = [], False
     for arg in args:
         if take_next:
@@ -285,7 +214,6 @@ def _ps_operands(args: Sequence[str]) -> list[str]:
 
 
 def _operand_targets(shell: str) -> tuple[list[str], bool]:
-    """(paths, unreadable) for commands that name their target as an operand."""
     paths, unreadable = [], False
     for segment in SEGMENT_SPLIT.split(shell):
         tokens = _tokenize(segment)
@@ -302,33 +230,17 @@ def _operand_targets(shell: str) -> tuple[list[str], bool]:
             if _in_place(args):
                 paths += _editor_operands(name, args)
         elif name in ("mv", "cp", "rm", "touch"):
-            # Both ends of a move matter: the source is a deletion to stage,
-            # the destination a new file.
             paths += _bare_operands(args)
         elif name in PS_WRITE_CMDLETS:
             found = _ps_operands(args)
             paths += found
             unreadable = unreadable or not found
         elif name == "patch" or (name == "git" and args[:1] == ["apply"]):
-            # The paths live inside the diff, not the command line.
             unreadable = True
     return paths, unreadable
 
 
 def shell_write_targets(command: Any) -> tuple[list[str], bool]:
-    """
-    (paths, resolved) for one shell command, paths exactly as written.
-
-    Read off the string: redirect targets, `tee`/`mv`/`cp`/`rm`/`touch`
-    operands, the file operands of an in-place `sed`/`perl`/`awk`, and literal
-    paths inside inline python/node/PowerShell writes.
-
-    `resolved` is False when the command is recognisably a write but nothing
-    usable came out of it -- `git apply`, a target held in a variable, a glob
-    -- which tells the caller to stop instead of committing a subset. A
-    command mixing a literal target with a computed one also reads as
-    unresolved: the literal alone would be a silent partial answer.
-    """
     if not isinstance(command, str) or not command.strip():
         return [], True
 
@@ -338,8 +250,6 @@ def shell_write_targets(command: Any) -> tuple[list[str], bool]:
     for match in REDIRECT.finditer(shell):
         raw.append(_clean_token(match.group(1)))
 
-    # The inline-script patterns run against the full command: the write they
-    # are looking for is inside the heredoc body that was just stripped.
     for pattern in QUOTED_TARGETS:
         raw += [_clean_token(m.group("path")) for m in pattern.finditer(command)]
 
@@ -348,7 +258,6 @@ def shell_write_targets(command: Any) -> tuple[list[str], bool]:
         low = path.lower()
         if not path or path in seen or low in NULL_SINKS or low.startswith("/dev/"):
             continue
-        # `x >> 1` and `if a >= 5` from a heredoc'd script that survived.
         if NUMERIC.match(path) or not WORD_CHAR.search(path):
             continue
         if COMPUTED.search(path):
@@ -357,8 +266,6 @@ def shell_write_targets(command: Any) -> tuple[list[str], bool]:
         seen.add(path)
         paths.append(path)
 
-    # A leading slash counts as absolute whatever the host platform thinks:
-    # these commands ran in a shell, not through ntpath.
     if paths and CHANGES_DIR.search(shell) and any(
         not (os.path.isabs(p) or p.startswith(("/", "\\"))) for p in paths
     ):
@@ -372,33 +279,11 @@ def shell_write_targets(command: Any) -> tuple[list[str], bool]:
 
 
 def _scan_writes(transcript_path: str, repo_root: str) -> WriteScan | None:
-    """
-    Parse the session transcript for file-writing tool_use entries and
-    return a WriteScan describing what was found and what was discarded.
-    Returns None if the transcript can't be read at all.
-
-    Notes on the transcript format, which the parsing below relies on:
-
-    - Write tool calls are `tool_use` blocks inside `assistant` records.
-    - Bash/PowerShell blocks are scanned too: a heredoc, `sed -i` or inline
-      python writes real files, and staging only the Edit/Write ones would
-      commit a subset of the session's work.
-    - `file_path` is usually absolute but not always, so relative paths
-      are resolved against the *record's own* cwd, not the hook's.
-    - A tool call that failed is reported later, in a `tool_result` block
-      carrying `is_error`, so ids are collected first and filtered at the
-      end rather than trusting the call site.
-    - Records are NOT filtered by session_id: resuming a session carries
-      earlier records (with their original session_id) into the new
-      transcript, and that earlier work is just as uncommitted as the
-      rest. The transcript file is the correct scope.
-    - Subagent (`isSidechain`) writes are included; they edit real files.
-    """
     if not transcript_path or not os.path.isfile(transcript_path):
         return None
 
-    calls: list[tuple[str, str]] = []  # (tool_use_id, abs path) in transcript order
-    unresolved: list[tuple[str, Any]] = []  # (tool_use_id, command) for shell writes with no readable target
+    calls: list[tuple[str, str]] = []
+    unresolved: list[tuple[str, Any]] = []
     failed_ids: set[str] = set()
     records = 0
 
@@ -450,7 +335,6 @@ def _scan_writes(transcript_path: str, repo_root: str) -> WriteScan | None:
     except OSError:
         return None
 
-    # Keep only writes that actually succeeded, deduped, order preserved.
     succeeded: list[str] = []
     seen: set[str] = set()
     for tool_use_id, path in calls:
@@ -459,26 +343,18 @@ def _scan_writes(transcript_path: str, repo_root: str) -> WriteScan | None:
         seen.add(path)
         succeeded.append(path)
 
-    # A path is only reported as failed if *no* call against it worked;
-    # one bad Edit followed by a good one is not a dropped file.
     failed_paths: list[str] = []
     for tool_use_id, path in calls:
         if tool_use_id in failed_ids and path not in seen and path not in failed_paths:
             failed_paths.append(path)
 
-    # Drop anything outside the repo. Claude may well have edited
-    # ~/.claude/settings.json mid-session, and a single out-of-tree
-    # pathspec makes `git add` fail and takes the whole commit with it.
     inside: list[str] = []
     outside: list[str] = []
     for path in succeeded:
         (inside if _is_within(path, repo_root) else outside).append(path)
 
-    # Drop gitignored paths next -- .harness/issue-drafts/ scratch, build
-    # output, and the like, which Claude touching does not make commit-worthy.
     paths, ignored = filter_ignored(inside, repo_root)
 
-    # A command that failed wrote nothing, so it is not an unreadable write.
     unreadable: list[str] = []
     for tool_use_id, command in unresolved:
         text = " ".join(str(command).split())
@@ -497,7 +373,6 @@ def _scan_writes(transcript_path: str, repo_root: str) -> WriteScan | None:
 
 
 def _abs(path: str, cwd: str) -> str:
-    """A path as written in a tool call, resolved against that call's cwd."""
     path = os.path.expanduser(path)
     if not os.path.isabs(path):
         path = os.path.join(cwd, path)
@@ -505,23 +380,12 @@ def _abs(path: str, cwd: str) -> str:
 
 
 def changed_paths(scan: WriteScan | None) -> list[str] | None:
-    """
-    The paths a scan says to stage, or None for "no usable list" -- which
-    stops automatic staging. None covers an unreadable
-    transcript, a session with no writes at all, and a shell write whose
-    target could not be read: staging wide is visible in the result, staging
-    a subset of what changed is not.
-    """
     if scan is None or scan.unresolved:
         return None
     return scan.paths or None
 
 
 def get_changed_paths(transcript_path: str, repo_root: str) -> list[str] | None:
-    """
-    Absolute paths Claude wrote to this session, so we only stage what it
-    actually changed rather than every dirty file in the repo.
-    """
     return changed_paths(_scan_writes(transcript_path, repo_root))
 
 
@@ -529,15 +393,12 @@ def _is_within(path: str, root: str) -> bool:
     try:
         return not os.path.relpath(path, root).startswith(os.pardir)
     except ValueError:
-        # Different drives on Windows.
         return False
 
 
 def run(cmd: list[str], cwd: str, input: str | None = None) -> subprocess.CompletedProcess[str]:
     if cmd and cmd[0] == "git":
         if len(cmd) > 1 and cmd[1] == "check-ignore":
-            # check-ignore already treats inputs literally and rejects the
-            # literal-pathspec mode used by the other Git commands.
             return subprocess.run(cmd, cwd=cwd, input=input, capture_output=True, text=True,
                                   env={**os.environ, "GIT_LITERAL_PATHSPECS": "0"})
         cmd = ["git", "--literal-pathspecs", *cmd[1:]]
@@ -545,12 +406,6 @@ def run(cmd: list[str], cwd: str, input: str | None = None) -> subprocess.Comple
 
 
 def finish(message: str) -> None:
-    """
-    Reject the prompt either way (success or failure) so it never reaches
-    the model. `message` is what the user sees in place of a response.
-    Claude Code uses stderr and exit 2; Codex uses blocking JSON and exit 0
-    so Windows shell exit-code translation cannot lose the decision.
-    """
     if PROVIDER == CHATGPT:
         print(json.dumps({"decision": "block", "reason": message.strip()}))
         sys.exit(0)
@@ -559,13 +414,6 @@ def finish(message: str) -> None:
 
 
 def fail_unhandled_exception(host: str, exc: Exception) -> None:
-    """
-    Convert unexpected crashes into provider- and event-specific decisions.
-
-    Codex must receive JSON rather than a shell-dependent exit code. Prompt
-    failures reject the command, pre-tool failures deny the action, and
-    post-tool failures replace the original result with explicit error feedback.
-    """
     _force_utf8_output()
     details = str(exc).strip() or "(no details)"
     if PROVIDER == CHATGPT:
@@ -601,27 +449,15 @@ def guarded_main(host: str, entrypoint) -> None:
 
 
 def allow() -> None:
-    """Let the prompt through unchanged; a normal model turn follows."""
     sys.exit(0)
 
 
 def resolve_stage_set(paths: Sequence[str], cwd: str) -> tuple[list[str], list[str], list[str]]:
-    """
-    Split the paths into what git can actually be handed, returning
-    (present, deletions, unmatched). Existence matters because git treats
-    the two cases differently: a path that is gone is only a valid
-    pathspec if git already tracks it, and one unmatched pathspec aborts
-    the entire `git add` (taking the commit with it).
-
-    Read-only -- safe to call from the dry run.
-    """
     present = [p for p in paths if os.path.exists(p)]
     missing = [p for p in paths if not os.path.exists(p)]
     deletions, unmatched = [], list(missing)
 
     if missing:
-        # One batched call; git echoes back only the paths it tracks,
-        # which are the genuine deletions worth staging.
         tracked = run(["git", "ls-files", "-z", "--", *missing], cwd)
         if tracked.returncode == 0:
             for rel in tracked.stdout.split("\0"):
@@ -633,18 +469,6 @@ def resolve_stage_set(paths: Sequence[str], cwd: str) -> tuple[list[str], list[s
 
 
 def filter_ignored(paths: Sequence[str], cwd: str) -> tuple[list[str], list[str]]:
-    """
-    Split `paths` into (kept, ignored), where `ignored` matches a gitignore
-    rule -- `.harness/issue-drafts/` scratch, build output, and the like, which
-    Claude touching does not make commit-worthy.
-
-    `git add -A -- <ignored untracked path>` exits 1, so one ignored path
-    would otherwise sink the whole commit with a spurious `git add failed`.
-
-    `git check-ignore` exits 0 when anything matches, 1 when nothing does,
-    >=128 on a real error. Anything else (not a repo, old git, ...) keeps
-    every path, which degrades to the pre-filter behaviour.
-    """
     if not paths:
         return list(paths), []
     result = run(["git", "check-ignore", "--stdin", "-z"], cwd, input="\0".join(paths))
@@ -658,11 +482,6 @@ def filter_ignored(paths: Sequence[str], cwd: str) -> tuple[list[str], list[str]
 
 
 def stage_paths(paths: Sequence[str], cwd: str) -> tuple[subprocess.CompletedProcess[str] | None, list[str]]:
-    """
-    Stage `paths`, returning (result, targets). The targets matter to the
-    caller: every later git step must be scoped to them, or it silently
-    widens to the whole index.
-    """
     present, deletions, _ = resolve_stage_set(paths, cwd)
     targets = present + deletions
     if not targets:
@@ -671,10 +490,6 @@ def stage_paths(paths: Sequence[str], cwd: str) -> tuple[subprocess.CompletedPro
 
 
 def staged_elsewhere(targets: Sequence[str], repo_root: str) -> list[str]:
-    """
-    Paths sitting in the index that we did NOT stage -- typically staged by
-    hand before /commit ran. A pathspec-scoped commit leaves them alone.
-    """
     result = run(["git", "diff", "--cached", "--name-only"], repo_root)
     if result.returncode != 0:
         return []
@@ -686,10 +501,6 @@ def staged_elsewhere(targets: Sequence[str], repo_root: str) -> list[str]:
 
 
 def in_merge(repo_root: str) -> bool:
-    """
-    git refuses a partial (pathspec) commit mid-merge: 'cannot do a partial
-    commit during a merge'. There the whole index is the commit, by design.
-    """
     return run(["git", "rev-parse", "--verify", "-q", "MERGE_HEAD"], repo_root).returncode == 0
 
 
@@ -701,16 +512,10 @@ def _rel(path: str, root: str) -> str:
 
 
 def _shorten(text: Any, limit: int = 90) -> str:
-    """One line of a command, for reports where the point is which command."""
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-# AI commit message generation (--ai)
-#
-# One synchronous call to a small Gemini model. Everything below is inert
-# unless --ai is passed. The REST call uses only Python's standard library,
-# so generated messages need an API key but no separately installed package.
 
 AI_MODEL_DEFAULT = "gemini-3.5-flash-lite"
 AI_MODEL = os.environ.get("COMMIT_AI_MODEL", AI_MODEL_DEFAULT)
@@ -720,31 +525,12 @@ GEMINI_BASE_URL = (
     os.environ.get("COMMIT_AI_BASE_URL") or DEFAULT_GEMINI_BASE_URL
 ).rstrip("/")
 
-# Character budgets for the prompt. The diff is the ground truth so it gets
-# the lion's share; session narrative is supporting evidence for *why*.
-# These are the *preferred* sizes; token_budget() below shrinks them when the
-# model's per-minute token limit is tighter than they are.
 DIFF_BUDGET = 40000
 PER_FILE_FLOOR = 800
 CONTEXT_BUDGET = 12000
 NEW_FILE_BUDGET = 4000
 LOG_SAMPLE = 15
 
-#
-# The free Gemini tier caps tokens *per minute*, not just requests per minute.
-# Request rate is a non-issue here (one call per commit), but the TPM cap is
-# effectively a context limit: models advertise a 1M-token context while the
-# free tier will reject a single request that exceeds ~200k tokens in a
-# minute. So the prompt is sized against the TPM number, not the context
-# window.
-#
-# Keys are Gemini model ids; values are input tokens per minute on the free
-# tier, from the limits page in Google AI Studio
-# (https://ai.google.dev/gemini-api/docs/rate-limits). An unlisted model falls
-# back to DEFAULT_TPM_LIMIT. A 0 entry marks a model with NO free-tier quota
-# at all (0 RPM / 0 TPM / 0 RPD -- paid tiers only): generate_commit_message
-# refuses outright and points the user at a free-tier model, so nobody burns
-# an API round-trip on a request Google is guaranteed to reject.
 MODEL_TPM_LIMITS = {
     "gemini-2.5-flash-lite": 250_000,
     "gemini-2.5-pro": 0,
@@ -758,28 +544,15 @@ MODEL_TPM_LIMITS = {
 }
 DEFAULT_TPM_LIMIT = 200_000
 
-# Chars per token, deliberately pessimistic. Real Gemini tokenisation of code
-# and diffs lands near 3.5-4 chars/token; assuming fewer chars per token makes
-# the estimate over-count tokens, which is the safe direction to be wrong in.
 CHARS_PER_TOKEN = 3.0
 
-# Tokens the request costs beyond the user prompt: system instruction, the
-# response schema, and the completion itself (which counts against the same
-# per-minute budget).
 OVERHEAD_TOKENS = 2000
 
-# Fraction of the limit left unused, absorbing tokenisation estimate error and
-# any other call that happened to land in the same minute.
 TPM_SAFETY_FRACTION = 0.20
 
-# Floors: below these the prompt stops being worth sending at all, so a
-# misconfigured tiny limit still leaves a prompt worth sending; the hard cap
-# in _build_prompt is what guarantees the ceiling if even these don't fit.
 MIN_DIFF_BUDGET = 4000
 MIN_CONTEXT_BUDGET = 1000
 
-# Chars the prompt spends on everything that is neither diff nor narrative:
-# branch line, commit-log sample, file summary, section headers, guidance.
 FIXED_SECTION_CHARS = 6000
 
 
@@ -791,16 +564,12 @@ class PromptBudget(NamedTuple):
     model: str
 
 
-# Generated files: huge diffs, zero signal. Listed in the file summary so the
-# model knows they changed, but their bodies never reach the prompt.
 NOISY_NAMES = {
     "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock",
     "Cargo.lock", "uv.lock", "composer.lock", "go.sum", "Gemfile.lock",
 }
 NOISY_SUFFIXES = (".min.js", ".min.css", ".map", ".lock", ".pyc", ".ipynb")
 
-# Anything key-shaped is stripped before the transcript leaves the machine.
-# The session narrative is user prose, and users paste secrets into prose.
 SECRET_PATTERNS = [
     (re.compile(r"AIza[0-9A-Za-z_\-]{20,}"), "[REDACTED]"),
     (re.compile(r"sk-[A-Za-z0-9_\-]{20,}"), "[REDACTED]"),
@@ -815,12 +584,10 @@ SECRET_PATTERNS = [
     ),
 ]
 
-# Live Gemini environment variables take precedence over Harness config.
 KEY_ENV_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 
 
 def _commit_config_key(path: str) -> str | None:
-    """Read a credential from a versioned Harness config file, if present."""
     try:
         with open(path, "r", encoding="utf-8-sig") as fh:
             config = json.load(fh)
@@ -840,7 +607,6 @@ def _commit_config_key(path: str) -> str | None:
 
 
 def key_setup_help(repo_root: str | None) -> str:
-    """Setup instructions with this project's real paths filled in."""
     local = os.path.join(repo_root or ".", ".harness", "config.local.json")
     state_dir = os.environ.get("HARNESS_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".harness")
     user = os.path.join(os.path.expanduser(state_dir), "config.json")
@@ -863,7 +629,7 @@ environment variable."""
 
 
 class AiError(Exception):
-    """A user-facing failure that must abort the commit rather than guess."""
+    pass
 
 
 class AiMessage(NamedTuple):
@@ -875,7 +641,6 @@ class AiMessage(NamedTuple):
 
 
 def find_api_key(repo_root: str | None = None) -> tuple[str | None, str | None]:
-    """Return (key, where_it_came_from), or (None, None)."""
     for var in KEY_ENV_VARS:
         value = (os.environ.get(var) or "").strip()
         if value:
@@ -910,10 +675,6 @@ def _diff_scope(targets: Sequence[str]) -> list[str]:
 
 
 def _untracked(repo_root: str, targets: Sequence[str]) -> list[str]:
-    """
-    Untracked paths within scope. Needed only for the dry run: nothing is
-    staged there, and `git diff HEAD` cannot see a file git doesn't know.
-    """
     result = run(
         ["git", "status", "--porcelain", "-z", *_diff_scope(targets)], repo_root
     )
@@ -927,10 +688,6 @@ def _untracked(repo_root: str, targets: Sequence[str]) -> list[str]:
 
 
 def _synth_new_file(path: str, repo_root: str) -> str:
-    """
-    A unified-diff-shaped block for an untracked file, so the dry run shows
-    the model the same thing a real staged diff would.
-    """
     rel = _rel(path, repo_root).replace(os.sep, "/")
     header = (
         f"diff --git a/{rel} b/{rel}\nnew file mode 100644\n"
@@ -953,7 +710,6 @@ def _synth_new_file(path: str, repo_root: str) -> str:
 
 
 def collect_file_summary(repo_root: str, targets: Sequence[str], staged: bool) -> str:
-    """Compact `+added -deleted  path` list -- complete even when the diff isn't."""
     scope = _diff_scope(targets)
     base = ["git", "diff", "--numstat", "--no-color", "-M"]
     base += ["--cached"] if staged else ["HEAD"]
@@ -976,18 +732,10 @@ def collect_file_summary(repo_root: str, targets: Sequence[str], staged: bool) -
 
 
 def collect_diff(repo_root: str, targets: Sequence[str], staged: bool) -> str:
-    """
-    The change about to be committed, as a unified diff.
-
-    `staged=True` reads the index, which is exactly what git will commit.
-    `staged=False` is the dry run: compare the working tree to HEAD and
-    synthesise blocks for untracked files, since nothing has been staged.
-    """
     scope = _diff_scope(targets)
     base = ["git", "diff", "--no-color", "-M"]
     base += ["--cached"] if staged else ["HEAD"]
     result = run([*base, *scope], repo_root)
-    # A repo with no commits yet has no HEAD; everything is a new file.
     text = result.stdout if result.returncode == 0 else ""
 
     if not staged:
@@ -997,11 +745,6 @@ def collect_diff(repo_root: str, targets: Sequence[str], staged: bool) -> str:
 
 
 def trim_diff(text: str, budget: int = DIFF_BUDGET) -> str:
-    """
-    Fit the diff into `budget` chars without letting one enormous file
-    swallow the whole allowance -- a global tail would show the model an
-    exhaustive lockfile and nothing of the actual feature.
-    """
     if not text.strip():
         return ""
 
@@ -1033,13 +776,11 @@ def trim_diff(text: str, budget: int = DIFF_BUDGET) -> str:
             dropped = len(chunk) - share
             out.append(chunk[:share] + f"\n... [{dropped} more chars of this file] ...\n")
     joined = "".join(out)
-    # Floor times file-count can still overshoot; hard-cap as a last resort.
     hard = budget * 2
     return joined if len(joined) <= hard else joined[:hard] + "\n... [truncated] ...\n"
 
 
 def _clean_prompt_text(text: str) -> str:
-    """Strip the machinery Claude Code injects into user records."""
     text = re.sub(r"(?s)<system-reminder>.*?</system-reminder>", "", text)
     text = re.sub(r"(?s)<local-command-[a-z]+>.*?</local-command-[a-z]+>", "", text)
     text = re.sub(r"(?s)<command-(?:name|message|args)>.*?</command-\w+>", "", text)
@@ -1053,19 +794,6 @@ def _truncate(text: str, limit: int) -> str:
 
 
 def collect_session_context(transcript_path: str, repo_root: str, budget: int = CONTEXT_BUDGET) -> str:
-    """
-    A chronological narrative of the session: what the user asked for and
-    what was done, in the order it happened. The diff says *what* changed;
-    this is the only source for *why*.
-
-    Uses the same transcript reading as _scan_writes -- user records whose
-    content is a bare string or a list of blocks, assistant tool_use blocks
-    for actions -- rather than guessing at the format.
-
-    Earlier `/commit` invocations become explicit markers: everything above
-    the last one is already committed, so the model should describe only
-    what follows it while still reading the earlier text as background.
-    """
     if not transcript_path or not os.path.isfile(transcript_path):
         return ""
 
@@ -1083,8 +811,6 @@ def collect_session_context(transcript_path: str, repo_root: str, budget: int = 
                 if isinstance(content, str):
                     text = _clean_prompt_text(content)
                 elif isinstance(content, list):
-                    # A user record carrying only tool_result blocks is
-                    # plumbing, not something the person actually said.
                     text = _clean_prompt_text(
                         "\n".join(
                             b.get("text", "")
@@ -1142,7 +868,6 @@ def collect_session_context(transcript_path: str, repo_root: str, budget: int = 
     except OSError:
         return ""
 
-    # Collapse runs of the same action; ten edits to one file is one fact.
     collapsed: list[list[Any]] = []
     for event in events:
         if collapsed and collapsed[-1][0] == event:
@@ -1155,14 +880,6 @@ def collect_session_context(transcript_path: str, repo_root: str, budget: int = 
 
 
 def _budget_events(lines: list[str], budget: int = CONTEXT_BUDGET) -> str:
-    """
-    Fit the narrative into `budget` chars, keeping the highest-signal lines.
-
-    A plain tail is the wrong trade here: user prompts are the only source
-    of *intent*, they are small, and they cluster at the START of a session --
-    exactly what a tail discards. So prompts and commit markers are admitted
-    unconditionally, and tool events fill whatever is left, newest first.
-    """
     def is_intent(line: str) -> bool:
         return line.startswith("USER:") or line.startswith("===")
 
@@ -1174,7 +891,6 @@ def _budget_events(lines: list[str], budget: int = CONTEXT_BUDGET) -> str:
             kept[i] = line
             used += len(line) + 1
 
-    # Intent alone can overflow on a very long session; drop oldest prompts.
     for i, line in enumerate(lines):
         if used <= budget:
             break
@@ -1243,12 +959,6 @@ the subject."""
 
 
 def _listed_tpm_limit(name: str) -> int:
-    """Normalise the model id and resolve its entry in MODEL_TPM_LIMITS.
-
-    Model ids carry dated and preview suffixes (`gemini-2.5-flash-preview-05-20`)
-    that share the base model's limit, so an unlisted id falls back to the
-    longest listed id it starts with before falling back to the default.
-    """
     name = name.strip().lower()
     if name.startswith("models/"):
         name = name[len("models/"):]
@@ -1263,13 +973,6 @@ def _listed_tpm_limit(name: str) -> int:
 
 
 def model_tpm_limit(model: str | None = None) -> int:
-    """
-    Input tokens-per-minute allowed for `model`, which this hook treats as a
-    hard per-request context limit (see MODEL_TPM_LIMITS).
-
-    `COMMIT_AI_TPM_LIMIT` overrides everything -- paid tiers have far higher
-    limits, and nobody should have to edit the hook to use one.
-    """
     override = (os.environ.get("COMMIT_AI_TPM_LIMIT") or "").strip()
     if override:
         try:
@@ -1283,16 +986,6 @@ def model_tpm_limit(model: str | None = None) -> int:
 
 
 def prompt_budget(model: str | None = None) -> PromptBudget:
-    """
-    Character budgets sized so one request cannot breach the model's
-    per-minute token limit.
-
-    Tokens are estimated from character counts rather than counted for real:
-    Gemini's countTokens endpoint would mean a second network round-trip per
-    commit, and it charges against the very budget being measured. A
-    pessimistic chars-per-token ratio plus a safety fraction buys the same
-    guarantee for free.
-    """
     tpm = model_tpm_limit(model)
     usable_tokens = int(tpm * (1.0 - TPM_SAFETY_FRACTION)) - OVERHEAD_TOKENS
     total = max(0, int(usable_tokens * CHARS_PER_TOKEN))
@@ -1301,8 +994,6 @@ def prompt_budget(model: str | None = None) -> PromptBudget:
     if diff + context + FIXED_SECTION_CHARS > total:
         room = max(0, total - FIXED_SECTION_CHARS)
         share = DIFF_BUDGET + CONTEXT_BUDGET
-        # Shrink both proportionally: a tight budget still needs *some*
-        # narrative, or the message can say what changed but never why.
         diff = max(MIN_DIFF_BUDGET, room * DIFF_BUDGET // share)
         context = max(MIN_CONTEXT_BUDGET, room * CONTEXT_BUDGET // share)
 
@@ -1319,14 +1010,11 @@ def _build_prompt(
     guidance: str,
     session_context: str | None = None,
 ) -> tuple[str, dict[str, Any]]:
-    """Assemble the user-content half of the request; returns (text, stats)."""
     budget = prompt_budget()
     branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root).stdout.strip()
     log_result = run(
         ["git", "log", f"-n{LOG_SAMPLE}", "--format=%s", "--no-merges"], repo_root
     )
-    # One pathological subject (a whole changelog on one line) would otherwise
-    # dominate the style sample it is meant to illustrate.
     log = "\n".join(
         _truncate(line, 120) for line in log_result.stdout.splitlines() if line.strip()
     )
@@ -1356,9 +1044,6 @@ def _build_prompt(
 
     text = "\n\n".join(sections)
 
-    # Last resort. The per-section budgets have floors and the fixed sections
-    # (a long commit-log sample, a hundred-file summary) are estimates, so the
-    # ceiling is only a guarantee if it is also enforced on the whole string.
     truncated = 0
     if budget.total and len(text) > budget.total:
         truncated = len(text) - budget.total
@@ -1379,17 +1064,13 @@ def _build_prompt(
 
 
 def estimate_tokens(text: str) -> int:
-    """Pessimistic token count for `text` -- see CHARS_PER_TOKEN."""
     return int(len(text) / CHARS_PER_TOKEN) + 1
 
 
 def _response_schema() -> dict[str, Any]:
-    """Gemini REST `responseSchema` for the generated commit message."""
     return {
         "type": "OBJECT",
         "properties": {
-            # Ordered first so the model reasons about the diff before
-            # committing to a subject, rather than justifying one after.
             "reasoning": {
                 "type": "STRING",
                 "description": (
@@ -1415,7 +1096,6 @@ def _response_schema() -> dict[str, Any]:
 
 
 def _gemini_error_message(exc: Exception) -> str:
-    """Extract Google's useful message without leaking request credentials."""
     if isinstance(exc, urllib.error.HTTPError):
         try:
             body = exc.read().decode("utf-8", errors="replace")
@@ -1432,7 +1112,6 @@ def _gemini_error_message(exc: Exception) -> str:
 
 
 def _gemini_response_text(response: dict[str, Any]) -> tuple[str | None, str]:
-    """Return text from the first candidate, mirroring the SDK's `.text`."""
     candidates = response.get("candidates") or []
     if not isinstance(candidates, list) or not candidates:
         return None, ""
@@ -1457,20 +1136,10 @@ def generate_commit_message(
     guidance: str,
     session_context: str | None = None,
 ) -> AiMessage:
-    """
-    One Gemini call. Raises AiError with something the user can act on;
-    the caller must not fall back to a placeholder message.
-    """
     api_key, _ = find_api_key(repo_root)
     if not api_key:
         raise AiError(key_setup_help(repo_root))
 
-    # Refuse before building the prompt: Google will reject this call in a
-    # second anyway, with a far less helpful message. COMMIT_AI_TPM_LIMIT
-    # skipped on purpose -- with a paid key the listed quota is 0 anyway, so
-    # the override is also how the prompt gets sized correctly. The map
-    # lookup itself respects suffix matches, so "gemini-2.5-pro-exp" is
-    # refused like "gemini-2.5-pro".
     free_models = sorted(m for m, tpm in MODEL_TPM_LIMITS.items() if tpm > 0)
     if _listed_tpm_limit(AI_MODEL) <= 0:
         raise AiError(
@@ -1553,7 +1222,6 @@ def generate_commit_message(
 
 
 def _clean_line(subject: str) -> str:
-    """Belt-and-braces against fences/quotes slipping through the schema."""
     subject = subject.strip().strip("`").strip()
     subject = re.sub(r"^(?:subject|commit message)\s*:\s*", "", subject, flags=re.I)
     if len(subject) > 1 and subject[0] == subject[-1] and subject[0] in "\"'":
@@ -1570,15 +1238,6 @@ def build_dry_run_report(
     flags: Flags,
     session_context: str | None = None,
 ) -> str:
-    """
-    Describe exactly what a real `/commit` would do, running every
-    read-only step for real (transcript parse, out-of-repo filter,
-    `git ls-files`, `git status`) and stopping before `add`/`commit`.
-
-    With --ai the message is generated for real, so it can be copied,
-    edited, and replayed as `/commit <message>` -- but only if there is
-    genuinely something to commit.
-    """
     out = ["Dry run -- nothing was staged or committed.", ""]
     if message and not flags.use_ai:
         out.append(f"Message: {message}")
@@ -1618,9 +1277,6 @@ def build_dry_run_report(
     for p in deletions:
         out.append(f"  {_rel(p, repo_root)}  [deletion]")
 
-    # Anything already in the index that isn't ours. The commit is
-    # pathspec-scoped precisely so these are left alone -- an unscoped
-    # `git commit` would sweep every one of them into the commit.
     merging = in_merge(repo_root)
     others = staged_elsewhere(targets, repo_root) if targets else []
     if others:
@@ -1633,12 +1289,9 @@ def build_dry_run_report(
             out.append(f"Already staged ({len(others)}) -- would be left alone:")
             out += [f"  {p}" for p in others]
 
-    # Edited-then-reverted files stage to nothing.
     status_args = ["git", "status", "--porcelain"]
     if targets:
         status_args += ["--", *targets]
-    # Keep the leading column: ' M' (unstaged) vs 'M ' (staged) is precisely
-    # the distinction this report exists to show, and strip() eats it.
     pending_raw = run(status_args, repo_root).stdout
     pending = pending_raw.strip()
 
@@ -1694,14 +1347,6 @@ def build_dry_run_report(
 
 
 def cli_main(argv: list[str]) -> None:
-    """
-    Debug entry point, bypassing the hook protocol entirely:
-
-        python commit_hook.py --transcript <path> [--cwd <dir>] [--ai]
-
-    Always a dry run, so it can be pointed at any historical transcript
-    without touching a repo. Prints to stdout and exits 0.
-    """
     args = {"--transcript": "", "--cwd": os.getcwd(), "--message": ""}
     use_ai = False
     key = None
@@ -1739,11 +1384,6 @@ def cli_main(argv: list[str]) -> None:
 
 
 def _force_utf8_output() -> None:
-    """
-    Hook output is non-ASCII (em dashes) and Windows consoles default to
-    cp1252, which mangles it and can raise UnicodeEncodeError mid-write.
-    Reconfigure both streams; no-op on Python < 3.7 or odd stream types.
-    """
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if callable(reconfigure):
@@ -1756,12 +1396,10 @@ CLAUDE = "claude"
 CHATGPT = "chatgpt"
 PI = "pi"
 
-# Set by `main` from argv, before anything reads it.
 PROVIDER = CLAUDE
 HOOK_EVENT = "UserPromptSubmit"
 
 PRODUCT = {CLAUDE: "Claude Code", CHATGPT: "ChatGPT", PI: "Pi"}
-# How the commit trailer and the staging report name whoever did the writing.
 AUTHOR = {CLAUDE: "Claude", CHATGPT: "ChatGPT", PI: "Pi"}
 
 USAGE = (
@@ -1774,7 +1412,6 @@ USAGE = (
 
 
 def provider_from_argv(argv: list[str]) -> tuple[str, list[str]]:
-    """Split the provider flag off the command line, keeping the rest."""
     provider, rest = CLAUDE, []
     for token in argv:
         if token in ("--" + CLAUDE, "--" + CHATGPT):
@@ -1785,12 +1422,10 @@ def provider_from_argv(argv: list[str]) -> tuple[str, list[str]]:
 
 
 def set_provider(provider: str) -> None:
-    """Point this process, and the commit functions, at one provider."""
     global PROVIDER
     PROVIDER = provider
 
 
-# shared commit flow
 
 def commit(
     payload: dict[str, Any],
@@ -1805,7 +1440,6 @@ def commit(
     after_stage: Callable[[], None] | None = None,
     report: Callable[[str], None] | None = None,
 ) -> None:
-    """Stage what the agent wrote, commit it, and report. Never returns."""
     finish = report or globals()["finish"]
     session_id = str(payload.get("session_id") or "unknown")
     author = AUTHOR[PROVIDER]
@@ -1877,7 +1511,6 @@ def commit(
 
 
 def parse_invocation(prompt: str) -> "tuple[Flags, str] | None":
-    """The flags and message behind a `/commit` prompt, or None for anything else."""
     match = COMMIT_PATTERN.search(prompt)
     if not match:
         return None
@@ -1887,13 +1520,11 @@ def parse_invocation(prompt: str) -> "tuple[Flags, str] | None":
     return flags, message
 
 
-# Both hook providers use verified effects; Claude's transcript is AI narrative only.
 
 def claude_main(payload: dict[str, Any]) -> None:
     chatgpt_main(payload)
 
 
-# Hook lifecycle events record verified deltas.
 
 def _repo_root(cwd: str) -> str | None:
     result = run(["git", "rev-parse", "--show-toplevel"], cwd)
@@ -1915,8 +1546,6 @@ def _session_dir(repo_root: str, session_id: str) -> Path:
 def _atomic_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    # Escapes also preserve lone surrogates from provider input without asking
-    # the UTF-8 file writer to encode invalid Unicode scalar values.
     temporary.write_text(json.dumps(data, ensure_ascii=True), encoding="utf-8")
     os.replace(temporary, path)
 
@@ -1972,8 +1601,6 @@ def _ownership_records(root: Path) -> list[dict[str, Any]]:
 def _session_lock(root: Path, *, timeout: float = 10.0):
     root.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(root / "ownership.lock", os.O_CREAT | os.O_RDWR, 0o600)
-    # Keep a stable file: unlinking lets waiters lock different file identities.
-    # The OS releases the lock on close, including after abrupt process exit.
     with os.fdopen(descriptor, "r+b") as handle:
         if os.name == "nt":
             import msvcrt
@@ -2017,8 +1644,6 @@ def _record_pre(payload: dict[str, Any], repo_root: str, root: Path) -> None:
         raise ValueError("Commit attribution requires a tool-call ID")
     request = _hook_request({**payload, "cwd": payload.get("cwd") or repo_root})
     pending = list((root / "pending").glob("*.json"))
-    # Conservatively reject concurrent mutations. Pending denials also stop
-    # automatic commit; no guessed completion or silently discarded evidence.
     for path in pending:
         data = _read_json(path)
         if data:
@@ -2042,7 +1667,6 @@ def _record_post(payload: dict[str, Any], repo_root: str, root: Path) -> None:
     failed = payload.get("hook_event_name") == "PostToolUseFailure"
     if isinstance(response, dict):
         failed = failed or bool(response.get("is_error") or response.get("isError")) or response.get("exit_code", 0) != 0
-    # Codex shell results can be model-facing text rather than structured JSON.
     if isinstance(response, str):
         exit_code = re.search(r"(?:Process exited with code|Exit code:)\s*(\d+)", response)
         failed = failed or bool(exit_code and int(exit_code[1]))
@@ -2109,8 +1733,6 @@ def chatgpt_main(payload: dict[str, Any]) -> None:
                 _handle_commit(payload, repo_root, root, *invocation)
             return
 
-        # Narrative is optional context for --ai. Its collection must never
-        # reject an unrelated user prompt, even when Git or storage fails.
         try:
             repo_root = _repo_root(cwd)
             if repo_root is not None:
@@ -2135,7 +1757,6 @@ def chatgpt_main(payload: dict[str, Any]) -> None:
     allow()
 
 
-# entry point
 
 def main(argv: list[str] | None = None) -> None:
     argv = sys.argv[1:] if argv is None else argv
@@ -2143,14 +1764,11 @@ def main(argv: list[str] | None = None) -> None:
     set_provider(provider)
     _force_utf8_output()
 
-    # Anything left on the command line is the transcript-report debug mode.
     if rest:
         cli_main(rest)
         return
 
     global HOOK_EVENT
-    # Hook JSON is UTF-8 regardless of the Windows console code page or
-    # PYTHONIOENCODING. In-memory streams used by callers need no conversion.
     reconfigure = getattr(sys.stdin, "reconfigure", None)
     if callable(reconfigure):
         reconfigure(encoding="utf-8", errors="strict")

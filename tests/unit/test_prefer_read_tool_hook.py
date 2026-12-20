@@ -1,4 +1,3 @@
-"""Tests for the prefer-read-tool hook."""
 import io
 import json
 import sys
@@ -17,7 +16,6 @@ import prefer_read_tool_hook as hook  # noqa: E402
 
 
 def run_hook(payload, raw=None):
-    """Invoke main() with a stdin payload, returning (exit_code, parsed stdout)."""
     old_stdin, old_stdout = sys.stdin, sys.stdout
     cap = io.StringIO()
     sys.stdin = io.StringIO(raw if raw is not None else json.dumps(payload))

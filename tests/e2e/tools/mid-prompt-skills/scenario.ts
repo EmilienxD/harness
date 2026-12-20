@@ -14,7 +14,6 @@ export const FINAL_MESSAGE = "Skill instructions received.";
 export const scenarioCatalogHash = createHash("sha256").update("mid-prompt-skills:v1").digest("hex");
 export const parseRequest = parseAnthropicMessagesRequest;
 
-/** Rendered bodies only exist after substitution, so the raw prompt text can never satisfy these checks. */
 export function transition(request: AnthropicMessagesRequest): AnthropicScenarioResponse {
   const text = textParts(request.messages).join("\n");
   if (text.includes(MID_MARKER)) {

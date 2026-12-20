@@ -1,9 +1,3 @@
-"""Pi commit adapter: verified Git effects and native active-branch receipts.
-
-The extension owns event ancestry. This helper owns Git, hashes and the shared
-commit flow. Snapshots stay in memory; receipts contain paths/hashes, never file
-contents or prompts. Attribution errors fail closed instead of staging a tree.
-"""
 from __future__ import annotations
 
 import json

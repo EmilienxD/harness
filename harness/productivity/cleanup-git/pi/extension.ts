@@ -4,7 +4,6 @@ import { requestPython } from "../../harness/pi-transport/transport.ts";
 
 const helper = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), "harness", "cleanup_git_pi.py");
 
-/** Inventory belongs to this exact input; no pending context survives a branch/session change. */
 export default function (pi: any): void {
   let controller = new AbortController();
   const reset = () => { controller.abort(); controller = new AbortController(); };

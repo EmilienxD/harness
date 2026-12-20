@@ -39,7 +39,6 @@ test("native discovery finds outside-Aboard conversations across real Git worktr
       { type: "session", id: "pi-native", cwd: linked },
       { type: "message", id: "user-entry", parentId: null, message: { role: "user", content: "Native Pi conversation" } },
     ].map((row) => JSON.stringify(row)).join("\n") + "\n");
-    // A large transcript must not require reading its middle to render a row.
     const largePath = join(process.env.CLAUDE_CONFIG_DIR, "projects", projectSlug(main), "large.jsonl");
     const large = await open(largePath, "w");
     await large.write(JSON.stringify({ type: "user", sessionId: "large", message: { role: "user", content: "Large conversation" } }) + "\n");
@@ -51,7 +50,6 @@ test("native discovery finds outside-Aboard conversations across real Git worktr
     assert.deepEqual(sessions.map((session) => session.sessionId).sort(), ["large", "pi-native", "session-0", "session-1"]);
     assert.equal(sessions.find((session) => session.sessionId === "large")?.title, "Tail title");
     assert(logs.some((line) => line.includes("chatgpt")));
-    // Reopening the picker must discover newly-created conversations, without restarting Aboard.
     const directory = join(process.env.CLAUDE_CONFIG_DIR, "projects", projectSlug(main));
     await writeFile(join(directory, "new.jsonl"), JSON.stringify({ type: "user", sessionId: "new", message: { role: "user", content: "New conversation" } }) + "\n");
     assert.equal((await discoverNativeSessions(options)).length, 5);

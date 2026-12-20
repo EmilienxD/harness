@@ -197,7 +197,6 @@ def test_delivery_counts_running_auto_owed_replies_and_idle_children(tmp_path: P
     for child in finished:
         report_child_stop(child, "Done.", success=True)
 
-    # A child that never bound a conversation cannot be resumed, so it is not offered.
     def unlaunchable(*_args):
         raise RuntimeError("startup failed")
 
@@ -264,7 +263,6 @@ def test_auto_session_end_defers_to_its_supervisor(
         ).fetchone()[0]
         connection.execute("UPDATE executions SET backend=?,state='running' WHERE id=?", (backend, execution_id))
     monkeypatch.setenv("HARNESS_EXECUTION_ID", execution_id)
-    # The durable request, not an inherited/default execution-mode variable, owns the mode.
     monkeypatch.delenv("HARNESS_EXECUTION_MODE", raising=False)
     payload = {"session_id": child, "cwd": str(tmp_path), "hook_event_name": "SessionEnd", "reason": "other"}
 

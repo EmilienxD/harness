@@ -24,7 +24,6 @@ export async function runPiCleanupGit(scope: "project" | "user", mode: "json" | 
   ] });
   const fixture = await createPiFixture({ scenarioCatalogHash: audit.scenarioCatalogHash, transition: (request) => {
     const input = request.input.filter((item) => item.role === "user").map((item) => text(item.content));
-    // Consume inventory facts as data. No assertion depends on agent instruction prose.
     const inventories = input.filter((value) => /^inventory_cwd: /m.test(value));
     if (inventories.length) {
       const value = /^inventory_cwd: (.+)$/m.exec(inventories.at(-1)!)?.[1];
@@ -82,7 +81,6 @@ else process.exitCode = 2;
     const settingsPath = join(project, ".pi", "settings.json");
     const settings = JSON.parse(await readFile(settingsPath, "utf8"));
     settings.defaultTools = ["read", "write", "edit", shell];
-    // Native manual commands remain callable when interactive skill suggestions are disabled.
     settings.enableSkillCommands = false;
     await writeFile(settingsPath, JSON.stringify(settings));
     await mkdir(join(platform, "extensions"), { recursive: true });
@@ -101,7 +99,6 @@ else process.exitCode = 2;
     assert.equal(await git("show-ref", "--heads"), before);
     assert.equal(await git("worktree", "list", "--porcelain"), worktreesBefore);
     assert.equal(fixture.assertions().inferenceRequests, 3);
-    // Local work arriving after the report must survive the separately approved cleanup.
     await writeFile(join(project, "target.txt"), "later work\n");
     await git("add", "target.txt"); await git("commit", "-m", "Later work");
     const changed = await git("rev-parse", "HEAD");
@@ -125,7 +122,7 @@ else process.exitCode = 2;
     assert.equal(await readFile(join(project, "target.txt"), "utf8"), "baseline\n");
     assert.equal(fixture.assertions().inferenceRequests, 8);
     const calls = (JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: string[][] }).calls;
-    assert.equal(calls.length, 8); // repository + six branch PR inventories + open issues
+    assert.equal(calls.length, 8);
     assert.equal(calls.every((args) => args[0] === "repo" && args[1] === "view" || args[0] === "api" && args.includes("--paginate") && !args.includes("--method")), true);
     assert.equal((await fixture.runJson({ prompt: "[E2E:cleanup-unrelated]" })).status, "success");
     assert.equal((JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: unknown[] }).calls.length, calls.length);

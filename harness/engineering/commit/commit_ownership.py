@@ -1,4 +1,3 @@
-"""Shared verified whole-file ownership and commit checks for all providers."""
 from __future__ import annotations
 
 import hashlib
@@ -28,7 +27,6 @@ class Ownership:
 
     def fingerprint(self, root: str, relative: str) -> list:
         path = Path(root) / relative
-        # A link can mutate a different Git path (or a different repository).
         if os.path.normcase(str(path.resolve())) != os.path.normcase(os.path.abspath(path)):
             raise ValueError("Linked commit targets are unsupported")
         try:
@@ -56,17 +54,12 @@ class Ownership:
             return None
 
     def snapshot(self, request: dict, root: str) -> dict:
-        # Tracking is bookkeeping, not permission to run a tool. Preserve a
-        # failed snapshot so observation refuses ownership instead of blocking
-        # ordinary work or treating the unobserved paths as unchanged.
         try:
             return self._snapshot(request, root)
         except (OSError, ValueError, RuntimeError) as exc:
             return {"repo": root, "uncertain": f"Commit attribution unavailable: {exc}"}
 
     def _snapshot(self, request: dict, root: str) -> dict:
-        # Only shell operations need a whole dirty-tree inventory. Native calls are
-        # scoped to the exact resolved path and compose with other tool overrides.
         paths = self.dirty(root)
         target = self.relative(root, request.get("path", "")) if request.get("path") else None
         shell = request.get("tool") in {"bash", "powershell"}
@@ -121,8 +114,6 @@ class Ownership:
         previous, _, _ = self.owned(request.get("receipts", []))
         if before["head"] != after["head"]:
             records.append({"kind": "baseline", "head": after["head"]})
-            # A checkout/reset changes clean files too; they belong to Git's new
-            # baseline. Residual dirty effects cannot be confidently separated.
             changed = {p: value for p, value in changed.items() if p in after["dirty"]}
             previous = {}
         if not changed:
@@ -161,7 +152,6 @@ class Ownership:
             return {"message": "Commit stopped: an attributed file changed after its observed write. Review the working tree manually.", "receipts": []}
         if self.core.in_merge(root):
             return {"message": "Commit stopped: a merge requires committing the whole index. Finish the merge manually.", "receipts": []}
-        # Even partial staging of an owned file is an independent user decision.
         staged = set(self.git(root, "diff", "--cached", "--name-only", "-z").split("\0"))
         previous_staged = next((entry.get("index", {}) for entry in reversed(request.get("receipts", []))
                                 if entry.get("kind") in {"staged", "baseline"}), {})
@@ -204,8 +194,6 @@ class Ownership:
         except Completed as result:
             receipts = [{"kind": "baseline", "head": self.git(root, "rev-parse", "HEAD").strip()}] if committed else []
             if not committed and owned_index:
-                # A failed AI request/commit leaves owned staging for an explicit
-                # message retry. Only the exact index entries we staged are owned.
                 receipts = [{"kind": "staged", "index": owned_index}]
             return {"message": result.message, "receipts": receipts}
         raise ValueError("Commit flow did not settle")

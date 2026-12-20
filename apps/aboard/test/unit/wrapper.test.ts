@@ -80,31 +80,25 @@ function uv(args: readonly string[], options: { readonly input?: string; readonl
 test("wrapper owns the marker for exactly the child's lifetime", async () => {
   const root = mkdtempSync(join(tmpdir(), "aboard-wrapper-"));
   const lock = join(root, "locks", "a1.lock");
-  // A child that sleeps: the marker must exist while it runs and vanish the
-  // moment it exits, whatever the exit reason.
   const child = spawn("uv", ["run", "--no-project", "python", WRAPPER, lock, "--", process.execPath, "-e", "setTimeout(() => {}, 10000)"], { stdio: "ignore" });
   try {
-    // The marker is written before the spawn and rewritten with the child's pid,
-    // so "the file exists" and "the child is known" are two different moments.
     const deadline = Date.now() + 10_000;
     let marker: Record<string, unknown> = {};
     while (typeof marker.childPid !== "number") {
       if (Date.now() > deadline) throw new Error("marker never named a child");
       if (existsSync(lock)) {
-        try { marker = JSON.parse(readFileSync(lock, "utf8")) as Record<string, unknown>; } catch { /* mid-write */ }
+        try { marker = JSON.parse(readFileSync(lock, "utf8")) as Record<string, unknown>; } catch {  }
       }
       if (typeof marker.childPid !== "number") await new Promise((resolve) => setTimeout(resolve, 25));
     }
     assert.equal(typeof marker.wrapperPid, "number");
     assert.equal(marker.agentId, null);
 
-    // exit code, killed child, crashed child: every ending removes the marker.
     process.kill(marker.childPid as number);
     const closed = await new Promise<number | null>((resolve) => child.once("close", resolve));
     assert.equal(typeof closed, "number");
     assert.equal(existsSync(lock), false);
 
-    // ... and leaves the exit record behind for the extension to read.
     const record = takeSessionExitRecord(lock);
     assert.notEqual(record, undefined);
     assert.equal(typeof record?.exitCode, "number");
@@ -121,7 +115,6 @@ test("a marker left by a killed wrapper is no longer evidence of a live executio
   mkdirSync(directory, { recursive: true });
   const lock = join(directory, "a1.lock");
   try {
-    // A terminal closed from the title bar kills the wrapper before its cleanup runs.
     writeFileSync(lock, JSON.stringify({ agentId: "a1", wrapperPid: 0x7fff_ffff, childPid: 0x7fff_fffe }));
     assert.equal(lockMarkerPresent(lock), true);
     assert.equal(lockMarkerLive(lock), false);
@@ -129,7 +122,6 @@ test("a marker left by a killed wrapper is no longer evidence of a live executio
     writeFileSync(lock, JSON.stringify({ agentId: "a1", wrapperPid: process.pid, childPid: 0x7fff_fffe }));
     assert.equal(lockMarkerLive(lock), true);
 
-    // Without recorded identities the marker is all the evidence there is.
     writeFileSync(lock, "{}");
     assert.equal(lockMarkerLive(lock), true);
     rmSync(lock);
@@ -168,10 +160,8 @@ test("the watch leaves an uninitialized workspace untouched and attaches once th
   let sweeps = 0;
   const watching = watchLockMarkers(directory, () => { sweeps += 1; }, 10, 20);
   try {
-    // Activation in a project that was never initialized must not create `.abd/`.
     assert.equal(existsSync(join(root, ".abd")), false);
 
-    // A launch creates it, as the wrapper does; the watch must pick it up.
     mkdirSync(directory, { recursive: true });
     const lock = join(directory, "a1.lock");
     const deadline = Date.now() + 5_000;
@@ -188,8 +178,6 @@ test("the watch leaves an uninitialized workspace untouched and attaches once th
 });
 
 test("a command that cannot be spawned is reported in the exit record", () => {
-  // The shell found the wrapper but not Claude. Nothing else observes this:
-  // no TUI, no hook, no session.
   const root = mkdtempSync(join(tmpdir(), "aboard-wrapper-"));
   const lock = join(root, "a.lock");
   try {
@@ -198,8 +186,6 @@ test("a command that cannot be spawned is reported in the exit record", () => {
     assert.equal(existsSync(lock), false);
     const record = takeSessionExitRecord(lock);
     assert.equal(record?.exitCode, 127);
-    // The OS phrases this in the user's own language, so only its presence is
-    // asserted; the extension surfaces the text verbatim.
     assert.ok((record?.error ?? "").length > 0, "the spawn error is recorded");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -134,7 +134,6 @@ test("prepare and legacy commit reject missing dropdown assets before making a r
     const prepared = await request.post("/api/v1/publications/prepare", { headers, data: publication });
     expect(prepared.ok()).toBeTruthy();
     publicationId = (await prepared.json()).publication.id;
-    // Recreate a publication accepted by the old server without uploading an unrelated file.
     const { error } = await admin
       .from("grill_publications")
       .update({ original_payload: { payload: { questions: [broken] } } })

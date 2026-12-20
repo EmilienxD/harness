@@ -11,7 +11,6 @@ export async function assetResponse(asset: Asset, storage: Storage, method: stri
       { status: 404, headers: { "Cache-Control": "no-store" } },
     );
   if (asset.media_type.startsWith("video/")) {
-    // Storage handles ranges and seeking directly; video bytes never pass through a Vercel response.
     const { data, error } = await storage.createSignedUrl(asset.object_path, 60 * 60);
     if (error || !data) return unavailable();
     return new Response(null, {
@@ -26,7 +25,6 @@ export async function assetResponse(asset: Asset, storage: Storage, method: stri
   });
 }
 
-/** Container signatures complement the publisher's local FFmpeg validation. */
 export function mediaMatches(bytes: Buffer, type: string): boolean {
   if (type === "video/mp4")
     return (

@@ -13,7 +13,6 @@ import { startFakeOpenAiServer } from "../../core/openai-server.js";
 import { AGENT_PUBLISH_MARKER, DRAFT_MARKER, DRAFT_NAME, claudeTransition, codexTransition, scenarioCatalogHash } from "./scenario.js";
 import { createFakeGh, initializeRepository, isolatedCodexEnvironment, parseCodexThreadId, pythonCommand, readPublishedIssue, successfulOpenAiRequests, type FakeIssue, type IssuePlatform } from "../issues/support.js";
 
-/** Where drafts live, relative to the project root. */
 const DRAFTS_DIR = join(".harness", "issue-drafts");
 
 export interface IssueWritersJourneyResult {
@@ -171,12 +170,10 @@ async function onlyDraftPath(projectRoot: string, foreignName?: string): Promise
   return join(drafts, written[0]!);
 }
 
-/** Everything the tool leaves in the working tree, drafts directory included. */
 async function draftDirectoryEntries(projectRoot: string): Promise<readonly string[]> {
   const drafts = join(projectRoot, DRAFTS_DIR);
   const found: string[] = [];
   for (const entry of await readdir(drafts, { withFileTypes: true })) {
-    // A subdirectory would mean the flat-file layout regressed.
     found.push(entry.isDirectory() ? `${entry.name}/` : entry.name);
   }
   return found.sort();

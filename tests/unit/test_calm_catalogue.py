@@ -1,4 +1,3 @@
-"""Calm installs as an independent Pi extension with its upstream license."""
 
 import json
 

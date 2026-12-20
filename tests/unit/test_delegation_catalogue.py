@@ -147,7 +147,6 @@ def test_toolkit_upgrade_preserves_custom_registry_and_skill_pairs(tmp_path, mon
     source = tmp_path / "package" / "subagents-toolkit" / "SKILL.md"
     source.parent.mkdir(parents=True)
     source.write_bytes((tool.root / "subagents-toolkit" / "SKILL.md").read_bytes())
-    # Exercise the real toolkit payload without installing machine-level tools.
     old_tool = replace(
         tool, version="2.5.0", root=source.parents[1],
         files=tuple(

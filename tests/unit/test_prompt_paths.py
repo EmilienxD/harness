@@ -46,7 +46,6 @@ def test_markdown_punctuation_spaces_and_unrelated_text(tmp_path):
         tmp_path,
     )
 
-    # Check the file syntax and independent non-path tokens, not instruction wording.
     assert re.findall(r"\(`([^`]+)`\),", converted) == [os.sep.join(["src", "core.py"])]
     assert re.findall(r'"([^"]+)";', converted) == [os.sep.join(["C:", "a project", "notes.md"])]
     assert FILE_REFERENCE.findall(converted) == ["owner"]
@@ -71,7 +70,6 @@ def test_launch_and_resume_normalize_using_child_provider_and_preserve_request_h
     tmp_path, monkeypatch, provider, retry
 ):
     monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
-    # Exercise cross-provider dispatch and continuations with no provider metadata.
     sessions.register_observed("parent", tmp_path, "claude")
     inbox = enable_delegation("parent", "subagents-toolkit").inbox
     body = r"Inspect @src\core.py."

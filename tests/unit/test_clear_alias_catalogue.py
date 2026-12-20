@@ -1,4 +1,3 @@
-"""Clear-alias is a standalone Pi session-command alias at both installation scopes."""
 
 import json
 from pathlib import Path

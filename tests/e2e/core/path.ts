@@ -11,12 +11,6 @@ export function containsPath(parent: string, candidate: string): boolean {
   return rel === "" || (!rel.startsWith("..") && !paths.isAbsolute(rel));
 }
 
-/**
- * Resolve a CLI on PATH to a spawnable file. Windows CreateProcess ignores
- * PATHEXT, so a bare name never finds the `.cmd` shim that npm installs; the
- * launchers keep `shell: false`, so the concrete path is what makes them work.
- * Falls back to the bare name so a missing CLI still fails at spawn.
- */
 export function resolveExecutable(command: string): string {
   if (isAbsolute(command) || dirname(command) !== ".") return command;
   if (process.platform !== "win32") {
@@ -28,7 +22,7 @@ export function resolveExecutable(command: string): string {
           accessSync(candidate, constants.X_OK);
           return candidate;
         }
-      } catch { /* keep searching */ }
+      } catch {  }
     }
     return command;
   }
@@ -51,7 +45,7 @@ function resolveNativeExecutable(command: string): string | undefined {
       const candidate = join(directory, `${command}${suffix}`);
       try {
         if (statSync(candidate).isFile()) return candidate;
-      } catch { /* keep searching */ }
+      } catch {  }
     }
   }
   return undefined;
@@ -86,11 +80,6 @@ function npmShimCommand(file: string, args: readonly string[]): SpawnableCommand
   }
 }
 
-/**
- * Node refuses to spawn a `.cmd`/`.bat` directly (CVE-2024-27980). Standard
- * npm shims are translated to their Node entry point so argv is never parsed
- * by cmd.exe. Unknown batch files fail closed.
- */
 export function spawnableCommand(command: string, args: readonly string[]): SpawnableCommand {
   const file = resolveExecutable(command);
   if (process.platform !== "win32" || !/\.(?:cmd|bat)$/iu.test(file)) return { file, args };

@@ -1,4 +1,3 @@
-"""Launch and inspect the Lead's visible loop implementer."""
 
 from __future__ import annotations
 
@@ -118,7 +117,6 @@ def resume(identifier, message, *, parent_id=None):
 
 
 def _adopt(info, lead):
-    """A later /ship <PR> conversation takes over a released implementer and its future reports."""
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT provider FROM sessions WHERE id=?", (lead,)).fetchone()
@@ -126,13 +124,10 @@ def _adopt(info, lead):
             raise sessions.SessionError("a new Lead can only resume an implementer of its own provider")
         if db.execute("SELECT 1 FROM loop_sessions WHERE session_id=? AND active=0", (info["session_id"],)).fetchone() is None:
             raise sessions.SessionError("only a released implementer can change Lead")
-        # Children are addressed as agent-i within their parent, so take the next free index.
         index = db.execute(
             "SELECT MAX(n)+1 FROM (SELECT COALESCE(MAX(agent_index),0) n FROM sessions WHERE parent_session_id=? "
             "UNION ALL SELECT COALESCE(MAX(agent_number),0) FROM requests WHERE parent_session_id=?)", (lead, lead),
         ).fetchone()[0]
-        # Delivery sequences belong to each Lead: retire what the old Lead never
-        # acknowledged, then move the history with its (child, parent) references.
         db.execute("PRAGMA defer_foreign_keys=ON")
         db.execute("UPDATE requests SET acknowledgement_sequence=COALESCE(claim_sequence,0) WHERE child_session_id=? "
                    "AND state IN ('succeeded','failed','cancelled') AND acknowledgement_sequence IS NULL", (info["session_id"],))
@@ -168,7 +163,6 @@ def _pause(db, session_id, reason):
 
 
 def observe_event(session_id, event, prompt=None):
-    """Record user steering and invalidate verdicts when the user takes over."""
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         children = db.execute("SELECT l.session_id FROM loop_sessions l JOIN sessions s ON s.id=l.session_id WHERE l.active=1 AND (s.id=? OR s.parent_session_id=?)", (session_id, session_id)).fetchall()
@@ -176,8 +170,6 @@ def observe_event(session_id, event, prompt=None):
             if db.execute("SELECT 1 FROM loop_waits WHERE session_id=? AND state='expired'", (child,)).fetchone():
                 continue
             if event == "UserPromptSubmit" and isinstance(prompt, str):
-                # SQLite requires Unicode scalar values; preserve valid text and
-                # replace isolated JSON surrogate escapes only in stored narrative.
                 message = re.sub(r"[\ud800-\udfff]", "\ufffd", prompt)
                 db.execute("INSERT INTO loop_messages(session_id,source,message) VALUES (?,?,?)", (child, session_id, message))
             if child == session_id and event in {"UserPromptSubmit", "Interrupt", "StopFailure", "SessionEnd"}:
@@ -192,7 +184,6 @@ def _live(row):
 
 
 def respond(identifier, token, *, feedback=None, parent_id=None):
-    """Address exactly one live Stop hook, never a future provider turn."""
     info = lookup(identifier, parent_id=parent_id)
     error = None
     with connect() as db:
@@ -221,7 +212,6 @@ def report_and_wait(session_id, message, transcript_path, provider, *, timeout_s
         if usage is not None and usage.used_percentage is not None:
             measurement = {**asdict(usage), "used_percentage": usage.used_percentage}
     except Exception:
-        # Telemetry must never prevent a successful report from reaching the Lead.
         pass
     token = uuid.uuid4().hex
     with connect() as db:
@@ -265,7 +255,6 @@ def _release(db, session_id):
 
 
 def release_expired_after_exit(session_id):
-    """Free a timed-out reservation only when no execution can still work."""
     with connect() as db:
         db.execute("UPDATE loop_sessions SET active=0,released_at=CURRENT_TIMESTAMP "
                    "WHERE session_id=? AND active=1 "
@@ -286,8 +275,6 @@ def reconcile_worktree(cwd):
 def _expire(db, session_id, *, idle=False):
     if db.execute("SELECT 1 FROM loop_waits WHERE session_id=? AND state='expired'", (session_id,)).fetchone():
         return
-    # A parent may time out while the child is working, before any Stop wait
-    # exists. Persist a terminal marker without freeing its worktree yet.
     db.execute("INSERT INTO loop_waits(session_id,token,state,pid,heartbeat,deadline) VALUES (?,?,'expired',0,?,?) "
                "ON CONFLICT(session_id) DO UPDATE SET state='expired',feedback=NULL",
                (session_id, uuid.uuid4().hex, time.time(), time.time()))

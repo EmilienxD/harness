@@ -40,8 +40,6 @@ function imageValue(file: DiagramScene["files"][string] | undefined) {
           if ("childNodes" in node) return node.childNodes.map(nodeValue);
           return "value" in node ? node.value : null;
         };
-        // Excalidraw's XML serializer changes attribute order and empty-tag syntax on load.
-        // Compare SVG content so that this bookkeeping never creates user feedback.
         const fragment = parseFragment(svg);
         if (!fragment.childNodes.some((node) => "tagName" in node && node.tagName === "svg"))
           throw new Error("Invalid SVG");
@@ -50,7 +48,6 @@ function imageValue(file: DiagramScene["files"][string] | undefined) {
         svgCache.set(dataURL, value);
         dataURL = value;
       } catch {
-        // Malformed data still compares by its original bytes.
       }
     }
   }
@@ -66,7 +63,6 @@ function elementValue(element: DiagramScene["elements"][number]) {
       ]),
   );
 }
-/** One contract for unchanged status, summaries, persisted revisions and image binding. */
 export function meaningfulScene(scene: DiagramScene): string {
   const elements = live(scene);
   const fileIds = new Set(
@@ -81,7 +77,6 @@ export function meaningfulScene(scene: DiagramScene): string {
 export const diagramChanged = (baseline: DiagramScene, scene: DiagramScene) =>
   meaningfulScene(baseline) !== meaningfulScene(scene);
 
-/** A compact visual overview; exact change detection remains in meaningfulScene. */
 export function summarizeDiagram(baseline: DiagramScene, scene: DiagramScene): string {
   if (!diagramChanged(baseline, scene)) return "";
   type Element = DiagramScene["elements"][number];
@@ -108,7 +103,6 @@ export function summarizeDiagram(baseline: DiagramScene, scene: DiagramScene): s
     return "node";
   };
   const describe = (elements: Element[], drawing: Map<string, Element>) => {
-    // Bound text belongs to its container, including a newly attached label on an existing node.
     const independent = elements.filter(
       (element) => !(element.type === "text" && element.containerId && drawing.has(element.containerId)),
     );
@@ -153,7 +147,6 @@ export function summarizeDiagram(baseline: DiagramScene, scene: DiagramScene): s
       categories.add("labels");
       if (element.type === "text" && previous.type === "text") renames.push([previous.text, element.text]);
     }
-    // Binding focus/gap changes accompany node movement; only endpoint identity changes are connections.
     if (take(["startBinding", "endBinding"])) {
       const target = (value: unknown) =>
         value && typeof value === "object" && "elementId" in value ? value.elementId : null;
@@ -185,7 +178,6 @@ export function summarizeDiagram(baseline: DiagramScene, scene: DiagramScene): s
       ])
     )
       categories.add("styling");
-    // Reciprocal boundElements updates are bookkeeping consequences of label/connection edits.
     take(["boundElements"]);
     if (take(["containerId"])) categories.add("labels");
     if (take(["frameId", "groupIds"])) categories.add("layout");
@@ -221,7 +213,6 @@ export function summarizeDiagram(baseline: DiagramScene, scene: DiagramScene): s
   }
   if (!clauses.length) return "Updated drawing content.";
   let summary = `${clauses.join("; ")}.`;
-  // Aggregate whole clauses instead of truncating labels or losing entire categories.
   if (summary.length > 200)
     summary = `${[additions && "added elements", removals && "removed elements", updates.length && `updated ${join(updates)}`].filter(Boolean).join("; ")}.`;
   return summary[0]!.toUpperCase() + summary.slice(1);

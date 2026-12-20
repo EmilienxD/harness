@@ -1,4 +1,3 @@
-"""Detached execution supervision and PID birth identity checks."""
 
 from __future__ import annotations
 
@@ -102,7 +101,6 @@ def process_alive(pid: int) -> bool:
 
 
 def live_executions(session_id: str) -> list[str]:
-    """Settle every verifiably dead execution and report the ones still running."""
     with connect() as connection:
         rows = connection.execute(
             "SELECT id,supervisor_pid,supervisor_birth,provider_pid,provider_birth FROM executions WHERE session_id=? AND superseded_at IS NULL AND state IN ('prepared','starting','running','uncertain')",
@@ -201,7 +199,6 @@ def provider_name(environment: dict[str, str]) -> str:
 
 
 def stderr_detail(root: Path, limit: int = 300) -> str | None:
-    """The provider's own last diagnostic line, which usually states why it stopped."""
     try:
         with (root / "stderr.log").open("rb") as source:
             source.seek(0, os.SEEK_END)
@@ -226,7 +223,6 @@ def _startup_failure(execution_id: str, root: Path, name: str) -> str:
             "SELECT e.exit_code,r.reason FROM executions e LEFT JOIN requests r ON r.id=e.request_id WHERE e.id=?",
             (execution_id,),
         ).fetchone()
-    # The exit code is committed with the failed state; a supervisor error commits its reason with it.
     if code is not None:
         return with_detail(f"{name} exited with code {code}", stderr_detail(root))
     return recorded or with_detail(f"{name} failed to start", stderr_detail(root))
@@ -288,9 +284,6 @@ def start(
         if visible:
             sessions._visible_terminal(command, environment, cwd)
         else:
-            # DETACHED_PROCESS makes Windows ignore CREATE_NO_WINDOW, so a venv's Python
-            # launcher would give the real interpreter a visible console. A windowless
-            # console of its own still outlives the parent's console.
             options = (
                 {"creationflags": subprocess.CREATE_NO_WINDOW}
                 if os.name == "nt"
@@ -318,7 +311,6 @@ def start(
             )
         specification.unlink(missing_ok=True)
         raise
-    # Startup is proven by SessionStart or structured provider output, never Popen.
     name = provider_name(environment)
     deadline = time.monotonic() + STARTUP_SECONDS
     while time.monotonic() < deadline:
@@ -331,13 +323,10 @@ def start(
         if state == "failed":
             raise sessions.SessionError(_startup_failure(execution_id, root, name))
         time.sleep(0.05)
-    # This bounds the caller's wait, not the provider's initialization. Silence
-    # (including compaction) must retain an uncertain execution, never cancel it.
     raise sessions.SessionError(_unverified_startup(root, name, cwd, visible))
 
 
 def native_command(argv: list[str]) -> list[str]:
-    """Resolve Windows npm shims to native Node argv without shell interpolation."""
     if os.name != "nt":
         return argv
     executable = shutil.which(argv[0]) or argv[0]
@@ -365,7 +354,6 @@ def native_command(argv: list[str]) -> list[str]:
 
 
 class PiRun:
-    """Pi exits zero after failed or aborted responses; settlement and the final message decide."""
 
     def __init__(self) -> None:
         self.message: dict | None = None
@@ -373,7 +361,6 @@ class PiRun:
         self.aborted = False
 
     def observe(self, event: dict) -> str | None:
-        """Record one JSON-mode event and return the session ID its header announces."""
         kind = event.get("type")
         if kind == "session":
             return event["id"] if isinstance(event.get("id"), str) and event["id"] else None
@@ -506,7 +493,6 @@ def supervise(execution_id: str, specification: Path) -> int:
             else:
                 success = code == 0 and bool(message)
                 reason = None if success else f"{name} exited with code {code}" if code else f"{name} finished without a final response"
-            # Process-level failures leave their cause on stderr, not in the event stream.
             if not success and (code != 0 or (pi_run is not None and not pi_run.settled)):
                 reason = with_detail(reason, stderr_detail(root))
             report_child_stop(

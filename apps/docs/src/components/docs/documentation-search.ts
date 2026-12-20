@@ -28,7 +28,6 @@ export function searchTerms(query: string) {
   return useful.length ? useful : words;
 }
 
-// A single insertion, deletion, substitution, or adjacent transposition.
 function oneEditAway(left: string, right: string) {
   if (Math.abs(left.length - right.length) > 1) return false;
   if (left.length === right.length) {
@@ -102,7 +101,6 @@ export function searchDocumentation(index: SearchEntry[], query: string) {
     return [{ entry, score, approximate }];
   }).sort((left, right) => right.score - left.score || left.entry.title.localeCompare(right.entry.title));
 
-  // Show the best destination per article instead of repeating the same page.
   const seen = new Set<string>();
   const matches = ranked.filter(({ entry }) => {
     if (seen.has(entry.slug)) return false;

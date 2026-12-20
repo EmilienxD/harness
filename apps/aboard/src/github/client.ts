@@ -47,8 +47,6 @@ export class ProcessGhExecutor implements GhExecutor {
       return await this.execute(args, this.cwd);
     } catch (error) {
       const cause = error as { code?: unknown; stderr?: unknown; stdout?: unknown };
-      // gh exits nonzero for a missing issue, even though GraphQL supplies the
-      // expected null. Only that exact lookup failure is optional context.
       const missingIssue = args[0] === "api" && args[1] === "graphql" && isMissingIssueResponse(cause.stdout);
       throw new GitHubBoundaryError(missingIssue ? "issue-not-found" : "command-failed", "GitHub CLI command failed", {
         exitCode: typeof cause.code === "number" ? cause.code : undefined,
@@ -97,7 +95,6 @@ export interface ReviewState {
   readonly unresolvedThreadCount: number;
 }
 
-/** GraphQL spells these APPROVED / CHANGES_REQUESTED / REVIEW_REQUIRED; null is an unreviewed pull request. */
 function reviewDecision(value: unknown, context: string): ReviewState["decision"] {
   if (value === null || value === undefined) return "unreviewed";
   return string(value, context).toLowerCase().replace("_", "-") as ReviewState["decision"];
@@ -109,7 +106,6 @@ export interface UnreviewedMerge {
   readonly mergedAt: string;
 }
 
-/** An open pull request summary. */
 export interface OpenPullRequest {
   readonly number: number;
   readonly title: string;
@@ -124,7 +120,6 @@ export interface BranchPullRequest {
   readonly base: string;
 }
 
-/** The complete open-issue queue used by auto-run. */
 export interface ImplementableIssues {
   readonly candidates: readonly CandidateIssue[];
 }
@@ -140,9 +135,7 @@ export interface PullRequestMergeFacts {
   readonly mergeable: "mergeable" | "conflicting" | "unknown";
   readonly url: string;
   readonly headSha: string;
-  /** GitHub's resulting commit once merged. */
   readonly mergeCommitSha?: string;
-  /** Already in the pull-request query, so callers need no second round trip for it. */
   readonly reviewDecision: ReviewState["decision"];
 }
 
@@ -340,7 +333,6 @@ function parseIssue(
   };
 }
 
-/** One row of the open-issue page, parsed once and projected two ways. */
 interface OpenIssueRow {
   readonly number: number;
   readonly title: string;
@@ -488,23 +480,16 @@ export class GitHubClient implements GitHubPromptSource {
     return items.length === 0 ? undefined : integer(record(items[0], "pull request").number, "pull request.number");
   }
 
-  /** The newest pull request using this head branch, in any state. */
   public async findPullRequestForBranch(branch: string): Promise<number | undefined> {
     const output = await this.gh.run(["pr", "list", "--state", "all", "--head", branch, "--limit", "1", "--json", "number"]);
     const items = array(json(output, "branch pull request lookup"), "branch pull request lookup");
     return items.length === 0 ? undefined : integer(record(items[0], "pull request").number, "pull request.number");
   }
 
-  /**
-   * The newest pull request for each head branch, in any state, in one query —
-   * the batched form of `findPullRequestForBranch` for plan-wide checks.
-   */
   public async findPullRequestsByHead(branches: readonly string[]): Promise<ReadonlyMap<string, number>> {
     const found = new Map<string, number>();
     const wanted = [...new Set(branches)];
     if (wanted.length === 0) return found;
-    // A first:1 lookup per branch, aliased into a single GraphQL round trip.
-    // Aliases must be GraphQL names, so the branch is carried as a variable.
     const fields = wanted.map((branch, index) =>
       `b${index}:pullRequests(headRefName:$h${index},first:1,states:[OPEN,CLOSED,MERGED],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number}}`
     ).join(" ");
@@ -520,7 +505,6 @@ export class GitHubClient implements GitHubPromptSource {
     return found;
   }
 
-  /** Pull requests whose head or base is one of the named branches, for destructive-cleanup previews. */
   public async listPullRequestsForBranches(branches: readonly string[]): Promise<readonly BranchPullRequest[]> {
     if (branches.length === 0) return [];
     const wanted = new Set(branches);
@@ -597,8 +581,6 @@ export class GitHubClient implements GitHubPromptSource {
     const output = await this.gh.run(["pr", "list", "--state", "open", "--limit", "50", "--json", "number,title,reviewDecision"]);
     return array(json(output, "open pull requests"), "open pull requests").map((value, index) => {
       const item = record(value, `open pull request[${index}]`);
-      // `reviewDecision` is null until a review is requested or submitted, which
-      // is the ordinary state of a freshly opened aboard pull request.
       const decision = item.reviewDecision === null || item.reviewDecision === undefined || item.reviewDecision === ""
         ? "no review yet"
         : string(item.reviewDecision, `open pull request[${index}].reviewDecision`).toLowerCase().replaceAll("_", " ");
@@ -746,8 +728,6 @@ export class GitHubClient implements GitHubPromptSource {
 
   async #ownerRepo(): Promise<{ readonly owner: string; readonly repo: string }> {
     this.#identity ??= this.#resolveOwnerRepo().catch((error: unknown) => {
-      // A failed lookup must not be cached, or a transient `gh` outage would
-      // poison every later query for the life of the extension host.
       this.#identity = undefined;
       throw error;
     });

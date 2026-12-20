@@ -34,7 +34,6 @@ test("a command that cannot be started is refused with its reason", async () => 
   assert.equal(result.ok, false);
   assert.match(result.ok ? "" : result.reason, /ENOENT/);
 
-  // The launch paths need this as a throw, carrying the setting to fix.
   const error = await instance.require(["claude"]).catch((caught: unknown) => caught);
   assert.ok(error instanceof ClaudePreflightError);
   assert.match(error.message, /\.harness\/config\.json/);
@@ -65,8 +64,6 @@ test("a Python traceback reports its actual error line, not the banner", async (
 });
 
 test("a good answer is cached per command, a bad one is retried", async () => {
-  // Installing Claude and clicking launch again must not need a window reload;
-  // an unchanged working command must not spawn a process per launch.
   const failing = probe([new Error("spawn claude ENOENT"), { code: 0, stdout: "2.1.199\n", stderr: "" }]);
   assert.equal((await failing.instance.verify(["claude"])).ok, false);
   assert.equal((await failing.instance.verify(["claude"])).ok, true);
@@ -76,7 +73,6 @@ test("a good answer is cached per command, a bad one is retried", async () => {
   await working.instance.verify(["claude"]);
   await working.instance.verify(["claude"]);
   assert.equal(working.callCount(), 1);
-  // A different command is a different question.
   await working.instance.verify(["wrapper", "run"]);
   assert.equal(working.callCount(), 2);
   working.instance.invalidate();
@@ -92,8 +88,6 @@ test("concurrent launches share one probe", async () => {
 
 test("an empty command is refused rather than spawning the shell's idea of nothing", async () => {
   const { instance, callCount } = probe([{ code: 0, stdout: "", stderr: "" }]);
-  // An empty list falls back to the default command; only a literal empty
-  // program is unanswerable.
   await instance.verify([]);
   assert.equal(callCount(), 1);
   assert.equal((await instance.verify([""])).ok, true);

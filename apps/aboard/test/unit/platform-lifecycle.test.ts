@@ -172,7 +172,6 @@ test("a submitted Claude prompt confirms only a delivery waiting on that exact s
     method: "POST", url: new URL("/hooks/prompt-submit", "http://127.0.0.1"), headers: {}, body, signal: AbortSignal.abort(),
   } as AuthenticatedBridgeRequest);
 
-  // The user's own prompts land here constantly; nobody is waiting on them.
   assert.deepEqual(await post({ agentId, sessionId: actual }), { status: 200, body: { ok: true, accepted: false } });
 
   const expectation = prompts.expect(actual, 60_000);

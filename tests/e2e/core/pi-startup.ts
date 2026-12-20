@@ -6,7 +6,6 @@ import { promisify } from "node:util";
 import { spawnableCommand } from "./path.js";
 import type { PiWorkspace } from "./pi.js";
 
-/** JSON/RPC suppress interactive warnings; run the installed CLI's actual startup detector. */
 export async function piLegacyDirectoryWarningCount(workspace: PiWorkspace): Promise<number> {
   const command = spawnableCommand("pi", []);
   let root = dirname(await realpath(command.args[0] ?? command.file));
@@ -14,7 +13,7 @@ export async function piLegacyDirectoryWarningCount(workspace: PiWorkspace): Pro
     try {
       const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
       if (manifest.name === "@earendil-works/pi-coding-agent") break;
-    } catch { /* ascend from the CLI entry to its package */ }
+    } catch {  }
     const parent = dirname(root);
     if (parent === root) throw new Error("Pi startup checks require the installed npm package");
     root = parent;

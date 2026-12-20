@@ -1,15 +1,3 @@
-"""Regression tests for the /commit UserPromptSubmit hook's gitignore handling.
-
-The hook parses the session transcript for the files Claude wrote and stages
-exactly those. Files under a gitignored path (an agent-scratch dir like
-`.issues-gateway/`, build output, ...) must be *reported* as skipped, never
-staged -- otherwise `/commit --dry` claims it "Would stage" a file git then
-refuses, and a real `/commit` whose only write is ignored dies on a spurious
-`git add failed` (git add exits 1 on an ignored pathspec).
-
-These run the hook's own helpers against a real throwaway repo, so they need
-git on PATH (declared by the tool's `requires`).
-"""
 import importlib.util
 import io
 import json
@@ -58,7 +46,6 @@ def repo(tmp_path, monkeypatch):
     (repo / "seed.md").write_text("seed\n")
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "init")
-    # The directory the agent scribbles in, and which the user gitignores.
     (repo / ".gitignore").write_text(".issues-gateway/\n")
     (repo / ".issues-gateway" / "abc").mkdir(parents=True)
     (repo / ".issues-gateway" / "abc" / "issue-0.md").write_text("draft\n")
@@ -102,23 +89,18 @@ def test_ignored_writes_are_not_staged_and_are_reported(repo):
         os.unlink(transcript)
 
     assert scan is not None
-    # Only the real (non-ignored) write survived the filter.
     assert scan.paths == [os.path.normpath(str(track))]
-    # Both ignored paths are reported as skipped, not silently dropped.
     assert set(scan.ignored) == {
         os.path.normpath(str(ignored_existing)),
         os.path.normpath(str(ignored_deleted)),
     }
 
-    # ... and the same filter is what a real /commit stages with.
     present, deletions, unmatched = hook.resolve_stage_set(scan.paths, str(repo))
     assert [os.path.basename(p) for p in present] == ["TEST.md"]
     assert deletions == [] and unmatched == []
 
 
 def test_ignored_deleted_file_still_ignored_not_reported_missing(repo):
-    """A gitignored write to a file that no longer exists must read as
-    'gitignored', not as the baffling 'no longer exist' the bug produced."""
     gone = repo / ".issues-gateway" / "abc" / "gone.md"
     transcript = _transcript(gone)
     try:
@@ -126,16 +108,13 @@ def test_ignored_deleted_file_still_ignored_not_reported_missing(repo):
     finally:
         os.unlink(transcript)
 
-    assert scan.paths == []  # nothing left to stage
+    assert scan.paths == []
     assert scan.ignored == [os.path.normpath(str(gone))]
-    # resolve_stage_set never even sees it.
     present, deletions, unmatched = hook.resolve_stage_set(scan.paths, str(repo))
     assert present == [] and deletions == [] and unmatched == []
 
 
 def test_tracked_file_inside_ignored_dir_still_stages(repo):
-    """gitignore ignores *untracked* files only; an ignored dir's tracked file
-    Claude actually edited is a real change and must not be filtered out."""
     tracked_ignored = repo / ".issues-gateway" / "abc" / "issue-0.md"
     _git(repo, "add", "-f", ".issues-gateway/abc/issue-0.md")
     _git(repo, "commit", "-qm", "track it")
@@ -152,8 +131,6 @@ def test_tracked_file_inside_ignored_dir_still_stages(repo):
 
 
 def test_only_ignored_writes_stage_nothing(repo):
-    """The pre-fix failure: with nothing but an ignored write, `git add` was
-    handed an ignored pathspec and exited 1, failing the whole commit."""
     gone = repo / ".issues-gateway" / "abc" / "gone.md"
     transcript = _transcript(gone)
     try:
@@ -163,7 +140,6 @@ def test_only_ignored_writes_stage_nothing(repo):
 
     present, deletions, _ = hook.resolve_stage_set(scan.paths, str(repo))
     assert present + deletions == []
-    # stage_paths on the filtered set is a no-op rather than an error.
     result, targets = hook.stage_paths(scan.paths, str(repo))
     assert result is None and targets == []
     assert _git(repo, "status", "--porcelain", "--", ".issues-gateway").strip() == ""
@@ -205,7 +181,6 @@ def _shell_record(command, cwd):
 
 
 def _mixed_transcript(repo, *, tool_writes=(), commands=()):
-    """A session that used Write for some files and the shell for others."""
     fh, name = __import__("tempfile").mkstemp(suffix=".jsonl")
     with os.fdopen(fh, "w", encoding="utf-8") as out:
         for p in tool_writes:
@@ -232,8 +207,6 @@ def _scan(transcript, repo):
     ("cat in.txt | tee shell.md", "shell.md"),
 ])
 def test_shell_written_files_are_staged(repo, command, filename):
-    """The bug: a file Claude wrote through Bash never reached `git add`, so
-    it silently missed the commit."""
     (repo / filename).write_text("shell change\n")
     scan = _scan(_mixed_transcript(repo, commands=[command]), repo)
     assert scan.paths == [os.path.normpath(str(repo / filename))]
@@ -241,9 +214,6 @@ def test_shell_written_files_are_staged(repo, command, filename):
 
 
 def test_mixed_session_stages_both_kinds_of_write(repo):
-    """The case the fallback never covered: with at least one Edit/Write in
-    the session there was a path list, so the shell-written file was dropped
-    from it instead of triggering the stage-everything fallback."""
     tool_written = repo / "tool.md"
     tool_written.write_text("by Write\n")
     shell_written = repo / "shell.md"
@@ -267,7 +237,6 @@ def test_mixed_session_stages_both_kinds_of_write(repo):
 
 
 def test_shell_deletion_is_staged_as_a_deletion(repo):
-    """`rm` on a tracked file is a change to commit like any other."""
     (repo / "seed.md").unlink()
     scan = _scan(_mixed_transcript(repo, commands=["rm seed.md"]), repo)
     present, deletions, unmatched = hook.resolve_stage_set(scan.paths, str(repo))
@@ -295,17 +264,12 @@ def test_read_only_commands_contribute_nothing(repo):
     "cd sub && sed -i 's/a/b/' f.txt",
 ])
 def test_unreadable_shell_write_has_no_usable_stage_set(repo, command):
-    """A write we can see but can't name must not quietly commit a subset."""
     scan = _scan(_mixed_transcript(repo, commands=[command]), repo)
     assert scan.unresolved, command
-    # Even with a perfectly good path list from other writes, the answer is
-    # None -- which stops automatic staging.
     assert hook.changed_paths(scan) is None
 
 
 def test_failed_shell_command_is_not_a_write(repo):
-    """PostToolUse-style is_error records already filter tool writes; a failed
-    heredoc must not widen the commit either."""
     transcript = _mixed_transcript(repo, commands=["git apply fix.patch"])
     with open(transcript, "a", encoding="utf-8") as out:
         out.write(json.dumps({
@@ -322,8 +286,6 @@ def test_failed_shell_command_is_not_a_write(repo):
 
 
 def test_heredoc_body_is_not_parsed_as_commands(repo):
-    """A shell snippet inside a heredoc is the file's content, not something
-    the session ran."""
     command = "cat > script.sh <<'EOF'\nrm -rf build\nmv a.md b.md\nEOF"
     scan = _scan(_mixed_transcript(repo, commands=[command]), repo)
     assert scan.paths == [os.path.normpath(str(repo / "script.sh"))]
@@ -340,12 +302,9 @@ def test_dry_run_stops_on_unresolved_targets(repo):
 
 
 def test_stopped_preview_still_lists_known_paths(repo):
-    """An unresolved shell write stops the preview but keeps known paths visible."""
     tool_written = repo / "tool.md"
     tool_written.write_text("x\n")
 
-    # A for-loop whose in-place edit's target is held in a variable. The
-    # hook correctly flags it as a write with an unreadable target.
     loop_cmd = (
         'for f in a b c; do\n'
         '  sed -i s/x/y/ "$f"\n'
@@ -355,7 +314,7 @@ def test_stopped_preview_still_lists_known_paths(repo):
         repo, tool_writes=[tool_written], commands=[loop_cmd]
     )
     scan = _scan(transcript, repo)
-    assert scan.unresolved  # the trigger
+    assert scan.unresolved
     assert scan.paths == [os.path.normpath(str(tool_written))]
 
     report = hook.build_dry_run_report(
@@ -363,15 +322,12 @@ def test_stopped_preview_still_lists_known_paths(repo):
     )
     assert "Commit stopped:" in report
     assert "Would stage all" not in report
-    # But the known write is *named*, not silently dropped from the report.
     assert "tool.md" in report
     assert "Known path:" in report
-    # Stopped previews must not present the whole tree as a proposed commit.
     assert "Changes to commit:" not in report
 
 
 def test_dry_run_stops_on_unreadable_transcript(repo):
-    """Unreadable transcript diagnostics must not propose repository-wide staging."""
     (repo / "TEST.md").write_text("x\n")
     report = hook.build_dry_run_report(
         "msg", "sid", "", str(repo), None, hook.Flags(dry=True, use_ai=False)

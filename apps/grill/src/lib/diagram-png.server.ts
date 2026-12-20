@@ -10,7 +10,6 @@ function crc32(bytes: Buffer) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-/** Validate canvas PNG chunk integrity and bounded, noninterlaced 8-bit pixel data. */
 export function validDiagramPng(bytes: Buffer): boolean {
   try {
     if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return false;

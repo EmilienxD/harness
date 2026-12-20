@@ -1,4 +1,3 @@
-"""Workflow status and confirmation through their installed CLI seam."""
 import json
 import os
 import runpy

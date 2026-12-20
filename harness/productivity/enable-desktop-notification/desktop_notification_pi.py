@@ -1,4 +1,3 @@
-"""Small native Pi transport for the shared operating-system notifier."""
 from __future__ import annotations
 
 import json

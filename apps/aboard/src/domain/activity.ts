@@ -13,7 +13,6 @@ import {
 
 export const ACTIVITY_LIMIT = 20;
 
-/** The `aboard: ` prefix every terminal aboard creates carries. */
 const TERMINAL_NAME_PREFIX = "aboard: ";
 
 export type AgentOutcome =
@@ -34,40 +33,30 @@ export type RunOutcome =
   | "failed"
   | "discarded";
 
-/** The launch facts a reopen replays. No prompt text, no conversation content. */
 export interface ReopenableSession {
   readonly executionMode?: import("./contracts.js").ExecutionMode;
   readonly platform: AgentPlatformId;
   readonly sessionId: SessionId;
   readonly issueNumbers?: readonly number[];
   readonly chromeEnabled?: true;
-  /** Where the session ran, when that was not the workspace root. */
   readonly cwd?: string;
-  /** Replays auto-run's git/GitHub command fence when this conversation reopens. */
   readonly autoRunRestricted?: true;
 }
 
 export interface AgentActivityEntry {
   readonly kind: "agent";
-  /** Stable within the store, so appends can be idempotent. */
   readonly id: string;
   readonly at: IsoTimestamp;
   readonly agentId: AgentId;
   readonly type: AgentType;
-  /** The launch description, as shown on the terminal. */
   readonly description: string;
-  /** Provider conversation title, independent of aboard's routing identity. */
   readonly title?: string;
   readonly outcome: AgentOutcome;
-  /** Wall-clock launch duration. Summary metadata only; no conversation telemetry. */
   readonly durationMs?: number;
-  /** Short and human-readable; the stack stays in the output channel. */
   readonly reason?: string;
   readonly issueNumbers?: readonly number[];
   readonly pullRequest?: number;
-  /** Present while the terminal may still be open, so the row can focus it. */
   readonly terminalId?: TerminalId;
-  /** Present only when this conversation can be handed back to the user. */
   readonly reopen?: ReopenableSession;
 
 }
@@ -79,13 +68,11 @@ export interface RunActivityEntry {
   readonly runId: string;
   readonly attempt: number;
   readonly outcome: RunOutcome;
-  /** Duration of this attempt, derived from its recorded start or resume row. */
   readonly durationMs?: number;
   readonly completedIssues?: number;
   readonly totalIssues?: number;
   readonly currentIssue?: number;
   readonly reason?: string;
-  /** The plan's issue numbers, so the row can say what the run was for. */
   readonly issueNumbers?: readonly number[];
   readonly pullRequest?: number;
 }
@@ -103,22 +90,18 @@ export function isReopenableType(type: AgentType): boolean {
   return !isNonRestorablePersistedAgentType(type);
 }
 
-/** The original launch was handed to the user; reporting is an independent axis. */
 export function isInteractiveLaunch(session: AgentSession): boolean {
   return session.attended === true && isReopenableType(session.identity.type);
 }
 
-/** The selected platform can hand this conversation back after its original caller is gone. */
 export function canReopenSession(session: AgentSession): boolean {
   return isReopenableType(session.identity.type);
 }
 
-/** Empty interactive launches are neither conversations to reopen nor outcomes worth retaining. */
 export function shouldRecordEndedSession(session: AgentSession, conversationStarted: boolean): boolean {
   return !isInteractiveLaunch(session) || conversationStarted;
 }
 
-/** The description a terminal name carries, without aboard's own prefix. */
 export function describeTerminalName(name: string): string {
   return name.startsWith(TERMINAL_NAME_PREFIX) ? name.slice(TERMINAL_NAME_PREFIX.length) : name;
 }
@@ -205,8 +188,6 @@ export function appendActivity(
 ): ActivityDto {
   const previous = (store ?? EMPTY_ACTIVITY).entries.filter((existing) => {
     if (existing.id === entry.id) return false;
-    // A run attempt is one useful history item. Its final outcome replaces the
-    // temporary start/resume marker instead of spending two of the twenty slots.
     if (
       entry.kind === "run" && existing.kind === "run"
       && entry.runId === existing.runId && entry.attempt === existing.attempt
@@ -223,18 +204,14 @@ function elapsedMs(startedAt: IsoTimestamp, endedAt: IsoTimestamp): number | und
   return Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined;
 }
 
-/** True when clearing the store would cost the user a way back into a conversation. */
 export function hasReopenableEntries(store: ActivityDto | undefined): boolean {
   return (store ?? EMPTY_ACTIVITY).entries.some((entry) => entry.kind === "agent" && entry.reopen !== undefined);
 }
 
 
 export type ReopenOrigin =
-  /** Still running with an open terminal: reopening means focusing it. */
   | "live"
-  /** Gone from the fleet; the activity store is the only record it existed. */
   | "ended"
-  /** Discovered from native history; Aboard does not know whether another process has it open. */
   | "native";
 
 export interface ReopenCandidate {
@@ -246,13 +223,10 @@ export interface ReopenCandidate {
   readonly description: string;
   readonly title?: string;
   readonly origin: ReopenOrigin;
-  /** When this session last mattered: its end, or its start while it still runs. */
   readonly at: IsoTimestamp;
-  /** Present only for a live candidate, which is focused rather than relaunched. */
   readonly terminalId?: TerminalId;
   readonly issueNumbers?: readonly number[];
   readonly chromeEnabled?: boolean;
-  /** Where the session ran; absent means the workspace root. */
   readonly cwd?: string;
   readonly autoRunRestricted?: true;
 }
@@ -286,8 +260,6 @@ export function reopenCandidates(
   }
   for (const entry of (store ?? EMPTY_ACTIVITY).entries) {
     if (entry.kind !== "agent" || entry.reopen === undefined) continue;
-    // Defensive rather than redundant: the file survives upgrades, so a type
-    // this version will not reopen may still be in it.
     if (!isReopenableType(entry.type) || candidates.has(entry.agentId)) continue;
     candidates.set(entry.agentId, {
       ...(entry.reopen.executionMode === undefined ? {} : { executionMode: entry.reopen.executionMode }),

@@ -1,8 +1,6 @@
 import { runShipJourney, type ShipPlatform } from "./run.js";
 import { SCENARIOS, type ShipScenario } from "./scenario.js";
 
-// Usage: cli.js [claude|chatgpt|all] [scenario|all]. Journeys share one GitHub
-// fixture and must therefore run sequentially.
 const [platformArg = "all", scenarioArg = "all"] = process.argv.slice(2);
 const platforms: ShipPlatform[] = platformArg === "all" ? ["claude", "chatgpt"] : [platformArg as ShipPlatform];
 const scenarios: ShipScenario[] = scenarioArg === "all" ? [...SCENARIOS] : [scenarioArg as ShipScenario];

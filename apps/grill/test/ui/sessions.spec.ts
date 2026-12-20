@@ -51,7 +51,6 @@ function detail(id: string) {
   return { session: session(id), rounds: [{ id: `round-${id}`, number: 1, status: "active" }], aboard: null };
 }
 
-// Let the browser consume the released response and React commit before checking the DOM.
 async function settle(page: Page) {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
@@ -61,7 +60,6 @@ async function board(page: Page, initial = [session("a"), session("b")]) {
   let revision = 0;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
-    // These race fixtures deliberately change on every poll to exercise in-flight responses.
     if (path === "changes") return route.fulfill({ json: { content: String(++revision), presence: "online" } });
     if (path === "sessions") return route.fulfill({ json: { sessions } });
     if (path.startsWith("sessions/chatgpt/")) {
@@ -131,7 +129,6 @@ for (const stage of ["detail", "round"] as const) {
     await started.promise;
     await choose(page, "b");
     await expect(page.getByRole("heading", { name: "Question for b" })).toBeVisible();
-    // Hold B's next poll so it cannot conceal an incorrectly accepted A response.
     const hold = (route: Route) => route.abort();
     await page.route("**/api/v1/sessions/chatgpt/b", hold);
     release.resolve();

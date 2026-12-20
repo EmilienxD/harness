@@ -278,13 +278,11 @@ async function deleteSession(provider: string, sessionId: string): Promise<Respo
       if (asset.object_path) objectPaths.add(asset.object_path);
     }
   }
-  // Keep all database metadata intact when Storage fails so cleanup can be retried safely.
   if (objectPaths.size) {
     const { error: storageError } = await supabaseAdmin.storage.from(BUCKET).remove([...objectPaths]);
     if (storageError) return problem(500, "delete_failed", "The session's stored assets could not be deleted.");
   }
 
-  // Publications and their committed rounds reference each other, so release the publication side first.
   const { error: unlinkError } = await supabaseAdmin
     .from("grill_publications")
     .update({ committed_round_id: null })
@@ -346,7 +344,6 @@ async function preparePublication(request: Request): Promise<Response> {
     return {
       ...asset,
       id,
-      // References with identical bytes still need distinct immutable objects and asset rows.
       object_path: `${sessionHash}/${publicationId}/${id}/${asset.sha256}`,
     };
   });
@@ -381,7 +378,6 @@ async function preparePublication(request: Request): Promise<Response> {
   return publicationResponse(publication);
 }
 
-/** The hook decodes HTML entities while discovering assets, so the stored markup may still encode them. */
 function referenceVariants(reference: string): string[] {
   if (!reference.includes("&")) return [reference];
   return [reference, ...["&amp;", "&#38;", "&#x26;"].map((entity) => reference.split("&").join(entity))];
@@ -411,7 +407,6 @@ async function publicationResponse(publication: Record<string, unknown>): Promis
       const { data, error } = await supabaseAdmin.storage
         .from(BUCKET)
         .createSignedUploadUrl(item.object_path, { upsert: false });
-      // A retry re-signs immutable object names; an existing object is already durable, so omit its target.
       if (error && isDuplicateObject(error)) continue;
       if (error || !data) return problem(500, "upload_target_failed", "Upload targets could not be created.");
       targets.push({
@@ -457,7 +452,6 @@ async function commitPublication(request: Request, id: string): Promise<Response
     project?: { name: string; path: string };
     payload: { questions: Array<{ explanation_html: string }> };
   };
-  // Prepared publications from older publishers must pass the same completeness check.
   const checked = validatePublication({
     provider: publication.provider,
     session_id: publication.provider_session_id,
@@ -545,7 +539,6 @@ async function committedResponse(
 async function saveAnswer(request: Request, roundId: string, questionId: string): Promise<Response> {
   const parsed = answerBody.safeParse(await readJson(request));
   if (!parsed.success) return problem(422, "invalid_answer", "The answer is invalid.");
-  // The board autosaves every edit, so this reads only what validation needs rather than the whole round.
   const { data: round } = await supabaseAdmin
     .from("grill_round_answer_options")
     .select("status,payload,session_id")
@@ -573,7 +566,6 @@ async function saveAnswer(request: Request, roundId: string, questionId: string)
           round_id: roundId,
           question_id: questionId,
           ...parsed.data,
-          // Stored as typed so an echo never trims text mid-edit; the prompt compiler trims instead.
           note: parsed.data.note?.trim() ? parsed.data.note : null,
           queued_at: parsed.data.state === "queued" ? new Date().toISOString() : null,
           updated_at: new Date().toISOString(),
@@ -609,7 +601,6 @@ async function promptOperation(request: Request, roundId: string, operation: str
   if (result.missingImages)
     return problem(409, "diagram_export_required", "A changed diagram needs its saved image. Retry review.");
   if (operation === "prompt-preview") {
-    // Freeze reviewed image references before displaying the prompt, including history copies.
     if (result.images.length) {
       const { data, error } = await supabaseAdmin.rpc("grill_snapshot_diagrams", {
         target_round: roundId,
@@ -688,7 +679,6 @@ async function createDelivery(snapshotId: string, request: Request): Promise<Res
     .limit(1)
     .maybeSingle();
   if (!presence) return problem(409, "aboard_unavailable", "The answer relay is not connected to this exact session.");
-  // A gesture owns a delivery identity; retries reuse it, deliberate resends get a new identity.
   const { data: existing } = await supabaseAdmin
     .from("grill_deliveries")
     .select("*")

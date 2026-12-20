@@ -8,7 +8,6 @@ export function sharedSkillScenario(name: string, files: readonly { path: string
       ...files.map(({ path, bytes }, index) => ({
         checkpoint: `read-${index}`, tool: "read", input: { path },
         verifyResult(output: unknown) {
-          // Compare file content, never instructions as a prompt contract.
           const result = strings(output);
           if (!result.includes(bytes.trim())) throw new OpenAiProtocolError("$.input", "native read did not return the installed file", `pi-shared-${name}`);
         },

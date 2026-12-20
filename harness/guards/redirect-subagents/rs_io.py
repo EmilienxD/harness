@@ -1,30 +1,4 @@
 #!/usr/bin/env python3
-"""Shared plumbing for the redirect-subagents hook scripts.
-
-Installed next to them into `.claude/hooks/` so the three event scripts stay
-import-free of any package: each one adds its own directory to sys.path and
-imports this module.
-
-Layout this tool reads and writes. The state root is the anchored session
-project root (see root()); user-level config is read from home:
-
-    <root>/.claude/harness-redirect-subagents/subagents.json   project subagent definitions
-    <root>/.claude/harness-redirect-subagents/<job>/           background + deferred job state
-    ~/.claude/harness-redirect-subagents/subagents.json        user-level definitions (fallback)
-
-Environment variables (all optional):
-
-    REDIRECT_SUBAGENTS_CLAUDER_BIN  clauder executable for the "clauder"
-                                    backend (default "clauder"); prepend
-                                    extra argv by separating with ';', e.g.
-                                    "uvx;--from;clauder;clauder"
-    REDIRECT_SUBAGENTS_BACKEND      fallback command template for entries with
-                                    profile/model/effort but no "command"
-                                    (default "clauder run {profile} -p --model
-                                    {model} --effort {effort} --system-prompt
-                                    {system_prompt}")
-    LOG_LEVEL                       logging verbosity (default INFO)
-"""
 import json
 import logging
 import os
@@ -39,24 +13,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger("redirect-subagents")
 
-# Job state is machine-local runtime state nobody should commit.
 JOBS_REL = Path(".claude") / "harness-redirect-subagents"
 
-# User-level definitions: apply (as a fallback under project config) only in
-# projects the file explicitly names, so a global config never intercepts
-# subagents in an unrelated checkout.
 USER_CONFIG = Path.home() / ".claude" / "harness-redirect-subagents" / "subagents.json"
 
 
 def root() -> Path:
-    """Directory all session state is relative to: the session's project root.
-
-    Determined by looking for the anchored marker this tool leaves behind —
-    walking up from cwd, because an allowed Bash `cd` or a `--add-dir` walk
-    can move the agent's cwd below the project root between hook calls. When
-    no marker exists yet (first hook of a session, anywhere), cwd becomes the
-    root and the marker is written there.
-    """
     here = Path.cwd()
     for parent in [here, *here.parents]:
         if (parent / JOBS_REL / "root").is_file():
@@ -65,13 +27,12 @@ def root() -> Path:
         marker = here / JOBS_REL / "root"
         marker.parent.mkdir(parents=True, exist_ok=True)
         marker.write_text(str(here), encoding="utf-8")
-    except OSError:  # cwd not writable; this run uses it and anchors nothing
+    except OSError:
         pass
     return here
 
 
 def project_config() -> Path:
-    """The project-level config file this tool installs and reads."""
     return root() / JOBS_REL / "subagents.json"
 
 
@@ -80,12 +41,6 @@ def jobs_root() -> Path:
 
 
 def emit_json_output(data: dict) -> None:
-    """Emit JSON to stdout as ASCII-safe bytes (Unicode preserved).
-
-    Non-ASCII chars are emitted as JSON escapes so the payload survives
-    consumers that decode hook stdout with the Windows system codepage
-    instead of UTF-8; JSON parsing restores the original Unicode.
-    """
     try:
         sys.stdout.buffer.write(json.dumps(data, ensure_ascii=True).encode("ascii"))
         sys.stdout.buffer.write(b"\n")
@@ -104,16 +59,6 @@ def _load_config(path: Path) -> dict:
 
 
 def _normalize(data: dict) -> dict:
-    """Canonical mapping form for every entry.
-
-    A plain string is the "self" shorthand: "Explore": "auto" runs that
-    subagent through `claude -p --model auto --agent Explore`. Profile-based
-    clauder entries and the shorthand send prompts over stdin by default; this
-    preserves multiline prompts on platforms where Claude's positional prompt
-    is split at the first newline. Other backends keep the historical argv
-    default. {"command": ...} takes precedence over the profile/model/effort
-    template.
-    """
     out = {}
     for agent, entry in data.items():
         if isinstance(entry, str) and entry:
@@ -127,14 +72,6 @@ def _normalize(data: dict) -> dict:
 
 
 def load_subagents() -> dict:
-    """The subagent registry in effect for this session: {subagent_type: entry}.
-
-    Project config (`.claude/harness-redirect-subagents/subagents.json`) wins
-    on a name; entries defined only in the user-level file apply when that
-    file's `projects` list names this project root. Every entry carries its
-    own `_cwd`: the config file's base directory, which is where the backend
-    runs — the project for project entries, home for user entries.
-    """
     project = _normalize(_load_config(project_config()))
     for entry in project.values():
         entry.setdefault("_cwd", str(root()))
@@ -148,16 +85,14 @@ def load_subagents() -> dict:
     user_entries = _normalize(user.get("agents", {}))
     for entry in user_entries.values():
         entry.setdefault("_cwd", str(Path.home()))
-    return {**user_entries, **project}  # project wins name conflicts
+    return {**user_entries, **project}
 
 
 def clauder_command() -> list[str]:
-    """Executable (and any launcher argv) for the "clauder" backend."""
     return os.environ.get("REDIRECT_SUBAGENTS_CLAUDER_BIN", "clauder").split(";")
 
 
 def command_template() -> str:
-    """Fallback command for entries that set profile/model/effort but no "command"."""
     return os.environ.get(
         "REDIRECT_SUBAGENTS_BACKEND",
         "clauder run {profile} -p --model {model} --effort {effort} --system-prompt {system_prompt} --agent {agent}",
@@ -165,7 +100,6 @@ def command_template() -> str:
 
 
 def build_backend(cfg: dict) -> str:
-    """Name of the executable a config entry's command starts with."""
     template = cfg.get("command") or command_template()
     return template.split(";")[0].split(" ")[0]
 
@@ -177,19 +111,6 @@ def clauder_available() -> bool:
 
 
 def build_cmd(cfg: dict, prompt: str, agent: str | None = None) -> list[str]:
-    """The backend argv for one redirected subagent run.
-
-    An explicit "command" template wins; otherwise REDIRECT_SUBAGENTS_BACKEND
-    (defaulting to `clauder run …`) is used. The template is split into argv
-    words on ';' and whitespace. Substitution fields are {prompt}, {agent},
-    {system_prompt} and every other key of the config entry, so a custom
-    backend can name whatever flags its own CLI takes. {agent} is available
-    only when no explicit system_prompt is configured: the two Claude CLI
-    options represent alternative ways to select the subagent's instructions.
-    A word left holding an
-    unsubstantiated {placeholder} — the entry never set that key — is dropped,
-    and the flag it was the value for drops with it.
-    """
     fields = {k: v for k, v in cfg.items() if not k.startswith("_") and k != "command"}
     if agent and not cfg.get("system_prompt"):
         fields["agent"] = agent
@@ -199,12 +120,6 @@ def build_cmd(cfg: dict, prompt: str, agent: str | None = None) -> list[str]:
     parts: list[str] = []
 
     def drop_flag_for(missing: str) -> None:
-        """Take the flag whose value just disappeared ("--model" once
-        "{model}" resolved to nothing) — otherwise the next word, up to and
-        including the prompt itself, is silently consumed as its value.
-        Flags in _VALUELESS_FLAGS are complete statements on their own
-        (`claude -p` takes no operand), so they are never the orphan.
-        """
         if parts and parts[-1].startswith("-") and parts[-1] not in _VALUELESS_FLAGS:
             logger.debug("Dropping %s: its value %s is unset", parts[-1], missing)
             parts.pop()
@@ -217,41 +132,29 @@ def build_cmd(cfg: dict, prompt: str, agent: str | None = None) -> list[str]:
                 if _append_prompt:
                     w = w.replace("{prompt}", prompt)
                 else:
-                    # Same rule as an unset config field: {prompt} with the
-                    # field off means nothing for that flag to carry.
                     drop_flag_for("{prompt}")
                     continue
             if "{" in w or "}" in w:
-                # A {placeholder} with no matching config key stayed: the entry
-                # left that field unset, so anything it was part of goes.
                 drop_flag_for(w)
                 continue
             if w:
                 parts.append(w)
 
-    # No {prompt} anywhere in the template: the prompt is the trailing
-    # operand, appended after every drop above so it can never be mistaken
-    # for a missing flag's value.
     if "{prompt}" not in template and _append_prompt:
         parts.append(prompt)
-    # A "clauder" executable segment is resolved through REDIRECT_SUBAGENTS_CLAUDER_BIN.
     if parts and parts[0] == "clauder":
         parts = [*clauder_command(), *parts[1:]]
     return parts
 
 
 def append_prompt(cfg: dict) -> bool:
-    """Whether this backend receives its prompt as a positional argv item."""
     return bool(cfg.get("_append_prompt", build_backend(cfg) != "clauder"))
 
 
 def prompt_input(cfg: dict, prompt: str) -> str | None:
-    """Prompt to pipe to the backend, or None when it is already in argv."""
     return None if append_prompt(cfg) else prompt
 
 
-# Flags that take no value of their own, so the *next* flag is never mistaken
-# for their missing operand.
 _VALUELESS_FLAGS = {"-p", "--print", "--verbose", "--help", "-h", "--version"}
 
 
@@ -272,7 +175,6 @@ def is_done(job_id: str) -> bool:
 
 
 def job_result(job_id: str) -> tuple[bool, str]:
-    """(ok, text) for a finished job."""
     d = job_dir(job_id)
     try:
         code = int((d / "exit_code").read_text(encoding="utf-8").strip())
@@ -294,11 +196,6 @@ def write_meta(meta: dict) -> None:
 
 
 def open_job_ids(session_id: str | None, done: bool | None = None) -> list[str]:
-    """Job IDs owned by this session, oldest first.
-
-    `done` filters on completion: True = finished, False = still running,
-    None = either. "Open" means undelivered — a delivered job is history.
-    """
     if not session_id or not jobs_dir().is_dir():
         return []
     metas = []
@@ -315,7 +212,6 @@ def open_job_ids(session_id: str | None, done: bool | None = None) -> list[str]:
 
 
 def report_chunk(job_id: str) -> str:
-    """How one finished job reads when handed back to the agent."""
     ok, text = job_result(job_id)
     agent = job_meta(job_id).get("agent", "?")
     label = "result" if ok else "failure"
@@ -323,7 +219,6 @@ def report_chunk(job_id: str) -> str:
 
 
 def deliver_report(job_ids: list[str]) -> str:
-    """Mark jobs delivered and return their combined report, or "" if empty."""
     if not job_ids:
         return ""
     chunks = []
@@ -340,14 +235,10 @@ def deliver_report(job_ids: list[str]) -> str:
 
 
 def is_deferrable(cfg: dict) -> bool:
-    """Only clauder-backed entries defer when clauder is missing — an explicit
-    "command" was the user's own choice of backend and failing it loudly is
-    more honest than rerouting it."""
     return build_backend(cfg) == "clauder"
 
 
 def defer_job(agent: str, prompt: str, session_id: str | None) -> str | None:
-    """Record a subagent to re-run via `claude -p` on a later turn; None on failure."""
     import uuid
 
     job_id = uuid.uuid4().hex[:12]
@@ -368,7 +259,6 @@ def defer_job(agent: str, prompt: str, session_id: str | None) -> str | None:
 
 
 def pop_deferred(session_id: str | None) -> dict | None:
-    """Oldest deferred job for this session, removed from disk; None if there is none."""
     d = jobs_root()
     if not session_id or not d.is_dir():
         return None
@@ -386,8 +276,6 @@ def pop_deferred(session_id: str | None) -> dict | None:
 
 
 def deferred_config(agent: str) -> dict | None:
-    """The fallback a deferred job re-runs through: `claude -p --agent <name>`,
-    with no model flag (the default model of whichever auth `claude` uses)."""
     cfg = load_subagents().get(agent)
     if cfg is None or not is_deferrable(cfg):
         return None

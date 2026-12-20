@@ -1,4 +1,3 @@
-"""Verified machine-level catalogue actions."""
 
 from __future__ import annotations
 
@@ -56,12 +55,10 @@ _listings: dict[tuple[str, ...], list[str] | None] = {}
 
 
 def forget_host_products() -> None:
-    """Drop the cached inventories after something changes them."""
     _listings.clear()
 
 
 def _listing(command: list[str]) -> list[str] | None:
-    """Return a host inventory once per process; listing one is slow."""
     key = tuple(command)
     if key not in _listings:
         result = subprocess.run(command, capture_output=True, text=True)
@@ -70,7 +67,6 @@ def _listing(command: list[str]) -> list[str] | None:
 
 
 def _download_request(url: str) -> urllib.request.Request:
-    """Build a release download request, authenticating private GitHub assets."""
     match = re.fullmatch(
         r"https://github\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/([^/]+)", url
     )
@@ -118,7 +114,6 @@ def _npm_command() -> list[str]:
     if not executable:
         raise HostActionError("managing a Node.js host tool requires npm on PATH")
     if Path(executable).suffix.lower() in {".cmd", ".bat", ".ps1"}:
-        # Invoke npm's JS entry point directly, avoiding a Windows shell and its quoting rules.
         cli = Path(executable).parent / "node_modules/npm/bin/npm-cli.js"
         node = shutil.which("node")
         if not node or not cli.is_file():
@@ -249,7 +244,6 @@ def apply(prepared: PreparedAction) -> None:
 
 
 def describe(action: HostAction) -> str:
-    """Name the machine-level product an action manages, for error text."""
     if action.type == "uv-tool":
         return f"uv tool {_required_string(action, 'package')}"
     if action.type == "npm-tool":
@@ -260,7 +254,6 @@ def describe(action: HostAction) -> str:
 
 
 def is_installed(action: HostAction) -> bool:
-    """Return whether an unowned host product is already present."""
     if action.type == "uv-tool":
         uv = shutil.which("uv")
         if not uv:
@@ -281,7 +274,6 @@ def is_installed(action: HostAction) -> bool:
     if action.type == "npm-tool":
         lines = _listing([*_npm_command(), "list", "--global", "--depth=0", "--json"])
         if lines is None:
-            # npm list fails with ENOENT before the first global install in a new prefix.
             roots = _listing([*_npm_command(), "root", "--global"])
             if roots is not None and len(roots) == 1:
                 root = Path(roots[0].strip())
@@ -300,7 +292,6 @@ def is_installed(action: HostAction) -> bool:
 
 
 def is_current(action: HostAction) -> bool:
-    """Check the installed revision separately from presence and ownership."""
     if action.type == "uv-tool":
         uv = shutil.which("uv")
         if not uv:

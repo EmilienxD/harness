@@ -1,8 +1,3 @@
-"""Generate Aboard's original Pi product-icon font.
-
-Regenerate with: uv run --with fonttools python apps/aboard/scripts/build_pi_icon.py
-FontTools is a generation-only dependency, not an extension dependency.
-"""
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
@@ -11,7 +6,6 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 def pi_glyph():
     pen = TTGlyphPen(None)
-    # A top bar and two descending legs, in a 1024-unit icon square.
     pen.moveTo((128, 704))
     pen.lineTo((896, 704))
     pen.lineTo((896, 608))

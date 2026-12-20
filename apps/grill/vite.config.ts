@@ -6,7 +6,6 @@ import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig, type Plugin } from "vite";
 
-/** Keep editor fonts on our origin, with identical paths in development and production. */
 function diagramAssets(): Plugin {
   const root = fileURLToPath(new URL("./node_modules/@excalidraw/excalidraw/dist/prod/", import.meta.url));
   const paths = readdirSync(join(root, "fonts"), { recursive: true, withFileTypes: true })
@@ -43,7 +42,6 @@ export default defineConfig(({ command }) => ({
   plugins: [
     diagramAssets(),
     tanstackStart({ server: { entry: "server" } }),
-    // Nitro packages the production server for Vercel; the dev server runs TanStack Start directly.
     command === "build" && nitro({ preset: "vercel" }),
     viteReact(),
   ],

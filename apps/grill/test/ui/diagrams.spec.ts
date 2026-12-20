@@ -68,7 +68,6 @@ test("conversion failure retries locally while other diagrams and authored contr
     }
     throw new Error(`Unexpected API request ${path}`);
   });
-  // A transient font-loading failure exercises the actual conversion error path without replacing the converter.
   await page.addInitScript(() => {
     Object.defineProperty(document.fonts, "ready", {
       configurable: true,
@@ -107,7 +106,6 @@ test("conversion failure retries locally while other diagrams and authored contr
   expect(
     savedColors.some((element) => element.backgroundColor === "#dcfce7" && element.strokeColor === "#16a34a"),
   ).toBe(true);
-  // Viewing must retain native navigation, both inline and in the fullscreen dialog.
   for (const fullscreen of [false, true]) {
     if (fullscreen) await valid.getByRole("button", { name: "Fullscreen", exact: true }).click();
     const editor = page.locator('[data-diagram-editor="valid"]');

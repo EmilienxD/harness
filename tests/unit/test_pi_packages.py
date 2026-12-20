@@ -1,4 +1,3 @@
-"""Self-contained npm payloads and Pi-owned package lifecycles."""
 
 import json
 import tarfile
@@ -247,7 +246,6 @@ def test_helper_update_rebuilds_transitive_consumers_after_a_preserved_preview(t
     helper_source.write_text("value = 1\n", encoding="utf-8")
     helper = replace(app, name="helper", files=(FileSpec("helper.py", "helper.py", "support"),), root=tmp_path)
     middle = replace(app, name="middle", files=(), dependencies=(PackageDependency("helper"),))
-    # A support package with its own payload bundles its dependency transitively.
     middle_source = tmp_path / "middle.py"
     middle_source.write_text("import helper\n", encoding="utf-8")
     middle = replace(middle, root=tmp_path, files=(FileSpec("middle.py", "middle.py", "support"),))

@@ -220,7 +220,6 @@ def test_continuation_of_a_settled_child_keeps_its_identity_and_mode(
     if mode == "interactive":
         arm_reply(first.child_session_id)
     report_child_stop(first.child_session_id, "Done", success=True)
-    # Provider process exit is a separate observation from its reply.
     with sessions._connect() as connection:
         connection.execute(
             "UPDATE executions SET state='exited' WHERE session_id=?",
@@ -263,7 +262,6 @@ def test_background_adapter_uses_native_headless_resume_arguments(provider):
 
 
 def _standalone_provider(tmp_path, monkeypatch, provider):
-    """A delegated child whose launches stay in this runtime and record their argv."""
     from subagents_runtime import processes
 
     started = []
@@ -300,7 +298,6 @@ def test_live_child_is_continued_in_a_fork_under_the_same_identity(tmp_path, mon
             "UPDATE sessions SET provider_session_id='saved-conversation' WHERE id=?",
             (first.child_session_id,),
         )
-        # An idle interactive terminal: the provider process is still very much alive.
         connection.execute(
             "UPDATE executions SET state='running',provider_pid=?,provider_birth=? WHERE request_id=?",
             (os.getpid(), processes.birth_identity(os.getpid()), first.request_id),
@@ -331,7 +328,6 @@ def test_live_child_is_continued_in_a_fork_under_the_same_identity(tmp_path, mon
 
 
 def _live_delegated_child(tmp_path, monkeypatch, provider="claude"):
-    """agent-1 with a bound conversation and a provider process still running."""
     import os
 
     from subagents_runtime import processes
@@ -481,7 +477,6 @@ def test_stopped_child_resumes_through_new_host_without_old_handle(tmp_path, mon
         assert sorted(result.returncode for result in outcomes) == [0, 1]
         [checked] = [result for result in outcomes if result.returncode == 0]
         assert json.loads(checked.stdout) == {"task": "general", "cwd": str(tmp_path), "action": "reopen"}
-        # An HTTP refusal after a durable host claim cannot release an uncertain launch.
         execution_host.rejected(body["executionId"])
         with pytest.raises(sessions.SessionError, match="already claimed"):
             resume_context({**body, "hostClaim": "competing-host"})
@@ -523,7 +518,6 @@ def test_stopped_child_adopts_real_http_host_without_previous_workspace_state(tm
     local_state = tmp_path / "new-host-state"
     script = tmp_path / "host.cjs"
     subprocess.run([node, str(esbuild), str(repository / "apps/aboard/test/unit/fixtures/resume-host.ts"), "--bundle", "--platform=node", "--format=cjs", f"--outfile={script}"], check=True, capture_output=True, timeout=30)
-    # Retain the real discovery implementation, not the standalone fixture's stub.
     with monkeypatch.context() as network:
         network.setattr(bridge_backend, "discover", discover)
         network.setattr(bridge_backend, "endpoint_directory", lambda: endpoints)
@@ -628,7 +622,6 @@ def test_a_superseded_session_cannot_answer_for_its_fork(tmp_path, monkeypatch):
             "SELECT id FROM executions WHERE request_id=?", (forked.request_id,)
         ).fetchone()[0]
 
-    # The terminal the user left open finishes its own turn; it speaks for nobody now.
     with pytest.raises(sessions.SessionError, match="pending interactive"):
         arm_reply(first.child_session_id, abandoned)
     assert (
@@ -685,7 +678,6 @@ def test_fork_settles_the_superseded_request_without_telling_the_parent(tmp_path
     )
     [forked] = process_inbox("parent", launch=sessions.launch_delegated)
 
-    # Superseding is bookkeeping between the runtime and its child, not news to deliver.
     assert claim_parent_delivery("parent", "Stop") is None
     with sessions._connect() as connection:
         assert connection.execute(
@@ -1003,7 +995,6 @@ def test_parent_resume_delivers_dead_child_interruption_without_restarting_it(
         connection.execute(
             "UPDATE executions SET supervisor_pid=2147483647,supervisor_birth='dead',provider_pid=2147483647,provider_birth='dead'"
         )
-    # Observe a parent turn before resuming its saved conversation.
     handle({"session_id": "parent", "cwd": str(tmp_path), "hook_event_name": "UserPromptSubmit"}, provider)
     handle({"session_id": "parent", "cwd": str(tmp_path), "hook_event_name": "PreToolUse"}, provider)
     output = handle(

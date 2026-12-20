@@ -76,7 +76,6 @@ function observations(overrides: Partial<RunObservations> = {}): RunObservations
   };
 }
 
-/** The short reason, or `undefined` when the run may continue. */
 function reason(current: AutoRunRecord, observed: RunObservations): string | undefined {
   const eligibility = validateRun(current, observed);
   return eligibility.state === "broken" ? eligibility.reason : undefined;
@@ -93,8 +92,6 @@ test("infrastructure that is gone is reported before anything else", () => {
 
 test("the branch the run started from must still exist, but may have advanced", () => {
   assert.match(reason(record(), observations({ targetBranchExists: false })) ?? "", /feature\/wip.*no longer exists/);
-  // The final pull request already owns reconciling with whatever landed there,
-  // so the user's own branch moving is ordinary rather than a mismatch.
   assert.equal(reason(record(), observations()), undefined);
 });
 
@@ -122,7 +119,6 @@ test("the current issue's branch is required only once the run recorded a SHA fo
     checkpoint: "issue",
     progress: { "34": { state: "current", phase: "branch" }, "35": { state: "pending" } },
   });
-  // Before the branch phase reaches its postcondition there is nothing to require.
   assert.equal(reason(started, observations()), undefined);
 
   const committed = record({
@@ -147,13 +143,10 @@ test("adding or removing [AI]-chrome after planning breaks recovery", () => {
 });
 
 test("a title change never invalidates a plan", () => {
-  // The plan froze the title it uses for branches and commits; an issue somebody
-  // clarified in prose is still the same work.
   assert.equal(reason(record(), observations({ titles: { "34": "Add retry backoff, with jitter" } })), undefined);
 });
 
 test("dependency relationships remain exact while blockers are open", () => {
-  // #35 froze `dependsOn: [34]`. Observing it still blocked by #34 is expected.
   assert.equal(reason(record(), observations({ issues: [issue(34), issue(35, { openBlockedByNumbers: [34] })] })), undefined);
   const removedEdge = observations({ issues: [issue(34), issue(35)] });
   assert.match(reason(record(), removedEdge) ?? "", /no longer blocked by #34/);
@@ -202,13 +195,10 @@ test("a recorded pull request must still be the pull request the record describe
 });
 
 test("an afk pull request merged by somebody else fails the run", () => {
-  // The run owns these merges. One it did not perform means the record no longer
-  // describes what happened, and the next step would act on that.
   const current = working({ state: "current", phase: "merge", prNumber: 56 });
   const merged = { ...withIssueBranch(), pullRequests: [pullRequest({ number: 56, state: "merged" })] };
   assert.match(reason(current, merged) ?? "", /#56 for issue #34 was merged outside the run/);
 
-  // Unless the journal says the run had begun exactly that merge when it died.
   const journalled = { ...current, pendingAction: { kind: "merge-issue-pr" as const, prNumber: 56, head: "issue/34-add-retry-backoff", base: SESSION, headSha: SHA("c"), baseSha: SHA("a") } };
   const exactMerge = {
     ...merged,
@@ -292,7 +282,6 @@ test("a landed issue's pull request must still be merged, and its closure must m
   assert.match(reason(landed, { ...observed, pullRequests: [pullRequest({ number: 56, state: "open" })] }) ?? "", /#56 for issue #34 is no longer merged/);
   assert.match(reason(landed, { ...observed, issues: [issue(34), issue(35, { openBlockedByNumbers: [34] })] }) ?? "", /#34 was reopened after the run closed it/);
 
-  // A close that failed was reported and survived; either state is legitimate.
   const notClosed = record({
     progress: { "34": { state: "done", result: "landed", prNumber: 56, issueClosed: false }, "35": { state: "pending" } },
   });
@@ -317,14 +306,11 @@ test("uncommitted work leaves a run resumable only on the branch its current iss
   const observed = withIssueBranch();
 
   const onIssueBranch = { ...observed, workingTree: { branch: "issue/34-add-retry-backoff", dirtyPaths: ["src/a.ts"] } };
-  // Resumable, so the user can inspect it; the run itself refuses to hand a
-  // dirty checkout to another worker.
   assert.equal(reason(current, onIssueBranch), undefined);
 
   const elsewhere = { ...observed, workingTree: { branch: "feature/wip", dirtyPaths: ["src/a.ts"] } };
   assert.match(reason(current, elsewhere) ?? "", /uncommitted changes on feature\/wip, which is not the branch this run is working/);
 
-  // With no current issue there is no branch that could own the work.
   assert.match(reason(record(), { ...observations(), workingTree: { branch: SESSION, dirtyPaths: ["src/a.ts"] } }) ?? "", /not the branch this run is working/);
 });
 
@@ -347,7 +333,6 @@ test("the recorded local HITL checkpoint is a valid pre-reset recovery head", ()
 
 test("the run's own checkout is required only after its creation was checkpointed", () => {
   const before = record({ settings: { ...record().settings, workspaceRoot: "C:/checkouts/run/repo" } });
-  // A run that died while preparing one simply retries.
   assert.equal(reason(before, observations({ workspacePresent: false })), undefined);
 
   const after = { ...before, workspaceCreated: true as const };

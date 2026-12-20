@@ -1,4 +1,3 @@
-// The installed extension and real uvx child run unchanged; only the deadline clock is controlled.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { join } from "node:path";

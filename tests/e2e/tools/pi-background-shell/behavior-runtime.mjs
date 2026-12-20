@@ -1,4 +1,3 @@
-// Load the shipped payload against the installed Pi SDK without a second SDK dependency.
 import { after } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";

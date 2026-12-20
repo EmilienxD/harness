@@ -109,7 +109,6 @@ test("poll reports removed markers through onProcessEnded and stops tracking the
 });
 
 test("a launch whose marker never appears is left to the startup proof", () => {
-  // The wrapper takes a moment to start; a missing marker here means "not yet".
   const { monitor, ended } = setup(() => false);
   monitor.trackLaunch({ agentId: agent("a1"), sessionId: session("s1"), lockFile: LOCK });
   monitor.poll();
@@ -119,8 +118,6 @@ test("a launch whose marker never appears is left to the startup proof", () => {
 });
 
 test("a CLI that exits before its first hook is reported as a failed launch", () => {
-  // Bad flag, auth wall, a session id --resume refuses: the marker appears with
-  // the wrapper, then goes when the CLI gives up, and no SessionStart ever runs.
   let alive = true;
   const phases: string[] = [];
   const monitor = new SessionProcessMonitor({
@@ -139,8 +136,6 @@ test("once a session is proven, its death is an ordinary ending", () => {
   const { fleet, monitor, service, ended } = setup(() => false);
   registerAgent(fleet, agent("a1"), session("s1"));
   monitor.trackLaunch({ agentId: agent("a1"), sessionId: session("s1"), lockFile: LOCK });
-  // SessionStart proves a TUI existed, so a marker already gone means dead —
-  // waiting to have seen it ourselves would strand the agent.
   service.sessionStarted(start);
   monitor.poll();
   assert.deepEqual(ended, [agent("a1")]);
@@ -178,7 +173,6 @@ test("session-end with reason clear settles gracefully and untracks", () => {
 });
 
 test("an interactive /resume switch settles the agent when the next session identifies itself", () => {
-  // Same process, same marker: only the new session id proves the TUI moved.
   const { fleet, monitor, service, settled, graceTimers } = setup(() => true);
   registerAgent(fleet, agent("a1"), session("s1"));
   service.sessionStarted(start);
@@ -235,7 +229,6 @@ test("session-end process-exit reasons are left to the marker, still present whi
 });
 
 test("a reported process exit confirms within milliseconds instead of waiting for the interval", () => {
-  // The hook runs inside the dying process, so the marker outlives the report.
   let alive = true;
   const { fleet, service, confirmations, ended } = setup(() => alive);
   registerAgent(fleet, agent("a1"), session("s1"));
@@ -248,7 +241,6 @@ test("a reported process exit confirms within milliseconds instead of waiting fo
   alive = false;
   confirmations[1]!.run();
   assert.deepEqual(ended, [agent("a1")]);
-  // A settled agent drops out, so the remaining ladder is a no-op.
   for (const confirmation of confirmations.slice(2)) confirmation.run();
   assert.deepEqual(ended, [agent("a1")]);
 });

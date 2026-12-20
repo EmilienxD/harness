@@ -1,4 +1,3 @@
-"""Public-boundary tests for the cross-platform no-new-documents hook."""
 
 import json
 import os
@@ -362,7 +361,6 @@ def test_moving_a_file_over_an_existing_document_is_allowed(tmp_path):
 
 
 def blocked_message(provider: str, code: int, output: dict | None, stderr: str) -> str:
-    """The text a blocked prompt shows the user; fails if the prompt went through."""
     if provider == "claude":
         assert (code, output) == (2, None)
         return stderr

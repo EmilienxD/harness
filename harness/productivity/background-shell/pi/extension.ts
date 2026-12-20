@@ -57,7 +57,7 @@ export default function (pi: ExtensionAPI): void {
   const listeners = new Set<() => void>();
   let closePanel: (() => void) | undefined;
   function refresh() {
-    for (const listener of listeners) { try { listener(); } catch { /* A closed viewer must not interrupt execution. */ } }
+    for (const listener of listeners) { try { listener(); } catch {  } }
     if (context?.mode !== "tui") return;
     const count = [...jobs.values()].filter(j => j.background && !j.ended).length;
     if (count === widgetCount) return;
@@ -107,7 +107,6 @@ export default function (pi: ExtensionAPI): void {
       }, { deliverAs: "steer", triggerTurn: true });
       noticeAttempts = 0;
     } catch {
-      // Only a synchronous rejection is known not to have reached Pi's queue.
       for (const job of completed) if (job.notificationState === "submitted") job.notificationState = "pending";
       noticeAttempts++;
       noticeTimer = setTimeout(deliver, Math.min(30000, 500 * 2 ** Math.min(noticeAttempts, 6)));
@@ -181,7 +180,7 @@ export default function (pi: ExtensionAPI): void {
       const settings = SettingsManager.create(ctx.cwd, getAgentDir(), { projectTrusted: ctx.isProjectTrusted() }).getSettings() as { backgroundShell?: { foregroundTimeout?: unknown } };
       const value = settings.backgroundShell?.foregroundTimeout;
       if (typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 2147483) return value;
-    } catch { /* An unreadable setting falls back to the default. */ }
+    } catch {  }
     return DEFAULT_FOREGROUND_TIMEOUT;
   }
   function nativeOperations(shell: Shell, ctx: ExtensionToolContext): BashOperations {

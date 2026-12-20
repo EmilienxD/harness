@@ -1,4 +1,3 @@
-"""Upstream bridges acquire native payloads and retain normal file ownership."""
 
 import hashlib
 from dataclasses import replace
@@ -63,7 +62,6 @@ def test_upstream_bridge_lifecycle(platform, scope, tmp_path, monkeypatch, upstr
     assert len(upstream["calls"]) == 1
     assert not installed.parent.joinpath("agents/openai.yaml").exists()
 
-    # Removal works offline with just the durable receipts.
     upstream["fail"] = True
     CatalogueInstaller(available, target, ReceiptStore.load(store.path)).reconcile(set())
     assert not installed.exists()
@@ -130,7 +128,6 @@ def test_upstream_bridge_supports_shared_claude_skill_links(tmp_path, upstream):
     shared = target.scope_root / ".agents/skills/lavish"
     assert link.is_symlink()
     assert link.resolve() == shared.resolve()
-    # Recover the existing mode from the receipt and remove both owned paths.
     reloaded = CatalogueInstaller(discover(), target, ReceiptStore.load(store.path))
     assert reloaded.skill_mode == "symlink"
     reloaded.reconcile(set())

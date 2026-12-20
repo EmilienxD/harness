@@ -5,14 +5,10 @@ import { protocolError, type BridgeRequestHandler, type BridgeResponse } from ".
 export type CommandTerminalId = string & { readonly __brand: "CommandTerminalId" };
 
 export interface RunCommandRequest {
-  /** A single shell command line, sent to the terminal exactly as given. */
   readonly command: string;
-  /** Terminal tab label. Defaults to a generic aboard label. */
   readonly name?: string;
   readonly cwd?: string;
-  /** Extra environment on top of the one VS Code gives its terminals. */
   readonly env?: Readonly<Record<string, string>>;
-  /** Reveal the terminal. Defaults to true: visible output is the point. */
   readonly show?: boolean;
 }
 
@@ -47,7 +43,6 @@ export class CommandTerminalError extends Error {
 
 export interface CommandTerminalServiceOptions {
   readonly host: TerminalHost;
-  /** Where a request that names no directory runs: the workspace root. */
   readonly defaultCwd: () => string;
   readonly idFactory: () => CommandTerminalId;
   readonly now?: () => Date;
@@ -75,8 +70,6 @@ export class CommandTerminalService {
     const handle = this.options.host.createTerminal({
       cwd,
       name,
-      // No bridge port, token, or agent identity: a command terminal is not an
-      // aboard agent and must not be able to act as one.
       env: { ...request.env },
     });
     const record: CommandTerminalRecord = {

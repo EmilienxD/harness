@@ -67,7 +67,6 @@ export async function runFlushOutUselessTestsJourney(scope: "project" | "user", 
     if (await readFile(join(project, "src", "sum.cjs"), "utf8") !== PRODUCTION) throw new Error("Test cleanup changed production code");
     if ([...audit.toolExecutions, ...cleanup.toolExecutions].some((tool) => tool.isError)) throw new Error("Pi test audit had a failed native tool operation");
 
-    // Cross-provider receipts must keep the ChatGPT copy when the Pi selection is removed.
     await runFixtureInstaller(fixture.workspace, "install", [TOOL], { platform: "chatgpt" });
     const chatgptFile = join(project, ".agents", "skills", TOOL, "SKILL.md");
     await runFixtureInstaller(fixture.workspace, "uninstall", [TOOL], { scope });

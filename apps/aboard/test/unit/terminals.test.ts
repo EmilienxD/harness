@@ -250,7 +250,6 @@ test("creates one real-terminal record with the complete aboard environment", ()
   });
 
   assert.equal(created.terminalId, "terminal-1");
-  // Exhaustive on purpose: terminals receive only the Aboard bridge/session environment.
   const { ABOARD_EXECUTION_ID, ...environment } = host.created[0]!.options.env;
   assert.match(ABOARD_EXECUTION_ID!, /^[0-9a-f-]{36}$/u);
   assert.deepEqual(environment, {
@@ -298,8 +297,6 @@ test("a launch given its own directory starts there, cds there, and calls it the
     text: "cd -LiteralPath 'C:\\sessions\\run_test\\aboard'",
     addNewLine: true,
   });
-  // Naming the user's checkout here would hand an isolated session the one path
-  // the isolation exists to keep out of its reach.
   assert.equal(host.created[0]?.options.env.ABOARD_WORKSPACE_ROOT, "C:\\sessions\\run_test\\aboard");
 });
 
@@ -314,7 +311,6 @@ test("an agent's live terminal is findable without the fleet, so settlement can 
 });
 
 test("a released terminal survives the session, stops being aboard's, and frees the relaunch", () => {
-  // Ctrl+C twice ends the session inside a shell the user kept on purpose.
   const { controller, host, events } = setup();
   const agentId = agent("interactive-1");
   const first = controller.create({ agentId, sessionId: session("4db0ed4c-5d9e-4ab5-a493-2b8575ab19ee"), agentType: "interactive" });
@@ -323,15 +319,12 @@ test("a released terminal survives the session, stops being aboard's, and frees 
   assert.equal(host.created[0]?.terminal.disposed, false, "the terminal is handed back, not killed");
   assert.equal(controller.get(first.terminalId).status, "detached");
   assert.equal(controller.liveTerminalForAgent(agentId), undefined);
-  // aboard no longer drives it: no focus, no input, no kill.
   assert.throws(() => controller.show(first.terminalId), /is detached/);
   assert.throws(() => controller.kill(first.terminalId), /is detached/);
 
   const relaunched = controller.create({ agentId, sessionId: session("af817a6c-cd41-41e2-a4db-44d3f43cd560"), agentType: "interactive" });
   assert.equal(relaunched.status, "open");
 
-  // Closing the released terminal later must stay silent: the agent has been
-  // relaunched, and a stale close event would settle the wrong session.
   const before = events.length;
   host.close(host.created[0]!.terminal);
   assert.equal(events.length, before);
@@ -352,8 +345,6 @@ test("several bound issues reach the session as one comma-separated variable, an
   const { controller, host } = setup();
   controller.create({ agentId: agent("agent-7"), sessionId: session("af817a6c-cd41-41e2-a4db-44d3f43cd560"), agentType: "explore", issueNumbers: [6, 9] });
   assert.equal(host.created[0]?.options.env?.ABOARD_ISSUE_NUMBERS, "6,9");
-  // An empty list is no attribution, not an empty string a hook would have to
-  // tell apart from a real value.
   controller.create({ agentId: agent("agent-8"), sessionId: session("c15badb6-d6c8-45a6-a59f-e931cd364332"), agentType: "explore", issueNumbers: [] });
   assert.equal("ABOARD_ISSUE_NUMBERS" in (host.created[1]?.options.env ?? {}), false);
 });
@@ -387,23 +378,18 @@ test("a closed terminal frees the agent for relaunch but keeps session identity 
   host.close(host.created[0]!.terminal);
   assert.equal(controller.get(first.terminalId).status, "closed");
 
-  // Resuming the recorded conversation and starting a fresh one are both valid
-  // relaunches of the same interactive identity.
   const resumed = controller.create({ agentId, sessionId: session("4db0ed4c-5d9e-4ab5-a493-2b8575ab19ee"), agentType: "interactive" });
   assert.equal(resumed.status, "open");
   host.close(host.created[1]!.terminal);
   const fresh = controller.create({ agentId, sessionId: session("af817a6c-cd41-41e2-a4db-44d3f43cd560"), agentType: "interactive" });
   assert.equal(fresh.status, "open");
 
-  // A session id never migrates to a different agent, closed or not.
   assert.throws(() => controller.create({ agentId: agent("interactive-2"), sessionId: session("4db0ed4c-5d9e-4ab5-a493-2b8575ab19ee"), agentType: "interactive" }), /belongs to agent interactive-1/);
   assert.throws(() => controller.create({ agentId, sessionId: session("af817a6c-cd41-41e2-a4db-44d3f43cd560"), agentType: "interactive" }), /already has a live aboard terminal/);
 });
 
 test("attended sessions carry ABOARD_ATTENDED independently of reporting", () => {
   const { controller, host } = setup();
-  // The dual-mode builtin types make this a per-launch property: same type,
-  // opposite environment and focus.
   controller.create({
     agentId: agent("explore-auto"),
     sessionId: session("4db0ed4c-5d9e-4ab5-a493-2b8575ab19ee"),
@@ -554,7 +540,6 @@ test("terminal routes validate creation and reserve send/keys for explicit user 
   assert.equal(duplicate.status, 409);
 });
 
-/** Lets each test decide what the awaited proof does; `cancel` is a no-op. */
 class FakeStartupProofs implements StartupProofTracker {
   public readonly armed: Array<{ agentId: AgentId; sessionId: SessionId; timeoutMs: number }> = [];
   public constructor(private readonly verdict: () => Promise<unknown>) {}

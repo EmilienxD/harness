@@ -1,18 +1,14 @@
 import type { IconName } from "@/components/docs/content";
 
-// Branding, header tabs, sidebar groups and home cards. Guide text lives in `docs/user/`.
 export const siteConfig = {
   name: "Harness",
   title: "Harness documentation",
   description: "Install and configure Harness skills, hooks, command-line tools and extensions for Claude Code, ChatGPT and Pi.",
   repositoryUrl: "https://github.com/EmilienxD/harness",
   repositoryLabel: "Repository",
-  // Base URL for "Open in GitHub" links; Markdown paths are appended.
   editBaseUrl: "https://github.com/EmilienxD/harness/blob/main/docs/user/",
 };
 
-// A string is a Markdown path relative to `docs/user/`, without `.md`.
-// `{ dir }` lists every guide in that folder, sorted by title, so new guides appear automatically.
 export type NavItem = string | { path: string; label: string } | { dir: string };
 
 export interface NavGroupConfig {
@@ -60,8 +56,6 @@ export const navigation: NavTabConfig[] = [
   },
 ];
 
-// Guides that are published but intentionally absent from the sidebar.
-// The build fails when any other Markdown file is missing from `navigation`.
 export const unlistedPages: Record<string, { tab: string; group: string }> = {
   "tools/workflows/ship": { tab: "Workflows", group: "Unavailable" },
 };

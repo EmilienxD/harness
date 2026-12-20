@@ -2,9 +2,6 @@ import { readdir, rename, rmdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Next 16.3's exporter flattens '/' in segment names, but collectSegmentPaths uses
-// path.join. On Windows it leaves nested __next.* directories where the browser
-// requests dot-separated .txt filenames. Keep the export portable to plain hosts.
 const output = fileURLToPath(new URL("../out/", import.meta.url));
 function insideOutput(file) {
   const relative = path.relative(output, file);

@@ -32,7 +32,6 @@ const TARGETS: Record<HookTool, string> = {
   "no-new-documents": "hook._configuration", "command-guard": "hook.denial_reason", ship: "hook.check",
 };
 
-/** Replace a dependency at the hook boundary, retaining real Codex event delivery and policy output. */
 export async function runHookFailureJourney(tool: HookTool, event: HookEvent, failure: Failure = "exception") {
   await validateCodexCli();
   const root = await canonicalMkdtemp(join(tmpdir(), "harness-hook-failure-e2e-"));
@@ -63,7 +62,6 @@ export async function runHookFailureJourney(tool: HookTool, event: HookEvent, fa
     const driver = join(root, "driver.py");
     await writeFile(driver, [
       "import importlib.util, io, json, os, pathlib, sys",
-      // Native Python subprocesses need native toolchain paths from the fixture.
       `os.environ['PATH'] = ${JSON.stringify(process.env.PATH ?? "")}`,
       `source = pathlib.Path(${JSON.stringify(source)})`,
       "sys.path.insert(0, str(source.parent))",
@@ -135,7 +133,6 @@ function transition(request: OpenAiResponsesRequest, event: HookEvent, tool: Hoo
   if (event !== "Stop" && results.length !== 1) throw new OpenAiProtocolError("$.input", "unexpected tool result count", "hook-failures");
   if (event !== "Stop") {
     const output = JSON.stringify(results[0]);
-    // Malformed project policy is ignored; the bundled rules still protect the document.
     const observed = failure === "policy"
       ? output.includes("doc-drafts/") && output.includes("fixture.md")
       : /fixture dependency failure|policy.*(?:load|configuration)|could not.*(?:check|load)|invalid.*configuration/iu.test(output);

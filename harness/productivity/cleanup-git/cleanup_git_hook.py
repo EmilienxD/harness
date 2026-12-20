@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Inject cleanup facts only on explicit skill invocation."""
 from __future__ import annotations
 
 import json

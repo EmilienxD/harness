@@ -1,4 +1,3 @@
-// Pi 1.2.0 compatibility adapter: no public persistent registry-exclusion API.
 import { AgentSession, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const key = Symbol.for("harness:exclude-unwanted-tools:pi-1.2.0");

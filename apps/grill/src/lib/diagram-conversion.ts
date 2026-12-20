@@ -1,5 +1,3 @@
-// Label repair and two-pass font materialization adapted from Lavish (MIT),
-// Copyright (c) 2026 Kun Chen. See THIRD-PARTY-NOTICES.md.
 import {
   convertToExcalidrawElements,
   exportToCanvas,
@@ -12,7 +10,6 @@ type ExcalidrawElementSkeleton = NonNullable<Parameters<typeof convertToExcalidr
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { copyScene, type DiagramRecord, type DiagramScene } from "./diagram-scene";
 
-// Excalidraw resolves fonts lazily; all families, including CJK subsets, are served locally.
 (window as Window & { EXCALIDRAW_ASSET_PATH?: string }).EXCALIDRAW_ASSET_PATH = "/diagram-assets/";
 
 const normalizeBreaks = (text: string) => text.replace(/<br\s*\/?\s*>/gi, "\n").replace(/\\n/g, "\n");
@@ -52,7 +49,6 @@ function fitLabels(elements: ExcalidrawElement[]): ExcalidrawElement[] {
     const height = Math.max(element.height, lines.length * element.fontSize * element.lineHeight);
     let text = { ...element, width, height };
     const container = element.containerId ? byId.get(element.containerId) : undefined;
-    // Arrow labels follow the path; expanding an arrow would change its connections.
     if (container && ["rectangle", "ellipse", "diamond"].includes(container.type)) {
       const box = {
         ...container,
@@ -69,7 +65,6 @@ function fitLabels(elements: ExcalidrawElement[]): ExcalidrawElement[] {
   return elements.map((element) => byId.get(element.id)!);
 }
 
-// Mermaid uses shared global DOM/configuration. Serial conversion avoids races between figures.
 let conversionQueue = Promise.resolve();
 export function convertDiagram(source: string): Promise<DiagramRecord> {
   const work = conversionQueue.then(async () => {
@@ -112,7 +107,6 @@ export function convertDiagram(source: string): Promise<DiagramRecord> {
   return work;
 }
 
-/** Export exactly the caller's captured revision; storage/submission belongs to the next step. */
 export function exportDiagramPng(scene: DiagramScene): Promise<Blob> {
   return exportToBlob({
     elements: scene.elements,

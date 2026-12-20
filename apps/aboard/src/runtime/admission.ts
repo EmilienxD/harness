@@ -14,7 +14,6 @@ export class RuntimeAdmission {
     return tracked;
   }
 
-  /** Closes admission synchronously, then waits for every already-admitted operation. */
   public async close(): Promise<void> {
     this.#open = false;
     await Promise.allSettled([...this.#pending]);
@@ -23,7 +22,6 @@ export class RuntimeAdmission {
   public open(): void { this.#open = true; }
 }
 
-/** One admitted startup at a time; reset drains it through RuntimeAdmission. */
 export class RuntimeStartup {
   #pending: Promise<void> | undefined;
   public constructor(private readonly admission: RuntimeAdmission) {}

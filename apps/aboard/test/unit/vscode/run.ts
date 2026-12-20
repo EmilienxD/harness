@@ -8,7 +8,6 @@ async function testExecutable(): Promise<string> {
   const executable = await downloadAndUnzipVSCode("1.141.0");
   if (process.platform !== "win32") return executable;
 
-  // Archive test hosts must not be coupled to the machine installer's global update mutex.
   const archiveRoot = resolve(executable, "..");
   const entries = await readdir(archiveRoot, { withFileTypes: true });
   const commitDirectory = entries.find((entry) => entry.isDirectory() && /^[0-9a-f]{10}$/.test(entry.name));

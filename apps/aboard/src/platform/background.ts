@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type { TerminalCreationOptions, TerminalHandle } from "./terminals.js";
 import type { ShellKind } from "./shell.js";
 
-/** A detached shell starts the independently supervised provider wrapper. */
 export function createBackgroundProcess(
   options: TerminalCreationOptions,
   shell: ShellKind,
@@ -42,8 +41,6 @@ export function createBackgroundProcess(
         : shell === "powershell" && process.platform === "win32" ? ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")]
         : ["-c", command];
       try {
-        // Windows processes survive their launcher without DETACHED_PROCESS;
-        // PowerShell requires its hidden console to initialize and run commands.
         child = spawn(executable, args, { cwd: options.cwd, env: { ...process.env, ...options.env, ABOARD_HEADLESS: "1" }, detached: process.platform !== "win32", windowsHide: true, stdio: ["ignore", stdout, stderr] });
       } finally {
         closeSync(stdout);

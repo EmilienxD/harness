@@ -1,4 +1,3 @@
-"""Regression tests for the commit hook's native ChatGPT section."""
 import importlib.util
 import json
 import os
@@ -25,7 +24,6 @@ core = adapter
 
 @pytest.fixture(autouse=True)
 def chatgpt_provider(tmp_path, monkeypatch):
-    """Every test here runs the hook as the ChatGPT fragment invokes it."""
     adapter.set_provider("chatgpt")
     monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
     yield
@@ -73,7 +71,6 @@ def test_chatgpt_install_uses_native_hooks_and_skill_roots(tmp_path):
 
 
 def test_event_snapshots_commit_only_chatgpt_changes(repo, capsys):
-    # This edit predates the tool call and belongs to the user.
     (repo / "user.md").write_text("user edit\n", encoding="utf-8")
     session = "thr-selective"
     root = adapter._session_dir(str(repo), session)
@@ -202,7 +199,6 @@ def test_utf8_stdin_overrides_windows_code_page(repo):
     assert not result.stderr
     records = adapter._records(adapter._session_dir(str(repo), "unicode-stdin"), "prompts")
     assert len(records) == 1
-    # Strict encoding detects the surrogate corruption caused by cp1252 stdin.
     records[0]["prompt"].encode("utf-8", errors="strict")
 
 

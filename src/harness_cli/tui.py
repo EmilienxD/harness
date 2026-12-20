@@ -1,8 +1,3 @@
-"""Dependency-free, Clack-style terminal widgets for the catalogue installer.
-
-Active prompts redraw in place and collapse to compact answers, preserving a
-readable provider, scope, package, review, confirmation, and progress history.
-"""
 
 from __future__ import annotations
 
@@ -48,12 +43,6 @@ _ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 
 
 class Line(str):
-    """A note line that names its meaning rather than its colour.
-
-    Callers describe intent — a removal is ``danger`` — and leave the palette
-    to the UI.  Subclassing ``str`` keeps plain lines and toned ones
-    interchangeable everywhere a sequence of lines is accepted.
-    """
 
     tone: str
 
@@ -65,12 +54,6 @@ class Line(str):
 
 @dataclass(frozen=True)
 class MenuOption:
-    """One selectable row.
-
-    ``group`` renders a category heading above the first row that carries it,
-    ``badge`` a short right-hand qualifier, and ``installed`` the marker that
-    lets the picker describe a selection as additions and removals.
-    """
 
     label: str
     detail: str = ""
@@ -81,7 +64,6 @@ class MenuOption:
 
 @dataclass(frozen=True)
 class Toggle:
-    """A header setting cycled with a single key instead of a wizard step."""
 
     key: str
     label: str
@@ -91,7 +73,6 @@ class Toggle:
 
 @dataclass(frozen=True)
 class PickerResult:
-    """``action`` is ``confirm``, ``cancel``, or ``toggle``."""
 
     action: str
     selected: set[int]
@@ -115,7 +96,6 @@ def _enable_windows_ansi(stream: TextIO) -> bool:
 
 @contextmanager
 def terminal_keys(stream: TextIO = sys.stdin) -> Iterator[Callable[[], str]]:
-    """Yield a key reader that returns a named key or a single printable character."""
 
     with _hidden_cursor():
         if os.name == "nt":
@@ -230,7 +210,6 @@ class TerminalUI:
             else color
         )
 
-    # Rendering primitives -------------------------------------------------
 
     def _paint(self, value: str, *codes: str) -> str:
         return f"{''.join(codes)}{value}{self.RESET}" if self.color and value else value
@@ -247,7 +226,6 @@ class TerminalUI:
         self.output.flush()
 
     def _write_prompt(self, lines: Sequence[str], previous_height: int = 0) -> int:
-        """Redraw one compact prompt without clearing unrelated terminal history."""
 
         rendered_body = "\n".join(lines).replace("—", ":")
         body = rendered_body
@@ -310,7 +288,6 @@ class TerminalUI:
             (" " + "  ".join(rendered[:half]), " " + "  ".join(rendered[half:]))
         )
 
-    # Widgets --------------------------------------------------------------
 
     def intro(self, label: str) -> None:
         self._write_prompt(
@@ -385,7 +362,6 @@ class TerminalUI:
         self._write_prompt([self._paint("■", self.RED) + "  " + self._paint(message, self.RED)])
 
     def progress(self, active: str, complete: str, action: Callable[[], T]) -> T:
-        """Run a synchronous installer action behind a compact status line."""
 
         self._write_prompt([self._paint("◆", self.GREEN) + "  " + active])
         try:
@@ -408,7 +384,6 @@ class TerminalUI:
         searchable: bool = True,
         max_visible: int = 20,
     ) -> set[int] | None:
-        """Run the compact searchable multi-select used by the installer flow."""
 
         chosen = set(selected or ())
         collapsed: set[str] = set()
@@ -617,7 +592,6 @@ class TerminalUI:
         options: Sequence[MenuOption],
         default: int = 0,
     ) -> int | None:
-        """Choose one option and retain a compact answer in terminal history."""
 
         cursor = default
         previous_height = 0
@@ -676,7 +650,6 @@ class TerminalUI:
         toggles: Sequence[Toggle] = (),
         confirm: str = "Install",
     ) -> PickerResult:
-        """Browse, filter, and select rows on one screen with a fixed action bar."""
 
         chosen = set(selected or ())
         cursor = 0
@@ -894,7 +867,6 @@ class TerminalUI:
 
 
 def _matching(options: Sequence[MenuOption], query: str) -> list[int]:
-    """Rank name matches before metadata matches, preserving order within ties."""
     if not query:
         return list(range(len(options)))
     needle = query.lower()
@@ -934,7 +906,6 @@ def _select_entries(
     select_groups: bool,
     collapsed: set[str],
 ) -> list[tuple[str, object]]:
-    """Build navigable group and option rows for the compact multi-select."""
 
     if not select_groups:
         return [("option", index) for index in visible]
@@ -1032,7 +1003,6 @@ def _scroll(
 
 
 def _search_key(key: str, query: str) -> tuple[bool, str, bool]:
-    """Return the next search mode, query, and whether the key was consumed."""
 
     if key == ESCAPE:
         return False, "", True

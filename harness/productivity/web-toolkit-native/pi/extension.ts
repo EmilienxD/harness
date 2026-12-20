@@ -2,8 +2,6 @@ import { spawn } from "node:child_process";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
-// Presentation-only opt-in shared with Calm. Mark the executor so Pi's renderer
-// definition copies retain it, without importing or requiring the Calm extension.
 const calmPresentation = { [Symbol.for("harness:calm:web-toolkit:v1")]: true };
 const TIMEOUT_MS = 120_000;
 const OUTPUT_BYTES = 256 * 1024;
@@ -47,7 +45,6 @@ export default function (pi: ExtensionAPI): void {
       let failure: Error | undefined;
       const chunks: Buffer[][] = [[], []];
       let bytes = 0;
-      // uvx owns a CLI child on Windows: stop the whole call, preserving the detached browser keeper.
       const stop = (message: string) => {
         if (failure) return;
         failure = new Error(message);

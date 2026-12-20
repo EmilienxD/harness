@@ -1,8 +1,3 @@
-"""Shared, deliberately bounded shell coverage and observed-read evidence.
-
-Shell parsing is supplemental: arbitrary scripts are not a filesystem sandbox.
-Only simple, complete reads with matching successful output grant read evidence.
-"""
 from __future__ import annotations
 
 import glob
@@ -27,7 +22,7 @@ def relative(path: str, root: Path) -> str | None:
 def tokens(command: str) -> list[str]:
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>()")
     lexer.whitespace_split = True
-    lexer.escape = ""  # Preserve Windows paths; do not interpret shell code.
+    lexer.escape = ""
     try:
         return list(lexer)
     except ValueError:
@@ -35,7 +30,6 @@ def tokens(command: str) -> list[str]:
 
 
 def shell_paths(command: str, root: Path, *, writing: bool = False, depth: int = 0, cwd: Path | None = None) -> list[str]:
-    """Common shell operations, quoted paths, redirects and sequential cwd changes."""
     if depth > 3 or not isinstance(command, str):
         return []
     words = tokens(command.replace("\r\n", "\n").replace("\n", ";"))
@@ -112,7 +106,6 @@ def shell_paths(command: str, root: Path, *, writing: bool = False, depth: int =
                 else:
                     add(destination)
         elif verb in {"sed", "perl"} and any(arg.startswith("-i") or (verb == "perl" and arg.startswith("-") and "i" in arg) for arg in clean):
-            # The expression precedes file operands in these supported forms.
             positional = [arg for arg in clean if not arg.startswith("-")]
             for arg in positional[1:]:
                 add(arg)
@@ -185,7 +178,6 @@ def successful(response) -> bool:
 
 def output_text(response) -> str:
     if isinstance(response, str):
-        # Codex unified exec supplies a model-facing envelope.
         match = re.search(r"Process exited with code (\d+)\s*\n.*?Output:\s*\n", response, re.S)
         if match:
             return response[match.end():] if match.group(1) == "0" else ""
@@ -246,7 +238,7 @@ def observe(event: dict, root: Path, provider: str) -> None:
             temporary.write_text(serialized, encoding="utf-8")
             temporary.replace(directory / (hashlib.sha256(serialized.encode()).hexdigest() + ".json"))
         except OSError:
-            pass  # Missing evidence leaves edits blocked; never grants access.
+            pass
 
 
 def confirmed_reads(event: dict, needed, root: Path, provider: str) -> set[str]:

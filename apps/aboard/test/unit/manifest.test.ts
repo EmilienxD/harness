@@ -57,8 +57,6 @@ test("the activity-bar views are bound to opposite initialization states", async
   const { contributes } = await manifest();
   const views = new Map((contributes.views["aboard"] ?? []).map((view) => [view.id, view.when]));
   assert.equal(views.get("aboard.welcome"), "!aboard.initialized");
-  // Three initialized views, each answering one question: what is running, what
-  // the run is doing, and what happened recently.
   for (const id of ["aboard.fleet", "aboard.autoRun", "aboard.recentActivity"]) {
     assert.equal(views.get(id), "aboard.initialized", id);
   }
@@ -132,14 +130,10 @@ test("button labels omit the Aboard prefix while commands retain the Aboard cate
 
 test("reopening is always offered, and bulk fleet restoration no longer exists", async () => {
   const { contributes } = await manifest();
-  // An ended conversation is always something the user may want back, so the
-  // action is unconditional on the view title.
   const titleReopen = (contributes.menus["view/title"] ?? []).find((entry) => entry.command === "aboard.reopenSession");
   assert.match(titleReopen?.group ?? "", /^navigation@/, "Reopen a Session must be a visible title action");
   assert.equal(titleReopen?.when, "view == aboard.fleet");
 
-  // Restore Fleet relaunched write-capable agents into a workspace nobody had
-  // looked at since the crash. Its record survives in Recent Activity instead.
   const gone = ["aboard.restoreFleet", "aboard.removePausedSession"];
   for (const command of gone) {
     assert.equal(contributes.commands.some((entry) => entry.command === command), false, command);
@@ -159,27 +153,20 @@ test("the auto-run card offers exactly the actions its state allows", async () =
   const inline = contributes.menus["view/item/context"] ?? [];
   const action = (command: string) => inline.find((entry) => entry.command === command);
 
-  // The title keeps Start discoverable when the card cannot offer it.
   const start = action("aboard.startAutoRun");
   assert.match(start?.group ?? "", /^inline@/, "Start Auto Run must be the card's inline action");
   assert.equal(title.find((entry) => entry.command === "aboard.startAutoRun")?.when,
     "view == aboard.autoRun && aboard.initialized && !aboard.autoRunActive");
 
-  // Start is offered only for a successfully checked, ready preview. Idle,
-  // failed, refreshing, empty, and blocked forecasts must be reviewed first.
   assert.equal(start?.when, "viewItem == aboard.autoRun.forecast");
   assert.equal(contributes.commands.some((entry) => entry.command === "aboard.previewAutoRun"), false);
   assert.equal(contributes.commands.some((entry) => entry.command === "aboard.startAutoRunWithChrome"), false);
-  // Resume appears only once validation has said the run may continue; never
-  // while checking, and never when broken.
   const resume = action("aboard.resumeAutoRun");
   assert.match(resume?.when ?? "", /aboard\.autoRun\.recoverable/);
   assert.match(resume?.group ?? "", /^inline@1$/);
   for (const state of ["checking", "broken", "idle"]) {
     assert.doesNotMatch(resume?.when ?? "", new RegExp(`aboard\\.autoRun\\.${state}`), state);
   }
-  // Discard is the card's inline action, never a 3-dots menu entry: it is the
-  // only command that menu would carry, and the inline button sits right below.
   assert.equal(title.some((entry) => entry.command === "aboard.discardAutoRun"), false, "Discard must not sit in the view title");
   const discardInline = action("aboard.discardAutoRun");
   assert.match(discardInline?.group ?? "", /^inline@/, "Discard Auto Run must be the card's inline action");
@@ -201,7 +188,6 @@ test("the auto-run card offers exactly the actions its state allows", async () =
   const issueButtons = inline.filter((entry) => entry.command === "aboard.openIssue" && (entry.when ?? "").includes("aboard.autoRun.issue"));
   assert.equal(issueButtons.length, 1, "each issue row must contribute one GitHub issue button");
 
-  // The palette remains discoverable while there is no active run.
   const palette = new Map((contributes.menus.commandPalette ?? []).map((entry) => [entry.command, entry.when]));
   assert.equal(palette.get("aboard.startAutoRun"), "aboard.initialized && !aboard.autoRunActive");
   assert.match(palette.get("aboard.resumeAutoRun") ?? "", /aboard\.autoRunCard == recoverable/);

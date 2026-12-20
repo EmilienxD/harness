@@ -1,4 +1,3 @@
-"""Environment context is independently installable for Pi at either scope."""
 
 import json
 from pathlib import Path

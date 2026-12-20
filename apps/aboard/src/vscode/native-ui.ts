@@ -18,16 +18,13 @@ import { ProgressTail, progressLogForAgent } from "./progress.js";
 const AUTO_RUN_POLL_MS = 30_000;
 
 export interface NativeFleetUiRegistration extends Disposable {
-  /** Re-renders status-bar visibility; call it whenever the project's initialized state changes. */
   readonly refresh: () => void;
-  /** Marks an idle forecast stale, or rechecks a visible recorded run. */
   readonly checkAutoRun: () => void;
 }
 
 export interface AutoRunUiHost {
   readonly engine: AutoRunEngine;
   readonly discardBehavior: () => DiscardBehavior;
-  /** Opens an issue or pull request in the browser. */
   readonly webUrl: (number: number) => Promise<string>;
   readonly start: (preview: AutoRunPreview) => Promise<AutoRunPreviewedStartResult>;
 }
@@ -38,7 +35,6 @@ export interface ActivityUiHost {
   readonly clear: () => Promise<void>;
   readonly reopen: (entry: ActivityEntry) => Promise<void>;
   readonly showTerminal: (entry: ActivityEntry) => void;
-  /** Fires whenever an entry is appended or the store is cleared. */
   readonly onDidChange: (listener: () => void) => Disposable;
 }
 
@@ -144,7 +140,6 @@ export function registerNativeFleetUi(context: ExtensionContext, options: Native
     }),
     fleetChanges,
     fleetModel,
-    // Hosts the pre-initialization presentation; never has rows of its own.
     window.registerTreeDataProvider("aboard.welcome", { getChildren: () => [], getTreeItem: (node: never) => node }),
   );
 
@@ -207,8 +202,6 @@ export function registerNativeFleetUi(context: ExtensionContext, options: Native
     ]);
   };
   const renderAutoRun = (): void => {
-    // A frozen record supersedes the live forecast. Generation invalidation
-    // prevents a slower GitHub read from putting that forecast back afterwards.
     if (engine.state() !== undefined || engine.persisted() !== undefined) {
       forecast.invalidate();
     }
@@ -228,7 +221,6 @@ export function registerNativeFleetUi(context: ExtensionContext, options: Native
     await forecast.refresh(() => engine.dryRun());
   };
 
-  /** Engine recovery checks and live forecasts each serialize overlapping triggers. */
   let poll: ReturnType<typeof setInterval> | undefined;
   const stopPolling = (): void => { if (poll !== undefined) { clearInterval(poll); poll = undefined; } };
   const startPolling = (): void => {
@@ -332,8 +324,6 @@ export function registerNativeFleetUi(context: ExtensionContext, options: Native
       }
     }),
     commands.registerCommand("aboard.resumeAutoRun", async () => {
-      // Revalidated immediately before launching: the panel state may have gone
-      // stale between the poll that enabled this action and the click.
       const eligibility = await engine.refresh();
       if (eligibility?.state !== "resumable") {
         void window.showWarningMessage(`aboard cannot resume that run: ${eligibility?.state === "broken" ? eligibility.reason : "its state is still being checked"}.`);

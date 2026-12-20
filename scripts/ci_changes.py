@@ -1,4 +1,3 @@
-"""Select Harness CI jobs from GitHub events, without installing dependencies."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ CI_INPUTS = {
 
 
 def select_jobs(paths: list[str] | None) -> dict[str, bool]:
-    # Missing history and manual runs select every applicable check.
     if paths is None or any(path in CI_INPUTS for path in paths):
         return dict.fromkeys(JOBS, True)
 
@@ -30,7 +28,6 @@ def select_jobs(paths: list[str] | None) -> dict[str, bool]:
             or (path.startswith("tests/") and not path.startswith("tests/e2e/"))
             for path in paths
         ),
-        # The source distribution includes tests and all shipped skill Markdown.
         "distribution": any(
             path in DEPENDENCIES | {"README.md", "LICENSE"}
             or path.startswith(("src/", "harness/", "tests/"))
@@ -48,7 +45,7 @@ def changed_paths(event_name: str, event: dict, root: Path) -> list[str] | None:
     if event_name == "pull_request":
         base = event["pull_request"]["base"]["sha"]
         head = event["pull_request"]["head"]["sha"]
-        separator = "..."  # Ignore changes made only on the PR's base branch.
+        separator = "..."
     elif event_name == "push":
         base, head = event["before"], event["after"]
         separator = ".."
@@ -60,7 +57,6 @@ def changed_paths(event_name: str, event: dict, root: Path) -> list[str] | None:
 
     try:
         diff = subprocess.run(
-            # Include both sides of a rename so moving a payload into docs still runs CI.
             ["git", "diff", "--name-only", "--no-renames", "-z", f"{base}{separator}{head}", "--"],
             cwd=root,
             check=True,

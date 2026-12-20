@@ -1,7 +1,6 @@
 alter table public.grill_sessions
   add column finished_at timestamptz;
 
--- Every existing session is unfinished, including ones whose old rolling deadline passed.
 alter table public.grill_sessions
   alter column expires_at drop not null,
   alter column expires_at drop default;
@@ -28,7 +27,6 @@ $$;
 revoke all on function public.grill_set_session_finished(uuid, boolean) from public, anon, authenticated;
 grant execute on function public.grill_set_session_finished(uuid, boolean) to service_role;
 
--- A new published round means the conversation resumed.
 create or replace function public.grill_reopen_session_on_new_round()
 returns trigger language plpgsql security invoker set search_path = public as $$
 begin

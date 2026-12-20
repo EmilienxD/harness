@@ -74,14 +74,11 @@ export function validateResumeMessage(message: string): void {
 }
 
 function codexPasteSettleMs(message: string): number {
-  // VS Code's sendText has no completion signal. Larger pastes can still be
-  // arriving after the call returns, especially through Windows terminals.
   const kibibytesBeyondFirst = Math.max(0, Math.ceil(Buffer.byteLength(message, "utf8") / 1024) - 1);
   return Math.min(5_000, 250 + kibibytesBeyondFirst * 500);
 }
 
 export interface TerminalCreationOptions {
-  /** A captured editor group identity, checked again by the native host at creation. */
   readonly editorPane?: object;
   readonly cwd: string;
   readonly provider?: AgentPlatformId;
@@ -96,7 +93,6 @@ export interface TerminalHost {
   setTitle?(terminal: TerminalHandle, title: string): void;
   createBackgroundProcess?(options: TerminalCreationOptions): TerminalHandle;
   onDidCloseTerminal(listener: (terminal: TerminalHandle) => void): { dispose(): void };
-  /** Another editor group showing a terminal; undefined when it is in the active group or the panel. */
   editorPaneOf?(terminal: TerminalHandle): Promise<object | undefined>;
 }
 
@@ -119,11 +115,8 @@ export interface CreateAboardTerminalRequest {
   readonly shellPath?: string;
   readonly shellArgs?: readonly string[];
   readonly initialCommand?: string;
-  /** Overrides the default focus behavior for bulk restoration. */
   readonly focus?: boolean;
-  /** The user drives this session; reporting is configured independently. */
   readonly attended?: boolean;
-  /** Harness needs this before the first provider hook can race the launch response. */
   readonly executionMode?: ExecutionMode;
   readonly harnessRequestId?: string;
   readonly completionCommitStartingSha?: string;
@@ -209,7 +202,6 @@ export interface TerminalControllerOptions {
   readonly onLifecycleEvent?: (event: TerminalLifecycleEvent) => void;
   readonly sleep?: (milliseconds: number) => Promise<void>;
   readonly processIdTimeoutMs?: number;
-  /** When set with `startupTimeoutMs` on a launch, arms the platform proof-of-life watch. */
   readonly startupProofs?: StartupProofTracker;
   readonly onStartupTimeout?: (agentId: AgentId, sessionId: SessionId, timeoutMs: number) => void;
 }
@@ -239,7 +231,6 @@ export class TerminalController {
     return this.#create(request, beforeCommand);
   }
 
-  /** Reconnect a persisted identity to a terminal VS Code restored, without starting or moving anything. */
   public adopt(session: AgentSession, handle: TerminalHandle, cwd: string): void {
     if (handle.exitStatus !== undefined || this.#records.has(session.terminal.terminalId) || this.#terminalIdsByHandle.has(handle)) return;
     const record: TerminalRecord = {
@@ -285,8 +276,6 @@ export class TerminalController {
       ABOARD_WORKSPACE_ROOT: cwd,
       ...(request.providerEnvironment ?? {}),
     };
-    // Detached-process logging still uses this internal runtime location. Hook
-    // discovery and hook commands do not depend on it.
     if (environment.runtimeRoot !== undefined) env.ABOARD_RUNTIME_ROOT = environment.runtimeRoot;
     if (request.issueNumbers !== undefined && request.issueNumbers.length > 0) {
       env.ABOARD_ISSUE_NUMBERS = request.issueNumbers.join(",");
@@ -333,9 +322,6 @@ export class TerminalController {
     this.#records.set(terminalId, record);
     this.#terminalIdsByHandle.set(handle, terminalId);
 
-    // Arm proof before the command can emit SessionStart. Runtime-assigned
-    // platforms also use beforeCommand to publish provisional ownership before
-    // Codex can race its real session id back through the bridge.
     const startupTimeoutMs = request.startupTimeoutMs;
     if (startupTimeoutMs !== undefined && this.options.startupProofs !== undefined) {
       const startup = this.options.startupProofs.awaitStarted(request.agentId, request.sessionId, startupTimeoutMs);
@@ -365,8 +351,6 @@ export class TerminalController {
     beforeCommand?.(this.#snapshot(record));
 
     if (!headless && isUserFacing(request)) handle.show(false);
-    // VS Code receives cwd too; this visible belt-and-braces cd prevents a
-    // shell that starts elsewhere from launching an agent against another tree.
     if (!headless) handle.sendText(buildChangeDirectoryCommandLine(this.options.shell, cwd), true);
     if (request.initialCommand !== undefined) handle.sendText(request.initialCommand, true);
 
@@ -392,7 +376,6 @@ export class TerminalController {
     return record?.status === "open" ? record.terminalId : undefined;
   }
 
-  /** The proof armed by create(), shared with orchestration without rearming it. */
   public waitForStartup(agentId: AgentId): Promise<unknown> | undefined {
     return this.#startupByAgent.get(agentId);
   }
@@ -404,7 +387,6 @@ export class TerminalController {
     return owner === undefined || owner.agentId === agentId;
   }
 
-  /** Updates terminal-close ownership after a runtime-assigned session handshake. */
   public bindSession(agentId: AgentId, expected: SessionId, actual: SessionId): void {
     if (!this.canBindSession(agentId, expected, actual)) throw new Error("Terminal session identity does not match");
     this.#latest((candidate) => candidate.agentId === agentId)!.sessionId = actual;
@@ -443,7 +425,6 @@ export class TerminalController {
     this.#requireOpenHandle(terminalId).show(false);
   }
 
-  /** Locating the pane reveals and focuses the terminal. */
   public async editorPaneOf(terminalId: TerminalId): Promise<object | undefined> {
     const record = this.#records.get(terminalId);
     if (record?.status !== "open" || record.backend === "process" || record.handle === undefined) return undefined;
@@ -457,21 +438,17 @@ export class TerminalController {
     handle.dispose();
   }
 
-  /** Paste into the provider composer, then allow paste detection to finish before Enter. */
   public async sendResumeMessage(terminalId: TerminalId, message: string, options: { readonly normalizeFileReferences?: boolean } = {}): Promise<void> {
     const record = this.#requireRecord(terminalId);
     if (record.backend === "process") throw new Error("Resume messages require an interactive terminal");
     validateResumeMessage(message);
     if (record.provider === "chatgpt" && options.normalizeFileReferences !== false) message = normalizeFileReferences(message, record.cwd);
     this.#requireOpenHandle(terminalId).sendText(`\u001b[200~${message.replace(/\r\n?/gu, "\n")}\u001b[201~`, false);
-    // Codex treats Enter within 120 ms of a paste burst as a pasted newline.
-    // Wait longer for larger writes so the tail can reach its composer first.
     await this.#sleep(record.provider === "chatgpt" ? codexPasteSettleMs(message) : 100);
     this.#requireOpenHandle(terminalId).sendText("\r", false);
     this.show(terminalId);
   }
 
-  // Explicit user takeover remains separate from resume delivery.
   public sendUserTakeoverText(terminalId: TerminalId, text: string, addNewLine = true): void {
     this.#requireOpenHandle(terminalId).sendText(text, addNewLine);
   }

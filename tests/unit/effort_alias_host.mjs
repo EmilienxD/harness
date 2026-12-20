@@ -1,4 +1,3 @@
-// node tests/unit/effort_alias_host.mjs <installed Pi package directory> [extension path]
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

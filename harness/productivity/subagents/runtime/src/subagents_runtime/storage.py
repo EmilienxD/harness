@@ -1,4 +1,3 @@
-"""Versioned, transactional storage for saved conversations and executions."""
 
 from __future__ import annotations
 
@@ -9,7 +8,6 @@ import uuid
 from pathlib import Path
 
 SCHEMA_VERSION = 12
-# Lowercase letters and digits without the look-alikes 0/o and 1/i/l.
 INBOX_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
@@ -23,7 +21,6 @@ def state_dir() -> Path:
 
 
 def new_inbox() -> Path:
-    """Create an unused inbox whose short, sparse name agents copy cheaply and rarely mistype into a sibling's."""
     parent = state_dir() / "inboxes"
     parent.mkdir(parents=True, exist_ok=True)
     while True:
@@ -80,8 +77,6 @@ def _migrate(connection):
             connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
             connection.commit()
             return
-        # Older schemas named these two host handles after the integration.
-        # Discover their structural suffixes rather than depending on a host name.
         columns = [row[1] for row in connection.execute("PRAGMA table_info(executions)")]
         for suffix, target in (("_agent_id", "backend_agent_id"), ("_handle", "backend_handle")):
             if target not in columns:
@@ -135,7 +130,6 @@ def _migrate(connection):
             connection.commit()
             return
         if version in (1, 2):
-            # Rebuild only executions, preserving all identities and lifecycle state.
             connection.execute("DROP INDEX executions_session_active")
             connection.execute("ALTER TABLE executions RENAME TO executions_previous")
             schema = (Path(__file__).parent / "resources" / "schema.sql").read_text(encoding="utf-8")
@@ -300,7 +294,6 @@ def _migrate(connection):
 
 
 def _reconcile_migration_files(connection):
-    """Filesystem work follows the committed migration and is safely replayable."""
     if not connection.execute(
         "SELECT 1 FROM inbox_migrations WHERE reconciled_at IS NULL LIMIT 1"
     ).fetchone():
@@ -318,7 +311,6 @@ def _reconcile_migration_files(connection):
             else:
                 destination = Path(destination_value)
                 if destination.exists():
-                    # A previous recovery may have moved this exact file already.
                     if destination.read_bytes() != source.read_bytes():
                         raise sqlite3.IntegrityError(
                             "Conflicting legacy inbox files require reconciliation"

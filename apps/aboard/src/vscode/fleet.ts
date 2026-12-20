@@ -92,8 +92,6 @@ export function registerFleetCommands(host: AgentCommandHost, terminals: AgentTe
     host.register("aboard.focusAgent", (value) => {
       const session = sessionOf(value);
       if (session === undefined) return;
-      // A row only reaches this view while its terminal is open, so a closed one
-      // means the tree is a frame behind rather than that the user chose wrong.
       if (terminals.isOpen?.(session.terminal.terminalId) === false) {
         return host.info("That session's terminal has closed. Recent Activity has what became of it.");
       }
@@ -122,15 +120,12 @@ function providerLabel(platform: AgentSession["platform"]): string {
   return agentPlatformName(platform);
 }
 
-/** Lifecycle states that describe an agent still doing something. */
 export function isLiveSession(session: AgentSession): boolean {
   return ["starting", "running", "awaiting-user"].includes(session.lifecycle.status);
 }
 
 
 function isAgentNode(value: unknown): value is Extract<FleetTreeNode, { kind: "agent" }> { return typeof value === "object" && value !== null && (value as { kind?: unknown }).kind === "agent"; }
-// Telemetry is deliberately absent from the tree: the counters are not wired to a
-// reliable source yet, and a wrong number is worse than no number.
 function agentTooltip(session: AgentSession, leaseHolder: boolean): string {
   return [
     ...(session.title === undefined ? [] : [session.title]),
@@ -201,7 +196,6 @@ export function saveLeaseWarning(lease: WriteLease, fleet?: FleetRegistry): stri
   return holder === undefined ? undefined : `You saved a file while ${sessionTitleLabel(fleet?.get(holder.agentId)?.title)} holds the aboard write lease. Your edit was saved, but concurrent changes may conflict.`;
 }
 
-/** Emits at most once for each acquisition; a later holder gets its own warning. */
 export class LeaseSaveWarnings {
   #warned: { readonly agentId: AgentId; readonly acquiredAt: IsoTimestamp } | undefined;
 

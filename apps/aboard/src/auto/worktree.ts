@@ -5,18 +5,12 @@ import { isWorkingTreeClean, type GitClient } from "../git/client.js";
 import { RunWorkspaceError, runWorkspacePath, samePath, setupCommandPath, hasSetupCommands, setupCommandLine, processSetupCommandRunner, type SetupCommandRunner } from "../git/worktree.js";
 export * from "../git/worktree.js";
 
-/** Where a run's issue branches are checked out and its agents are launched. */
 export interface RunWorkspace {
-  /** Absolute path every agent of this run runs in. */
   readonly root: string;
-  /** git bound to `root`. Every phase's side effects go through it. */
   readonly git: GitClient;
   readonly protectedPaths: readonly string[];
-  /** Git metadata roots a sandboxed worker needs for its allowed add/commit. */
   readonly writableRoots: readonly string[];
-  /** Whether `root` is a checkout this run created and may remove. */
   readonly isolated: boolean;
-  /** Frozen cleanup policy for an isolated checkout after the run drains. */
   readonly keepAfterDrain: boolean;
 }
 
@@ -24,21 +18,15 @@ export interface RunWorkspaceRequest {
   readonly runId: string;
   readonly sessionBranch: string;
   readonly base: string;
-  /** The checkout path frozen in the run record before any Git side effects. */
   readonly checkoutRoot?: string;
   readonly worktree?: WorktreeSettings;
-  /** The persisted run record confirms that this checkout finished preparation. */
   readonly prepared?: boolean;
 }
 
-/** How a run ended, as far as its checkout is concerned. */
 export type RunWorkspaceOutcome =
-  /** Nothing is left for the user to look at in it. */
   | "drained"
-  /** Stopped, parked, or aborted: terminals and half-finished work are in there. */
   | "interrupted";
 
-/** A checkout that outlived its run, and why the user is being told about it. */
 export interface KeptRunWorkspace {
   readonly path: string;
   readonly reason: "kept-by-setting" | "left-for-the-user" | "removal-failed";
@@ -46,12 +34,9 @@ export interface KeptRunWorkspace {
 
 export interface RunWorkspaceProvider {
   isolates(): boolean;
-  /** Chooses an unused path that can be frozen into a new run record. */
   nextRoot(worktree: WorktreeSettings): string;
-  /** Creates or re-attaches the run's checkout, with the session branch on it. */
   prepare(request: RunWorkspaceRequest): Promise<RunWorkspace>;
   release(workspace: RunWorkspace, outcome: RunWorkspaceOutcome): Promise<KeptRunWorkspace | undefined>;
-  /** Removes a clean recorded checkout after restart, when no live workspace object exists. */
   removeRecorded?(root: string): Promise<boolean>;
 }
 
@@ -87,11 +72,8 @@ export async function worktreeGitMetadataRoots(worktreeRoot: string, projectRoot
 
 export interface WorktreeRunWorkspaceOptions {
   readonly workspaceRoot: string;
-  /** Main checkout anchors sibling names even when this window is a linked checkout. */
   readonly mainCheckoutRoot?: string;
-  /** git bound to the project root; the only client that may add or remove a checkout. */
   readonly git: GitClient;
-  /** A git client bound to another directory, for the checkout this creates. */
   readonly gitFor: (cwd: string) => GitClient;
   readonly settings: () => WorktreeSettings;
   readonly notify: (message: string) => void;
@@ -101,15 +83,9 @@ export interface WorktreeRunWorkspaceOptions {
   readonly readSetupFile?: (path: string) => Promise<string | undefined>;
   readonly resolveGitMetadataRoots?: (worktreeRoot: string, projectRoot: string) => Promise<readonly string[]>;
   readonly directories?: RunWorkspaceDirectories;
-  /**
-   * Asks the provider this run will launch whether it can natively fence workers
-   * out of these paths. An unrepresentable path must fail closed before the
-   * checkout exists, because an interrupted run leaves its checkout behind.
-   */
   readonly requireEnforceableIsolation?: (protectedPaths: readonly string[]) => Promise<void> | void;
 }
 
-/** The filesystem operations the provider performs, injectable for tests. */
 export interface RunWorkspaceDirectories {
   exists(path: string): Promise<boolean>;
   create(path: string): Promise<void>;
@@ -205,8 +181,6 @@ export class WorktreeRunWorkspaces implements RunWorkspaceProvider {
     try {
       await this.options.git.removeWorktree(workspace.root, true);
     } catch (error) {
-      // Routine on Windows, where a shell whose current directory is inside the
-      // checkout holds it open for as long as it takes to notice it was killed.
       this.options.log?.(`auto-run could not remove its checkout at ${workspace.root}: ${describe(error)}`);
       return { path: workspace.root, reason: "removal-failed" };
     }
@@ -223,7 +197,6 @@ export class WorktreeRunWorkspaces implements RunWorkspaceProvider {
     return true;
   }
 
-  /** Creates the checkout, or re-attaches to the one a previous attempt made. */
   async #checkout(path: string, request: RunWorkspaceRequest): Promise<boolean> {
     const existing = (await this.options.git.worktrees()).find((worktree) => samePath(worktree.path, path));
     if (existing !== undefined) {
@@ -252,9 +225,6 @@ export class WorktreeRunWorkspaces implements RunWorkspaceProvider {
       await this.options.git.addWorktree(path, request.sessionBranch);
       return true;
     }
-    // The user's local branch is the run's source of truth, including commits
-    // not published yet. Fall back to the remote only for a detached checkout
-    // whose resolved default branch has no local ref.
     const startPoint = await this.options.git.branchExists(request.base)
       ? request.base
       : `origin/${request.base}`;
@@ -273,8 +243,6 @@ export class WorktreeRunWorkspaces implements RunWorkspaceProvider {
 
   async #runSetup(path: string, request: RunWorkspaceRequest, setupTimeoutSeconds: number): Promise<void> {
     const relativePath = setupCommandPath(this.#platform);
-    // The project root's copy, not the checkout's: the user edits the former,
-    // while the latter is whatever the session branch happens to carry.
     const script = join(this.options.workspaceRoot, ...relativePath.split("/"));
     const source = await this.#readSetupFile(script);
     if (source === undefined || !hasSetupCommands(source)) return;
@@ -300,8 +268,6 @@ export class WorktreeRunWorkspaces implements RunWorkspaceProvider {
   }
 
   async #requireCleanCheckout(path: string, created: boolean): Promise<void> {
-    // Only a checkout this attempt created has to be clean. A resumed run's may
-    // legitimately hold an address worker's uncommitted work.
     if (!created) return;
     const status = await this.options.gitFor(path).status();
     if (status.entries.length === 0) return;

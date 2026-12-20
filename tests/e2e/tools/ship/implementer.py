@@ -1,4 +1,3 @@
-"""Deterministic implementer verification commands, run through the provider's shell tool."""
 from pathlib import Path
 import json
 import subprocess
@@ -17,5 +16,4 @@ elif command == "status":
 else:
     raise SystemExit(f"unknown implementer command {command}")
 evidence.write_text(result.stdout + result.stderr, encoding="utf-8")
-# A failing check is a reportable result, not a tool failure.
 print(f"exit={result.returncode}\nHARNESS_SHIP_STEP_OK")

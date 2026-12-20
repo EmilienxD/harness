@@ -1,4 +1,3 @@
-"""web-toolkit installation leaves provider configuration to the user."""
 
 import json
 from dataclasses import replace

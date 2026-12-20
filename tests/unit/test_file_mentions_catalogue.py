@@ -1,4 +1,3 @@
-"""Pi file mentions are independently installed and removed at both scopes."""
 
 import shutil
 import subprocess

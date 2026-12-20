@@ -1,4 +1,3 @@
-"""Ephemeral interactive catalogue installer."""
 
 from __future__ import annotations
 
@@ -32,8 +31,6 @@ class HarnessArgumentParser(argparse.ArgumentParser):
         raise UsageError(message)
 
 
-# Reading order for the catalogue: the workflow categories first, then the
-# cross-cutting ones, with retired packages last.
 CATEGORY_ORDER = (
     "planning",
     "building",
@@ -87,7 +84,6 @@ def _provider_options() -> tuple[MenuOption, ...]:
 
 
 def _cancel(ui: TerminalUI) -> None:
-    """Render a consistent cancellation status, including for test doubles."""
 
     handler = getattr(ui, "cancelled", ui.outro)
     handler("Installation cancelled.  No changes made.")
@@ -136,8 +132,6 @@ def _skip_line(tool: Tool, platform: Platform) -> str:
     return f"    ○ {tool.name}: skipped for {product}.{reason}"
 
 
-# Additions first and removals last, so the summary reads as what a target
-# gains before what it loses.
 _ACTION_MARKS = {
     "install": "+ install",
     "upgrade": "↑ upgrade",
@@ -157,7 +151,6 @@ _ACTION_TONES = {
 
 
 def _group_changes(changes: list[Change]) -> dict[str, tuple[str, list[str]]]:
-    """Collect one target's changes into marked rows, additions first."""
     ranked = sorted(
         changes,
         key=lambda change: list(_ACTION_MARKS).index(change.action)

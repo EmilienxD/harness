@@ -48,7 +48,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
     assert.equal(await readFile(extension, "utf8"), await readFile(join(root, "harness/productivity/web-toolkit-native/pi/extension.ts"), "utf8"));
     const repeat = await runFixtureInstaller(workspace, "install", ["web-toolkit-native"], { scope });
     assert.equal((repeat.results as { status: string }[])[0]?.status, "unchanged");
-    // Acquire the actual published pin into an empty isolated cache, then use its keeper.
     const endpoint = (await ensure()).trim();
     browser = await interceptSearch(endpoint, origin);
 
@@ -78,7 +77,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
     assert.equal(await exists(join(workspace.projectRoot, "injected")), false);
     assert.equal(browser.assertions(ENGINE_QUERIES).searches, 4);
 
-    // Hide uvx without touching personal executables or the installed extension.
     const originalPath = workspace.env[pathKey];
     workspace.env[pathKey] = bin;
     try {
@@ -91,7 +89,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
       assert.equal(await exists(executable), false);
     } finally { workspace.env[pathKey] = originalPath; }
 
-    // A real acquisition failure preserves uvx diagnostics as a structured tool error.
     const originalCache = workspace.env.UV_CACHE_DIR;
     workspace.env.UV_CACHE_DIR = join(fixture.root, "empty-offline-cache");
     workspace.env.UV_OFFLINE = "1";
@@ -109,7 +106,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
     await deadline(web.slow, "Web fetch did not reach cancellation checkpoint");
     const abort = await rpc.request("abort"); assert.equal(abort.success, true);
     const cancelled = await cancellation;
-    // Pi 1.2.0 can emit an assistant error after aborting a tool; inspect settlement and effects.
     assert.ok(cancelled.events.some((event) => event.type === "agent_settled" && event.aborted === true));
     assert.deepEqual(cancelled.toolExecutions, [{ name: "web_fetch", isError: true }]);
     await deadline(web.disconnected, "Cancelled CLI left its HTTP request alive");
@@ -118,7 +114,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
     assert.equal(afterAbort.status, "success");
     assert.deepEqual(afterAbort.toolExecutions, [{ name: "web_search", isError: false }]);
     assert.equal(browser.assertions([...ENGINE_QUERIES, "toolkit"]).searches, 5);
-    // Run the actual deadline callback under a controlled clock, with real uvx + HTTP effects.
     await command(process.execPath, [join(root, "tests/e2e/tools/pi-web-toolkit/deadline-check.mjs"), await piPackageRoot(), extension], workspace);
     assert.equal((await ensure()).trim(), endpoint, "Deadline must preserve the shared browser");
     assert.equal(await exists(join(workspace.env.UV_TOOL_DIR!, "harness-web-toolkit")), false);
@@ -127,7 +122,6 @@ export async function runPiWebToolkitJourney(scope: "project" | "user", mode: "j
     const observations = fixture.assertions();
     assert.equal(observations.inferenceRequests, 20); assert.equal(observations.unexpectedRequests, 0);
     await browser.close(); browser = undefined;
-    // The shared skill and native tools have independent installer ownership.
     const skill = join(resources, "skills", "web-toolkit", "SKILL.md");
     await runFixtureInstaller(workspace, "install", ["web-toolkit"], { scope });
     assert.equal(await exists(extension), true);

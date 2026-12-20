@@ -1,4 +1,3 @@
-// Isolated real HTTP host for the Python-to-Aboard continuation acceptance test.
 import { mkdir, writeFile } from "node:fs/promises";
 import { startBridge } from "../../../src/bridge/server.js";
 import { createDelegationRoutes, resolveResumeBinding, providerSession } from "../../../src/bridge/manual-delegation.js";

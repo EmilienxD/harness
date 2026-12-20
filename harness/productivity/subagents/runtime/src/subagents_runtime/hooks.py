@@ -1,4 +1,3 @@
-"""Provider hooks for saved-conversation delegation, context, and results."""
 
 from __future__ import annotations
 
@@ -38,7 +37,6 @@ LINKED_INVOCATION = re.compile(rf"\[\${SKILL_NAME}\]\([^\r\n]+?\)")
 
 
 def provider_from_argv(argv: list[str]) -> str | None:
-    """The provider the installer wired this hook into, or None if it didn't say."""
     for token in argv:
         if token == "--claude":
             return "claude"
@@ -57,7 +55,6 @@ def _skill_instructions(session_id: str, skill: str) -> str | None:
     if skill != "ship":
         return None
     inbox = enable_delegation(session_id, skill).inbox
-    # Every /ship invocation restates the Lead identity, even when already injected.
     return claim_instructions(session_id, lead=True) or lead_instructions(session_id, inbox)
 
 
@@ -84,12 +81,6 @@ def _invoked_skill(prompt: str, cwd: Path, provider: str) -> str | None:
 
 
 def _forked_child(execution_id: str | None, conversation: str) -> str | None:
-    """The delegated identity a Harness-started fork carries on, if this is one.
-
-    A fork this runtime launched keeps the child's agent-i identity and simply speaks
-    through the copied conversation. A fork the user starts inside the terminal is a
-    conversation of their own and must never inherit that identity.
-    """
     if not execution_id:
         return None
     with sessions._connect() as connection:
@@ -142,7 +133,6 @@ def _parent_terminal_message() -> str | None:
 
 
 def _previous_reply(payload: dict[str, Any], session_id: str, provider: str, execution_id: str | None) -> dict[str, Any]:
-    """Consume the command, returning status only to the user, never model context."""
     try:
         message = read_previous_message(payload.get("transcript_path"), provider)
         send_previous_reply(session_id, message, execution_id)
@@ -180,7 +170,6 @@ def handle(
     if continued:
         session_id = continued
     elif fresh:
-        # Providers assign a fresh conversation ID. Never bind it to an inherited parent ID.
         sessions.register_observed(session_id, cwd, selected_provider, execution_mode)
     else:
         session_id = sessions.bind_observed(
@@ -245,9 +234,6 @@ def handle(
         return _context(event, text) if text else None
 
     if event == "UserPromptSubmit":
-        # Codex has no StopFailure event. A new user turn is proof that a
-        # previously armed turn did not complete successfully, so expire the
-        # one-shot before optionally arming this prompt's reply.
         clear_reply_authorization(session_id)
         delivery = claim_parent_delivery(session_id, event)
         prompt = payload.get("prompt")
@@ -354,7 +340,6 @@ def handle(
         if event == "SessionEnd":
             from subagents_runtime.inbox_cleanup import cleanup_inboxes
 
-            # Own inbox only; a full sweep is explicit, never on the hook hot path.
             try:
                 cleanup_inboxes(apply=True, grace_hours=0, session_id=session_id)
             except OSError as exc:
@@ -393,7 +378,6 @@ def failure_output(event: str, reason: str) -> dict[str, Any]:
         return {"decision": "block", "reason": reason}
     if event in {"SessionStart", "PostToolUse", "PostToolUseFailure", "Stop"}:
         return {"continue": False, "stopReason": reason, "systemMessage": reason}
-    # Interrupt and SessionEnd cannot reject an already-ended operation.
     return {"systemMessage": reason}
 
 

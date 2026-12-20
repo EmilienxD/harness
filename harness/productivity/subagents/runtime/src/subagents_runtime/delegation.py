@@ -1,4 +1,3 @@
-"""Persistent conversation inboxes, request claiming, and durable delivery."""
 
 from __future__ import annotations
 
@@ -21,10 +20,7 @@ from subagents_runtime.messages import runtime_message
 from subagents_runtime.roles import NAME
 
 PROVIDERS = frozenset({"claude", "chatgpt", "pi"})
-# Providers without Claude's inline @file expansion receive plain paths.
 PLAIN_FILE_REFERENCES = frozenset({"chatgpt", "pi"})
-# Request frontmatter spells ChatGPT as "chatgpt" or "codex"; both normalize to
-# the canonical provider name before validation, storage, and launch.
 PROVIDER_ALIASES = {"codex": "chatgpt"}
 
 
@@ -33,7 +29,7 @@ def normalize_provider(provider: str) -> str:
 
 
 class RequestFileError(ValueError):
-    """A request file is unsafe, malformed, or outside its conversation inbox."""
+    pass
 
 
 @dataclass(frozen=True)
@@ -82,7 +78,6 @@ def results_marker(parent_session_id: str) -> Path:
 
 
 def signal_parent(parent_session_id: str | None) -> None:
-    """Wake event-driven parents; the database remains the source of truth."""
     if not parent_session_id:
         return
     marker = results_marker(parent_session_id)
@@ -229,8 +224,6 @@ def parse_request_file(
 
 
 def _sessions_module():
-    # Import lazily: sessions owns the shared SQLite connection and imports
-    # request parsing only when a conversation inbox is processed.
     from subagents_runtime import sessions
 
     return sessions
@@ -239,7 +232,6 @@ def _sessions_module():
 def enable_delegation(
     parent_session_id: str, skill: str, *, original_cwd: Path | None = None
 ) -> DelegationInbox:
-    """Enable the saved conversation's inbox; subsequent invocations reuse it."""
     sessions = _sessions_module()
     with sessions._connect() as connection:
         row = connection.execute(
@@ -255,7 +247,6 @@ def enable_delegation(
 
 
 def ensure_inbox(parent_session_id: str) -> DelegationInbox:
-    """Assign a persistent conversation inbox."""
     sessions = _sessions_module()
     with sessions._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -276,7 +267,6 @@ def ensure_inbox(parent_session_id: str) -> DelegationInbox:
             )
             stored = connection.execute(select, (parent_session_id,)).fetchone()[0]
             if Path(stored) != inbox:
-                # A concurrent invocation enabled this conversation first.
                 inbox.rmdir()
         else:
             stored = existing[0]
@@ -302,7 +292,6 @@ def _load_inbox(session_id: str) -> DelegationInbox:
         raise _sessions_module().SessionError(
             "harness ask requires an enabled session inbox"
         )
-    # A pruned inbox retains its assignment; restore it before reconciliation or writes.
     return ensure_inbox(session_id)
 
 
@@ -314,8 +303,6 @@ def _finish_launch(request, request_id, execution_id, child_id, number, cwd, pat
     if request.provider in PLAIN_FILE_REFERENCES:
         from subagents_runtime.prompt_paths import normalize_file_references
 
-        # Hash and retain the original inbox body; adapt only the launch copy,
-        # after continuations have recovered their child's provider and cwd.
         request = replace(request, prompt=normalize_file_references(request.prompt, cwd))
     launched_id = launch(request, request_id, number, cwd)
     with sessions._connect() as connection:
@@ -336,8 +323,6 @@ def _fail_request(path, request_id, execution_id, child_id, exc, session_id):
     from subagents_runtime.reply_support import ReplySupportUnavailable
 
     if isinstance(exc, ReplySupportUnavailable):
-        # Keep process ownership intact: lack of reply support is not proof that
-        # the provider exited and must never authorize a duplicate launch.
         report_child_stop(child_id, "", success=False, reason=str(exc), cancelled=True, execution_id=execution_id)
         path.unlink(missing_ok=True)
         path.with_name(path.name + ".running").unlink(missing_ok=True)
@@ -391,8 +376,6 @@ def _fail_request(path, request_id, execution_id, child_id, exc, session_id):
         claimed.unlink(missing_ok=True)
         with sessions._connect() as connection:
             connection.execute("UPDATE requests SET source_deleted_at=CURRENT_TIMESTAMP WHERE id=?", (request_id,))
-            # A fork that never started leaves no copy to speak through; the child keeps
-            # the conversation it already had, so it stays resumable.
             connection.execute(
                 "UPDATE sessions SET provider_session_id=(SELECT fork_of FROM executions WHERE id=?) WHERE id=(SELECT session_id FROM executions WHERE id=? AND fork_of IS NOT NULL)",
                 (execution_id, execution_id),
@@ -401,11 +384,6 @@ def _fail_request(path, request_id, execution_id, child_id, exc, session_id):
 
 
 def _supersede_child(connection, child_session_id: str) -> None:
-    """Release a live child's claim so a forked continuation can take its place.
-
-    The original execution keeps running wherever the user left it; only its hold on
-    the child's identity ends, and its unfinished request is settled for the parent.
-    """
     connection.execute(
         "UPDATE executions SET superseded_at=CURRENT_TIMESTAMP WHERE session_id=? AND superseded_at IS NULL AND state IN ('prepared','starting','running','uncertain')",
         (child_session_id,),
@@ -413,8 +391,6 @@ def _supersede_child(connection, child_session_id: str) -> None:
     connection.execute(
         "DELETE FROM reply_authorizations WHERE child_session_id=?", (child_session_id,)
     )
-    # Born acknowledged: the continuation the parent asked for is the answer to this
-    # request, so its settlement is never delivered as a result of its own.
     connection.execute(
         "UPDATE requests SET state='cancelled',reason=COALESCE(reason,?),completed_at=CURRENT_TIMESTAMP,acknowledgement_sequence=COALESCE(acknowledgement_sequence,0),acknowledged_at=CURRENT_TIMESTAMP WHERE child_session_id=? AND state IN ('launching','pending','uncertain')",
         (
@@ -425,7 +401,6 @@ def _supersede_child(connection, child_session_id: str) -> None:
 
 
 def reconcile_inbox(session_id: str, *, launch: Callable | None = None) -> list[ProcessResult]:
-    """Recover claims conservatively: an unconfirmed spawn is never repeated."""
     from subagents_runtime import processes
 
     sessions = _sessions_module()
@@ -446,7 +421,6 @@ def reconcile_inbox(session_id: str, *, launch: Callable | None = None) -> list[
                 (session_id, source),
             ).fetchone()
             if row is None:
-                # Atomic claim happened before reservation: no backend could have started.
                 path.replace(path.with_name(source))
                 continue
             execution = connection.execute(
@@ -486,8 +460,6 @@ def reconcile_inbox(session_id: str, *, launch: Callable | None = None) -> list[
                 ):
                     continue
                 if execution and execution[0] == "prepared" and launch is not None:
-                    # Every backend must commit 'starting' before spawn. A prepared
-                    # reservation whose owner is gone therefore cannot have spawned.
                     connection.execute("UPDATE executions SET reservation_pid=?,reservation_birth=? WHERE id=?",
                                        (os.getpid(), processes.birth_identity(os.getpid()), execution[3]))
                     persisted = connection.execute(
@@ -553,7 +525,6 @@ def reconcile_inbox(session_id: str, *, launch: Callable | None = None) -> list[
 
 @contextmanager
 def _inbox_lock(session_id: str):
-    """Serialize scans across hook processes, including validation and recovery."""
     root = state_dir() / "runtime" / "inbox-locks"
     root.mkdir(parents=True, exist_ok=True)
     path = root / (hashlib.sha256(session_id.encode()).hexdigest() + ".lock")
@@ -588,7 +559,6 @@ def _inbox_lock(session_id: str):
 
 
 def scan_inbox(session_id: str) -> list[ProcessResult]:
-    """Process published requests in this conversation's assigned inbox, if any."""
     with _sessions_module()._connect() as connection:
         enabled = connection.execute(
             "SELECT 1 FROM session_delegation WHERE parent_session_id=?", (session_id,)
@@ -613,7 +583,6 @@ def _process_inbox(
     session_id: str, *, launch: Callable, request_paths: set[Path] | None,
     allow_loop_resume: bool,
 ) -> list[ProcessResult]:
-    """Claim, reserve, and start requests in a persistent conversation inbox."""
     from dataclasses import replace
 
     from subagents_runtime import processes
@@ -651,8 +620,6 @@ def _process_inbox(
             fork = False
             fork_of = None
             if request.resume:
-                # A live child is continued in a copy of its transcript, exactly as the
-                # providers' own fork commands do; its open session is left alone.
                 fork = bool(
                     processes.live_executions(
                         sessions.resolve_session(request.resume, session_id)
@@ -709,8 +676,6 @@ def _process_inbox(
                         "SELECT task FROM requests WHERE child_session_id=? ORDER BY created_at LIMIT 1",
                         (child_id,),
                     ).fetchone()
-                    # Continuations keep the workflow already in the transcript,
-                    # without re-invoking a skill on each continuation.
                     if fork:
                         fork_of = row[4] if row[1] != "loop" else None
                         _supersede_child(connection, child_id)
@@ -775,7 +740,7 @@ def _process_inbox(
                     ),
                 )
             results.append(_finish_launch(request, request_id, execution_id, child_id, number, cwd, path, launch))
-        except Exception as exc:  # Persist failures from validation or launch adapters.
+        except Exception as exc:
             results.append(_fail_request(path, request_id, execution_id, child_id, exc, session_id))
     return results
 
@@ -796,11 +761,6 @@ def _next_sequence(connection, session_id: str) -> int:
 def _active_request(
     connection, child_session_id: str, execution_id: str | None, *, interactive: bool = False
 ):
-    """The request this execution answers for.
-
-    A reused terminal keeps its original hook environment. Explicit input ownership
-    routes those hooks to its current continuation; a fork keeps separate ownership.
-    """
     scoped = (
         connection.execute(
             "SELECT request_id FROM executions WHERE session_id=? AND (id=? OR input_execution_id=?) ORDER BY (superseded_at IS NULL) DESC, rowid DESC LIMIT 1",
@@ -843,7 +803,6 @@ def arm_reply(child_session_id: str, execution_id: str | None = None) -> None:
 
 
 def clear_reply_authorization(child_session_id: str) -> bool:
-    """Clear a one-shot reply after an interrupted or failed child turn."""
     with _sessions_module()._connect() as connection:
         changed = connection.execute(
             "DELETE FROM reply_authorizations WHERE child_session_id = ?",
@@ -855,7 +814,6 @@ def clear_reply_authorization(child_session_id: str) -> bool:
 def send_previous_reply(
     child_session_id: str, message: str, execution_id: str | None = None
 ) -> None:
-    """Complete one interactive parent request without arming another model turn."""
     sessions = _sessions_module()
     if not message.strip():
         raise sessions.SessionError("There is no previous assistant message to send to the parent.")
@@ -885,7 +843,6 @@ def send_previous_reply(
 def report_child_session_end(
     child_session_id: str, *, reason: str, execution_id: str | None = None,
 ) -> bool:
-    """Leave supervised automatic results to the process owner, not shutdown hooks."""
     with _sessions_module()._connect() as connection:
         row = _active_request(connection, child_session_id, execution_id)
         if row is not None and row[1] == "auto" and execution_id is not None:
@@ -911,7 +868,6 @@ def report_child_stop(
     cancelled: bool = False,
     execution_id: str | None = None,
 ) -> bool:
-    """Resolve an auto request or consume an interactive one-shot reply."""
     with _sessions_module()._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = _active_request(connection, child_session_id, execution_id)
@@ -980,7 +936,6 @@ def observe_parent_event(parent_session_id: str, event: str) -> None:
 
 
 def lead_instructions(session_id: str, inbox: str | Path) -> str:
-    """The /ship Lead drives implementers through `harness loop`; the inbox only serves its explorer."""
     return (
         f"Ship Lead runtime session: {session_id}. Pass --parent {session_id} to "
         f"harness loop launch when HARNESS_SESSION_ID is unset.\nExplorer inbox: {inbox}\n"
@@ -994,7 +949,6 @@ def claim_instructions(
     lead: bool | None = None,
     session_start: bool = False,
 ) -> str | None:
-    """Replay Lead context for loop sessions; toolkit activation is explicit."""
     sessions = _sessions_module()
     with sessions._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -1035,7 +989,6 @@ def _plural(total: int, singular: str, plural: str) -> str:
 
 
 def _delegation_status(connection, parent_session_id: str) -> str:
-    """What the parent must know to act: who is working, who owes a reply, who can be resumed."""
     active = dict(
         connection.execute(
             "SELECT mode,count(*) FROM requests WHERE parent_session_id=? AND state IN ('launching','pending','uncertain') GROUP BY mode",
@@ -1052,7 +1005,6 @@ def _delegation_status(connection, parent_session_id: str) -> str:
             (parent_session_id,),
         ).fetchone()[0]
     )
-    # Loop implementers continue only through `harness loop`, never inbox resume.
     idle = int(
         connection.execute(
             """
@@ -1100,7 +1052,6 @@ def _delegation_status(connection, parent_session_id: str) -> str:
 
 
 def _format_loop_event(identifier: str, reply: str) -> str | None:
-    """Render runtime loop events as prose with the implementer's report kept verbatim."""
     try:
         event = json.loads(reply)
     except ValueError:
@@ -1160,7 +1111,6 @@ def _format_results(rows, status: str) -> str:
 
 
 def claim_parent_delivery(parent_session_id: str, event: str) -> ParentDelivery | None:
-    """Claim ready results, replaying the same claim until a later acknowledgement."""
     with _sessions_module()._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
         sequence = _next_sequence(connection, parent_session_id)
@@ -1193,7 +1143,6 @@ def claim_parent_delivery(parent_session_id: str, event: str) -> ParentDelivery 
 
 
 def acknowledge_parent_delivery(parent_session_id: str, delivery_id: str) -> bool:
-    """Acknowledge one claimed batch once the parent has durably recorded it."""
     with _sessions_module()._connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
@@ -1230,7 +1179,6 @@ def wait_parent_delivery(
     timeout_seconds: float,
     poll_seconds: float = 0.25,
 ) -> ParentDelivery | None:
-    """Wait for results, recovering children killed without an exit callback."""
     from subagents_runtime.processes import live_executions
 
     deadline = time.monotonic() + max(0.0, timeout_seconds)
@@ -1241,16 +1189,12 @@ def wait_parent_delivery(
                 "AND child_session_id IS NOT NULL AND state IN ('launching','pending','uncertain')",
                 (parent_session_id,),
             ).fetchall()
-        # A forced terminal close can kill the supervisor as well as the provider.
-        # Reconcile outside the read transaction, using the same conservative PID
-        # and birth-identity checks as startup/resume recovery.
         for (child_id,) in children:
             live_executions(child_id)
         delivery = claim_parent_delivery(parent_session_id, "Stop")
         if delivery is not None:
             return delivery
         if not has_pending_children(parent_session_id):
-            # The last child can settle between the claim and pending-state reads.
             return claim_parent_delivery(parent_session_id, "Stop")
         if time.monotonic() >= deadline:
             from subagents_runtime.loop import expire_parent_wait

@@ -19,8 +19,6 @@ export default function (pi: any): void {
   const display = (content: string) => pi.sendMessage({ customType: STATE, content, display: true }, { triggerTurn: false });
   const enabled = (ctx: any) => {
     const sessionId = ctx.sessionManager.getSessionId();
-    // Preferences belong to the entire native session, including other tree branches.
-    // A fork copies entries but gets a new ID, so it starts with notifications disabled.
     const entries = ctx.sessionManager.getEntries().filter((entry: any) =>
       entry.type === "custom" && entry.customType === STATE && entry.data?.sessionId === sessionId);
     return entries.at(-1)?.data.enabled === true;

@@ -1,6 +1,5 @@
 import { join } from "node:path";
 
-/** All mutable aboard state lives in VS Code's workspace-specific storage. */
 export class RuntimeLayout {
   public readonly root: string;
 

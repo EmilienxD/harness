@@ -1,4 +1,3 @@
-"""Deterministic Lead tool actions. Executed only by the real provider's shell tool."""
 import json
 from pathlib import Path
 import re
@@ -67,7 +66,6 @@ def prepare(unit):
     spec = fixture["units"][unit]
     run("git", "fetch", "--quiet", "origin", target)
     start = run("git", "rev-parse", f"origin/{target}")
-    # The project's worktree script is the only supported way to create a worktree.
     run(sys.executable, str(root / "make_worktree.py"), str(worktree(unit)), f"{fixture['branch_prefix']}-{unit}", start)
     record["base"][unit] = run("git", "rev-parse", "HEAD", cwd=worktree(unit))
     for relative, content in spec["criteria"].items():
@@ -100,7 +98,6 @@ def release(child, info=None):
 
 
 def publish(unit, draft, body):
-    # Stage only this unit's work; checkout-local configuration is never delivered.
     spec = fixture["units"][unit]
     run("git", "add", "--", *[path for path in (spec["module"], spec["test"], spec["workflow"]) if (worktree(unit) / path).exists()], cwd=worktree(unit))
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=worktree(unit)).returncode:
@@ -131,7 +128,6 @@ def sync(unit):
 def closeout(unit, child, expected, mode):
     info = reported(child, expected)
     spec = fixture["units"][unit]
-    # One target sync per acceptance; these fixtures are built on the latest target.
     assert not sync(unit), "target moved; a confirming round would be required"
     run("test-workflows", "confirm", spec["workflow"], cwd=worktree(unit))
     status = json.loads(run("test-workflows", "--json", "status", cwd=worktree(unit)))
@@ -191,7 +187,6 @@ def resume(child, info, extra=""):
 
 
 def log(text):
-    # Retained beside the fixture: the Lead's tool output lives only in its transcript.
     with open(root.parent / f"{root.name}.driver.log", "a", encoding="utf-8") as handle:
         handle.write(f"{' '.join(sys.argv[1:])}: {text}\n")
 

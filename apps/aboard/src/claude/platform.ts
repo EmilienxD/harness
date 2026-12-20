@@ -55,7 +55,6 @@ export class ClaudeAgentPlatform implements AgentPlatform {
     return normalizeClaudeLifecycle(kind, payload);
   }
 
-  /** The deny rules are the enforcement, so building them is the whole check. */
   public requireEnforceableRestrictions(restrictions: LaunchRestrictions): void {
     restrictionRules(restrictions);
   }

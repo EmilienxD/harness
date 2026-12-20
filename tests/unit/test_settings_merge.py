@@ -89,9 +89,6 @@ def test_unmerge_leaves_user_edited_values_alone():
 
 
 def test_reinstall_with_reresolved_interpreter_replaces_in_place():
-    # The installer resolved ${PYTHON} to a bare name for an existing install
-    # but to an absolute path now: same hook, new command. It must replace the
-    # old entry, not stack a second one.
     old = merge({}, {"hooks": {"PreToolUse": [group(hook("python3", "/x/h.py"), matcher="Edit")]}})
     fragment = {"hooks": {"PreToolUse": [group(hook("/usr/bin/python3", "/x/h.py"), matcher="Edit")]}}
     merged = merge(old, fragment)
@@ -99,8 +96,6 @@ def test_reinstall_with_reresolved_interpreter_replaces_in_place():
 
 
 def test_unmerge_matches_hook_despite_interpreter_drift():
-    # Resolution can differ between install and uninstall (PATH changed,
-    # interpreter removed); the entry the installer wrote is still its own.
     installed = merge({}, {"hooks": {"PreToolUse": [group(hook("/usr/bin/python3", "/x/h.py"), matcher="Edit")]}})
     fragment = {"hooks": {"PreToolUse": [group(hook("python3", "/x/h.py"), matcher="Edit")]}}
     assert unmerge(installed, fragment) == {}
@@ -115,9 +110,6 @@ def test_exec_hooks_with_different_args_still_stack():
 
 
 def test_fragment_hook_merges_into_user_group_with_same_scope():
-    # The user's own group has no matcher and their own hook: the fragment's
-    # matcher-less group must fold into it — a parallel matcher-less group
-    # would fire a second time on every event.
     user = {"hooks": {"UserPromptSubmit": [group(hook("bash", "/mine.sh"))]}}
     merged = merge(user, COMMIT)
     entries = merged["hooks"]["UserPromptSubmit"]
@@ -153,9 +145,6 @@ def test_unmerge_emptied_matchless_group_is_dropped():
 
 
 def test_same_script_with_different_launcher_flags_is_one_hook():
-    # Real-world find: one install's ${PYTHON} resolution emitted
-    # `--managed-python` where a later one emitted `--no-managed-python`;
-    # raw-argv identity treated those as two hooks and both fired.
     old = {
         "hooks": {"UserPromptSubmit": [group(hook("uv", "run", "--no-project", "--managed-python", "/x/publish.py"))]}
     }
@@ -166,9 +155,6 @@ def test_same_script_with_different_launcher_flags_is_one_hook():
     entries = merged["hooks"]["UserPromptSubmit"]
     assert len(entries) == 1
     assert len(entries[0]["hooks"]) == 1
-    # Launcher flags are not identity: the surviving entry keeps the
-    # already-installed argv. Re-resolution refreshes it on uninstall and
-    # on any merge where the fragment is the existing entry instead.
     assert ".py" in entries[0]["hooks"][0]["args"][-1]
 
 

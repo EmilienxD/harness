@@ -104,8 +104,6 @@ handler:async (_args,ctx) => writeFileSync(join(ctx.cwd,"user-extra.txt"),"prese
       assert.equal(await readFile(join(checkout, "scope-hooks.log"), "utf8"), "project\n");
     } finally { await copied.close(); }
 
-    // An explicit project disable suppresses the package; an untrusted project
-    // cannot suppress the user's package. Neither case may run two handlers.
     const settingsPath = join(fixture.workspace.projectRoot, ".pi", "settings.json");
     const settings = JSON.parse(await readFile(settingsPath, "utf8"));
     await writeFile(settingsPath, JSON.stringify({ ...settings, packages: [
@@ -129,7 +127,6 @@ handler:async (_args,ctx) => writeFileSync(join(ctx.cwd,"user-extra.txt"),"prese
     assert.equal(await read("scope-command.txt"), "user");
     await writeFile(settingsPath, JSON.stringify(settings));
 
-    // A bundled helper change replaces the archive even when the consumer version is unchanged.
     await writeFile(join(toolRoot, "helper.ts"), 'export const selectedScope = "project";\nexport const revision = 2;\n');
     await runFixtureInstaller(fixture.workspace, "upgrade", [], { scope: "project", catalogueRoot });
     const updatedSettings = JSON.parse(await readFile(settingsPath, "utf8"));
@@ -159,7 +156,6 @@ handler:async (_args,ctx) => writeFileSync(join(ctx.cwd,"user-extra.txt"),"prese
     assert.equal(fixture.assertions().inferenceRequests, 4);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
 
-    // Pi can recreate and remove the complete package without Harness copying any files.
     for (const operation of ["install", "remove"] as const) {
       const command = spawnableCommand("pi", [operation, nativeSources.get("project")!, "--local", "--approve"]);
       const running = promisify(execFile)(command.file, [...command.args], {

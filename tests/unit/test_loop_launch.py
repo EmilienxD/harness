@@ -1,4 +1,3 @@
-"""Loop launch contracts at the runtime CLI and configuration boundary."""
 
 import json
 import io
@@ -69,8 +68,6 @@ def test_loop_cli_launches_visible_child_in_worktree_and_refuses_duplicate(provi
     launches = []
 
     def terminal(argv, environment, cwd):
-        # Replace only the operating-system terminal adapter. The runtime still
-        # reserves, configures and supervises the actual launch contract.
         spec = json.loads(Path(argv[-1]).read_text(encoding="utf-8"))
         launches.append(spec)
         from subagents_runtime.processes import confirm_startup

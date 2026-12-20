@@ -61,7 +61,6 @@ export async function runPiDocumentsJourney(mode: "json" | "rpc", scope: "projec
     assert.equal((await rpc.prompt("/documents-reload")).status, "handled");
     assert.equal((await rpc.prompt("/documents-inspect")).status, "handled");
     assert.deepEqual(JSON.parse(await readFile(join(project, "notice-count.json"), "utf8")), notices);
-    // This native session had no model history in JSON mode; request the marker so its scenario starts.
     if (mode === "rpc") {
       assert.equal((await rpc.prompt("Continue.")).status, "success");
       assert.equal((await rpc.prompt("/documents-inspect")).status, "handled");
@@ -74,7 +73,6 @@ export async function runPiDocumentsJourney(mode: "json" | "rpc", scope: "projec
     assert.equal((await rpc.prompt("/documents-back")).status, "handled");
     assert.equal((await rpc.prompt("/documents-inspect")).status, "handled");
     assert.deepEqual(JSON.parse(await readFile(join(project, "notice-count.json"), "utf8")), { outcomes: 0, pending: 0 });
-    // Filesystem approvals are final, even when conversation ancestry changes.
     assert.equal(await readFile(join(project, "docs/new.md"), "utf8"), "approved content\n");
     assert.equal(fixture.assertions().unexpectedRequests, 0);
     const composition = mode === "rpc" && scope === "project";
@@ -111,7 +109,6 @@ export async function runPiDocumentsPolicyJourney() {
     assert.equal(initial.status, "success");
     assert.equal(await readFile(join(project, "website/src/lib/docs/catalog.test.ts"), "utf8"), "source\n");
     assert.equal(existsSync(join(project, "docs/new.md")), false);
-    // Remove allowed creations so every mode proves creation, not existing-file edits.
     await unlink(join(project, "website/src/lib/docs/catalog.test.ts"));
     await unlink(join(project, "ordinary.txt"));
     await writeFile(join(fixture.workspace.agentDir, "harness/no-new-documents.toml"), 'version=1\nprotected=["**/docs/**", "../invalid", 42]\n');
@@ -154,7 +151,6 @@ export async function runPiDocumentsSafetyJourney() {
     const probe = join(project, ".pi/extensions/documents-probe");
     await mkdir(probe, { recursive: true });
     await writeFile(join(probe, "index.ts"), await readFile(join(await findHarnessRoot(), "tests/e2e/tools/pi-no-new-documents/probe.ts.txt")));
-    // A destination ancestor that redirects outside the project cannot publish a draft.
     const outside = join(fixture.root, "outside");
     await mkdir(outside);
     await symlink(outside, join(project, "escape"), process.platform === "win32" ? "junction" : "dir");
@@ -168,7 +164,6 @@ export async function runPiDocumentsSafetyJourney() {
     await writeFile(join(outside, "foreign.md"), "foreign\n");
     assert.equal((await rpc.prompt("/reject-doc-draft outside")).status, "handled");
     assert.equal(await readFile(join(outside, "foreign.md"), "utf8"), "foreign\n");
-    // Two actual Pi processes race through the same exclusive publication primitive.
     await mkdir(join(drafts, "docs"));
     await writeFile(join(drafts, "docs/auto.md"), "requires user command\n");
     assert.equal((await rpc.prompt("/documents-auto-approve")).status, "handled");
@@ -176,14 +171,11 @@ export async function runPiDocumentsSafetyJourney() {
     assert.equal(existsSync(join(project, "docs/auto.md")), false);
     assert.equal(await readFile(join(drafts, "docs/auto.md"), "utf8"), "requires user command\n");
     assert.equal(JSON.parse(await readFile(join(project, "notice-count.json"), "utf8")).outcomes, 0);
-    // Native extension command dispatch intentionally runs before input events.
-    // Trusted extensions have full filesystem access and are not a guard boundary.
     await writeFile(join(drafts, "docs/dispatch.md"), "trusted dispatch\n");
     assert.equal((await rpc.prompt("/documents-dispatch-approve")).status, "handled");
     const dispatchDeadline = Date.now() + 5000;
     while (!existsSync(join(project, "docs/dispatch.md")) && Date.now() < dispatchDeadline) await delay(20);
     assert.equal(await readFile(join(project, "docs/dispatch.md"), "utf8"), "trusted dispatch\n");
-    // Neither a linked draft subtree nor a linked draft root may select foreign files.
     await symlink(join(drafts, "docs"), join(drafts, "alias"), process.platform === "win32" ? "junction" : "dir");
     assert.equal((await rpc.prompt("/reject-doc-draft alias/auto.md")).status, "handled");
     assert.equal(await readFile(join(drafts, "docs/auto.md"), "utf8"), "requires user command\n");
@@ -208,7 +200,6 @@ export async function runPiDocumentsSafetyJourney() {
     }
     assert.equal(outcomeCount, 2);
     assert.equal(fixture.assertions().inferenceRequests, 3);
-    // Missing installed transport must deny native calls and consume commands without inference.
     await unlink(join(project, ".pi/npm/node_modules/harness-pi-no-new-documents/harness/no_new_documents_pi.py"));
     const unavailable = await fixture.runJson({ prompt: marker });
     assert.equal(unavailable.status, "success");

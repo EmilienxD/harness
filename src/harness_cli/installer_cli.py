@@ -1,4 +1,3 @@
-"""Non-interactive command surface for the catalogue installer."""
 
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ PLATFORMS = AVAILABLE_PLATFORMS
 
 
 class UsageError(Exception):
-    """The requested operation is ambiguous or internally contradictory."""
+    pass
 
 
 def _selected_platforms(args: Namespace) -> tuple[Platform, ...]:

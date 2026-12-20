@@ -144,7 +144,6 @@ test("short IDs retry collisions and are not reused after foreground receipts di
     });
     syncBuiltinESMExports();
     try {
-      // Foreground IDs are retained as reserved even though their logs/receipts are removed.
       await f.call(shell, { command: command(10) });
       const first = (await f.call(shell, { command: command(1e4), run_in_background: true })).details;
       const second = (await f.call(shell, { command: command(1e4), run_in_background: true })).details;
@@ -164,7 +163,6 @@ test("submission without a receipt is not blindly retried; queued messages canno
     const receipt = (await f.call(shell, { command: command(100), run_in_background: true })).details;
     await until(() => f.sent.length === 1);
     assert.deepEqual(f.deliveries[0], { deliverAs: "steer", triggerTurn: true });
-    // Pi's void API does not expose async success/failure. No receipt is ambiguous.
     for (let i = 0; i < 4; i++) f.handlers.get("agent_settled")();
     await pause(650);
     assert.equal(f.sent.length, 1);

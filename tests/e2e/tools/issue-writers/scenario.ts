@@ -81,8 +81,6 @@ function requirePublicationResult(result: unknown): void {
 }
 
 function writeFileCommand(path: string, content: string): string {
-  // mkdir -p first, exactly as a real agent's write tool would, so the draft
-  // lands whether or not the hook already created the directory.
   const script = "const fs=require('node:fs'),p=Buffer.from(process.argv[1],'base64').toString();fs.mkdirSync(require('node:path').dirname(p),{recursive:true});fs.writeFileSync(p,Buffer.from(process.argv[2],'base64'))";
   return `node -e \"${script}\" ${Buffer.from(path).toString("base64")} ${Buffer.from(content).toString("base64")}`;
 }
@@ -92,7 +90,6 @@ export function findDraftPath(text: string, repoRoot: string): string {
 }
 
 function draftPath(text: string, repoRoot: string, field: string, platform: "claude" | "codex"): string {
-  // The hook allocates the concrete next path for this saved conversation.
   const match = /draft file path:\s+([^\s]+)/iu.exec(text);
   const allocated = match?.[1];
   if (allocated && /^\.harness\/issue-drafts\/[0-9a-f-]{36}\.issue-\d+\.md$/iu.test(allocated)) {

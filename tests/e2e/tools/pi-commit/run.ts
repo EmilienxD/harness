@@ -36,7 +36,6 @@ async function fixtureFor() {
     const latest = users.at(-1);
     const route = routes.find(({ name }) => text(latest?.content).includes(`[E2E:pi-commit-${name}]`));
     if (!latest || !route) throw new Error("Pi commit unknown scenario history");
-    // Each scripted turn is independently closed over its native tool history.
     return route.scenario.transition({ ...request, input: request.input.slice(request.input.indexOf(latest)) });
   } });
 }
@@ -131,11 +130,9 @@ export async function runPiCommitLifecycle() {
     await assert.rejects(readFile(join(project, "denied.txt"))); await assert.rejects(readFile(join(project, "absent.txt")));
     await command("/commit-reload"); await command("/commit-back"); await command("/commit abandoned");
     assert.equal(await git("rev-parse", "HEAD"), seed);
-    // The selected ancestry is durably recoverable even without another model turn.
     const resumed = await fixture.runJson({ prompt: "/commit resumed-abandoned", sessionFile: inspected.sessionFile });
     assert.equal(resumed.toolExecutions.length, 0); assert.equal(await git("rev-parse", "HEAD"), seed);
     await command("/commit-new"); await prompt("nested"); await command("/commit contaminated");
-    // This session overwrote a dirty file left by the abandoned branch.
     assert.equal(await git("rev-parse", "HEAD"), seed);
     await unlink(join(project, "nested.txt")); await command("/commit-new"); await prompt("nested"); await command("/commit nested verified");
     assert.equal(await git("log", "-1", "--format=%s"), "nested verified");
@@ -237,7 +234,6 @@ export async function runPiCommitAi() {
     assert.equal((await rpc.prompt("/commit explicit recovery")).status, "handled"); assert.equal(await git("log", "-1", "--format=%s"), "explicit recovery");
     await git("reset", "HEAD"); await git("checkout", "--", "owned.txt", "edited.txt"); await unlink(join(project, "shell.txt"));
     await unlink(join(project, "space [literal].txt"));
-    // The tracked new files must be restored before replaying the native writes.
     await git("checkout", "--", "shell.txt", "space [literal].txt");
     const recovery = await git("rev-parse", "HEAD");
     await rpc.prompt("/commit-new"); await rpc.prompt("[E2E:pi-commit-race]");

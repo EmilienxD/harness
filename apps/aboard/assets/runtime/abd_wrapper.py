@@ -1,32 +1,3 @@
-"""aboard's launch wrapper: owns a lock-marker file for exactly the child's lifetime.
-
-Usage:
-    python abd_wrapper.py <lock-file> -- <command> [args...]
-    python abd_wrapper.py <lock-file> --request <launch.json>
-
-The extension launches every supported agent session through this wrapper. A request
-path is a one-time launch capability: it is claimed before it is read, so a
-terminal-history replay cannot start or resume Claude again. The wrapper
-creates the marker file before spawning the child agent process, forwards the
-terminal, waits, and removes the marker when the child exits for any reason —
-`exit`, double Ctrl+C, an unhandled crash. The bridge polls the marker's
-existence instead of a process id: no PID reuse risk and no process-table
-scraping. A wrapper killed outright leaves a stale marker, but that path is
-already settled by the terminal-close event, which untracks the agent first.
-
-On Ctrl+C: every process in the console's foreground group receives the event,
-the wrapper included. The wait loop swallows the interrupt and keeps waiting —
-only the child decides whether one press clears the prompt or two exit, so the
-marker survives a single Ctrl+C exactly as it must.
-
-Beside the marker the wrapper leaves an exit record, `<agent-id>.exit`, written
-*before* the marker is removed so whoever reacts to the removal finds it. It
-carries the child's exit code, or the spawn error when the command could not be
-run at all. A Claude CLI that dies before its TUI exists; bad flag, missing
-binary, unresumable session id; reports through this file, since it never
-reaches the point of firing a SessionStart hook.
-
-"""
 
 from __future__ import annotations
 
@@ -41,7 +12,6 @@ from typing import Any
 
 
 def _npm_shim_command(shim: str, args: list[str]) -> list[str] | None:
-    """Translate a standard npm cmd-shim into a native Node invocation."""
     try:
         with open(shim, encoding="utf-8") as handle:
             contents = handle.read(65_537)
@@ -84,13 +54,6 @@ def _native_executable(command: str) -> str | None:
 
 
 def _executable(command: list[str]) -> list[str]:
-    """Resolve the agent runtime to an image Windows can start with this argv.
-
-    CreateProcess searches PATH but only appends `.exe`, so a bare name misses
-    an npm-installed CLI. Translate a validated standard npm shim to its Node
-    entry point, fall through an unknown shim to a later native executable, and
-    otherwise refuse rather than let cmd.exe mangle hook configuration.
-    """
     if os.name != "nt":
         return command
     resolved = shutil.which(command[0])
@@ -118,8 +81,6 @@ def main() -> int:
         request_path: str = args[2]
         claimed_path: str = f"{request_path}.claimed-{os.getpid()}"
         try:
-            # Same-directory rename is atomic: only one wrapper can claim this
-            # launch capability, even when terminal history is replayed twice.
             os.replace(request_path, claimed_path)
             with open(claimed_path, "r", encoding="utf-8") as handle:
                 request: Any = json.load(handle)
@@ -154,8 +115,6 @@ def main() -> int:
     started_at: str = time.strftime("%Y-%m-%dT%H:%M:%S")
     agent_id = os.environ.get("ABOARD_AGENT_ID")
 
-    # The marker exists before the child: a poll racing the spawn must find the
-    # session already alive.
     def write_marker(child_pid: int | None) -> None:
         with open(lock_path, "w", encoding="utf-8") as handle:
             json.dump(
@@ -184,7 +143,6 @@ def main() -> int:
             with open(exit_path, "w", encoding="utf-8") as handle:
                 json.dump(record, handle)
         except OSError:
-            # Diagnostics must never become the reason a session fails to settle.
             pass
 
     write_marker(None)
@@ -192,9 +150,6 @@ def main() -> int:
     spawn_error: str | None = None
     child = None
     native_stream = os.environ.get("ABOARD_HEADLESS_CHATGPT") == "1"
-    # Hiding the launch shell does not stop descendants inheriting its console.
-    # Keep headless providers (and lifecycle helpers) console-free; interactive
-    # providers must retain their VS Code terminal and Ctrl+C handling.
     process_options = (
         {
             "creationflags": subprocess.CREATE_NO_WINDOW,
@@ -209,7 +164,6 @@ def main() -> int:
     native_success = False
 
     def report_native(route: str, payload: dict[str, Any]) -> None:
-        # exec --json is a lifecycle source even when Codex doesn't run hooks.
         subprocess.run(
             [sys.executable, os.path.join(os.path.dirname(__file__), "abd_hook.py"), route],
             input=json.dumps(payload).encode("utf-8"),
@@ -226,8 +180,6 @@ def main() -> int:
                 **({"stdout": subprocess.PIPE} if native_stream else {"stdout": sys.stdout} if process_options else {}),
             )
         except OSError as error:
-            # The command itself could not be run: the shell found the wrapper
-            # but not the configured agent runtime. Nothing else will report this.
             spawn_error = str(error)
             exit_code = 127
             return exit_code
@@ -273,14 +225,10 @@ def main() -> int:
                 exit_code = child.wait()
                 return exit_code
             except KeyboardInterrupt:
-                # Ctrl+C reached the wrapper too; the child decides whether to
-                # exit. Keep owning the marker until it does.
                 if child.poll() is not None:
                     exit_code = child.returncode
                     return exit_code
     finally:
-        # Order matters: the exit record has to be readable by the time the
-        # marker's removal wakes the extension.
         provider_alive = child is not None and child.poll() is None
         write_exit(exit_code, spawn_error)
         execution_id = os.environ.get('HARNESS_EXECUTION_ID')
@@ -299,7 +247,6 @@ def main() -> int:
                    cancelled=not spawn_error and os.environ.get("HARNESS_EXECUTION_MODE") == "interactive",
                    already_reported=pi_reported)
         if provider_alive:
-            # A broken wrapper is no proof that its provider exited. Keep the marker.
             return 1
         try:
             os.remove(lock_path)

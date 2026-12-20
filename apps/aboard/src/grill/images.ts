@@ -31,7 +31,6 @@ function png(data: Buffer): boolean {
       const kind = data.toString("ascii", offset + 4, offset + 8);
       const body = data.subarray(offset + 8, offset + 8 + size);
       if (offset + size + 12 > data.length) return false;
-      // PNG's CRC32 polynomial, including the four-byte chunk type.
       let crc = 0xffffffff;
       for (const byte of data.subarray(offset + 4, offset + 8 + size)) {
         crc ^= byte;
@@ -72,7 +71,6 @@ async function bounded(url: string, code: string, limit: number, signal: AbortSi
   return Buffer.concat(chunks);
 }
 
-/** Trust ranges only from the authenticated immutable snapshot, never from delivery metadata. */
 export async function prepareImages(prompt: string, snapshotId: string, origin: string, code: string, signal: AbortSignal, cache = imageCache()): Promise<string> {
   if (!uuid.test(snapshotId) || new URL(origin).origin !== origin) throw new Error("Invalid image snapshot");
   const snapshot = JSON.parse((await bounded(`${origin}/api/v1/prompt-snapshots/${snapshotId}`, code, 512 * 1024, signal)).toString("utf8")).snapshot as { id: string; prompt: string; images: ImageReference[] };
@@ -91,7 +89,7 @@ export async function prepareImages(prompt: string, snapshotId: string, origin: 
     const path = resolve(cache, `${item.sha256}.png`);
     const valid = (data: Buffer): boolean => data.length === item.byte_size && createHash("sha256").update(data).digest("hex") === item.sha256 && png(data);
     let cached = Buffer.alloc(0);
-    try { if ((await stat(path)).size <= MAX_IMAGE) cached = await readFile(path); } catch { /* Cache miss. */ }
+    try { if ((await stat(path)).size <= MAX_IMAGE) cached = await readFile(path); } catch {  }
     if (!valid(cached)) {
       const data = await bounded(`${origin}/api/v1/assets/${item.asset_id}`, code, item.byte_size, signal);
       if (!valid(data)) throw new Error("Image integrity verification failed");

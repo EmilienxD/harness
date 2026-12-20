@@ -70,19 +70,16 @@ test("slug normalization collapses punctuation, trims, and never cuts mid-word",
   assert.equal(slugify("Add retry backoff"), "add-retry-backoff");
   assert.equal(slugify("  Fix the --weird-- input!!  "), "fix-the-weird-input");
   assert.equal(slugify("C++ / C#: interop"), "c-c-interop");
-  // 40 characters lands inside "boundaries", so the cut retreats to the hyphen.
   assert.equal(slugify("Validate every single incoming request boundaries"), "validate-every-single-incoming-request");
   assert.ok(slugify("Validate every single incoming request boundaries").length <= 40);
   assert.equal(slugify("!!!"), "issue");
   assert.equal(slugify("日本語のタイトル"), "issue");
-  // A first word longer than the budget has no boundary to retreat to.
   assert.equal(slugify(`${"a".repeat(60)}`), "a".repeat(40));
 });
 
 test("run-owned branch names are generic and carry the issue number", () => {
   assert.deepEqual(RUN_OWNED_BRANCH_PREFIXES, ["issue/", "abd/"]);
   assert.equal(branchName(34, "Add retry backoff"), "issue/34-add-retry-backoff");
-  // Colliding slugs stay distinct because the number is part of the name.
   assert.notEqual(branchName(34, "Same title"), branchName(35, "Same title"));
 });
 
@@ -90,7 +87,6 @@ test("run-owned branches are reserved and cannot become auto-run targets", () =>
   assert.match(autoRunTargetBranchBlocker("abd/2026-09-22") ?? "", /run-owned artifacts/);
   assert.match(autoRunTargetBranchBlocker("issue/34-old-issue") ?? "", /final run pull request/);
   assert.equal(autoRunTargetBranchBlocker("feature/wip"), undefined);
-  // Only the namespace is reserved, not every branch that happens to share its letters.
   assert.equal(autoRunTargetBranchBlocker("abd-fix-login"), undefined);
 });
 
@@ -123,8 +119,6 @@ test("the run's pull request indexes what landed and closes nothing itself", () 
   assert.match(body, /run\/k3f9x1/);
   assert.doesNotMatch(body, /aboard|abd\//iu);
   assert.match(body, /feature\/wip/);
-  // The issues are already closed; a second closing reference on a branch where
-  // GitHub would honour it only invites reopen/close churn.
   assert.equal(/closes #/iu.test(body), false);
   const warned = runPullRequestBody(landed, "run/k3f9x1", "feature/wip", 2);
   assert.match(warned, /started with 2 commits on `feature\/wip` that `origin\/feature\/wip` did not contain/);
@@ -272,10 +266,8 @@ test("a pending HITL review re-enters its handoff even while the checkpoint diff
 });
 
 test("the reducer walks the phases in order from a clean start", () => {
-  // The base is the run's session branch, never the repository's default one.
   assert.deepEqual(step("branch", { branchExists: false, currentBranch: "main" }), { action: "branch", branch: issue.branch, base: SESSION_BRANCH });
   assert.deepEqual(step("address"), { action: "address", issue });
-  // The worker committed; the commit phase only publishes what it produced.
   assert.deepEqual(step("publish", { hasCommit: true }), { action: "publish", issue });
 });
 
@@ -293,15 +285,12 @@ test("uncommitted changes stop the run instead of feeding a worker or a commit",
 });
 
 test("every already-satisfied postcondition short circuits", () => {
-  // Branch exists and is checked out, a pushed commit is present, and a PR is
-  // open: an afk issue with review off goes straight to merge.
   const resumed = step("branch", {
     hasCommit: true,
     commitPushed: true,
     pullRequest: { number: 56, state: "open" },
   });
   assert.deepEqual(resumed, { action: "merge", issue, prNumber: 56 });
-  // Already merged: nothing left but cleanup.
   assert.deepEqual(
     step("merge", { hasCommit: true, commitPushed: true, pullRequest: { number: 56, state: "merged" } }),
     { action: "cleanup", issue },

@@ -1,4 +1,3 @@
-"""Explicit inbox activation for provider-owned conversations."""
 
 from __future__ import annotations
 

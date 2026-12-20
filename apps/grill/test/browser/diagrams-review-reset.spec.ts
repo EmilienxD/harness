@@ -77,7 +77,6 @@ test("feedback waits for review and reset restores the original native and fallb
       .poll(async () => meaningfulScene((await drawing("flow")).scene))
       .not.toBe(meaningfulScene(original.baseline));
     await noFeedback();
-    // Repeated edits and navigation are autosaved, never turned into a visible event log.
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await flow.getByRole("button", { name: "Done editing", exact: true }).click();
@@ -98,7 +97,6 @@ test("feedback waits for review and reset restores the original native and fallb
     expect(previews).toBe(1);
     await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
     await noFeedback();
-    // Load a saved appearance/label edit as well, so reset must restore more than positions.
     const styled = await drawing("flow");
     styled.scene.appState.viewBackgroundColor = "#ff0000";
     styled.scene.elements[0].strokeColor = "#00ff00";
@@ -111,7 +109,6 @@ test("feedback waits for review and reset restores the original native and fallb
     expect(savedStyle.ok(), await savedStyle.text()).toBeTruthy();
     await page.reload();
     await expect(flow.locator("canvas").first()).toBeVisible();
-    // Reset is available in fullscreen and persists as the original (not an empty drawing).
     await flow.getByRole("button", { name: "Fullscreen", exact: true }).click();
     const full = page.locator(".diagram-shell.is-fullscreen");
     await full.getByRole("button", { name: "Reset to original", exact: true }).click();
@@ -119,7 +116,6 @@ test("feedback waits for review and reset restores the original native and fallb
       .poll(async () => meaningfulScene((await drawing("flow")).scene))
       .toBe(meaningfulScene(original.baseline));
     await full.getByRole("button", { name: "Close fullscreen", exact: true }).click();
-    // Clear all original elements, then restore them through the new inline control.
     await flow.getByRole("button", { name: "Edit diagram", exact: true }).click();
     await selectAll(flow);
     await page.keyboard.press("Backspace");
@@ -144,7 +140,6 @@ test("feedback waits for review and reset restores the original native and fallb
       .poll(async () => meaningfulScene((await drawing("flow")).scene))
       .toBe(meaningfulScene(original.baseline));
     await flow.getByRole("button", { name: "Done editing", exact: true }).click();
-    // Image fallbacks also restore their original image and file data.
     await fallback.getByRole("button", { name: "Edit diagram", exact: true }).click();
     await selectAll(fallback);
     await page.keyboard.press("Backspace");
@@ -167,7 +162,6 @@ test("feedback waits for review and reset restores the original native and fallb
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
     await expect(review).toBeVisible();
     const { snapshot_id: resetSnapshot } = await (await resetPreview).json();
-    // With both drawings restored, review has no edited images to freeze in a snapshot.
     expect((await request.get(`/api/v1/prompt-snapshots/${resetSnapshot}`, { headers })).status()).toBe(404);
   } finally {
     await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers });

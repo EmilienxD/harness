@@ -1,4 +1,3 @@
--- Poll a constant-size revision instead of transferring every session's question HTML.
 create table public.grill_board_clock (
   singleton boolean primary key default true check (singleton),
   revision bigint not null default 0
@@ -18,8 +17,6 @@ $$;
 revoke all on function public.grill_advance_board_clock() from public, anon, authenticated;
 grant execute on function public.grill_advance_board_clock() to service_role;
 
--- Row triggers do not advance the clock for the relay's frequent zero-row expiry updates.
--- Presence heartbeats are deliberately excluded: only a change in online identities matters.
 do $$
 declare table_name text;
 begin
@@ -53,7 +50,6 @@ $$;
 revoke all on function public.grill_board_changes() from public, anon, authenticated;
 grant execute on function public.grill_board_changes() to service_role;
 
--- Compute counts inside Postgres. Neither HTML nor answer notes cross PostgREST for the rail.
 create view public.grill_session_summaries with (security_invoker = true) as
 select s.id, s.provider, s.provider_session_id, s.display_title, s.project_name, s.project_path,
        s.last_activity_at, s.finished_at, s.expires_at,
@@ -68,7 +64,6 @@ left join public.grill_rounds r on r.session_id = s.id and r.status = 'active';
 revoke all on public.grill_session_summaries from public, anon, authenticated;
 grant select on public.grill_session_summaries to service_role;
 
--- Autosave validation needs identities and option letters, never explanation HTML.
 create view public.grill_round_answer_options with (security_invoker = true) as
 select r.id, r.status, r.session_id, jsonb_build_object('questions', (
   select jsonb_agg(jsonb_build_object('id', q->>'id', 'options', (
@@ -80,8 +75,6 @@ from public.grill_rounds r;
 revoke all on public.grill_round_answer_options from public, anon, authenticated;
 grant select on public.grill_round_answer_options to service_role;
 
--- A relay heartbeat used to make four HTTP database calls even with nothing to deliver.
--- Keep presence, expiry, claims and acknowledgements in one transaction and one tiny response.
 create function public.grill_sync(target_input jsonb, target_native_pi boolean)
 returns jsonb language plpgsql security invoker set search_path = public as $$
 declare

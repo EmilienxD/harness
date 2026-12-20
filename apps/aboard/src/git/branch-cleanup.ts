@@ -43,7 +43,6 @@ export interface AboardBranchRepository {
   deleteRemote(branch: string, expectedSha: string): Promise<boolean>;
 }
 
-/** Two-phase cleanup: execution accepts and guards the exact read-only snapshot shown to the user. */
 export class AboardBranchCleanup {
   public constructor(private readonly git: AboardBranchRepository, private readonly github: Pick<GitHubClient, "listPullRequestsForBranches">) {}
 

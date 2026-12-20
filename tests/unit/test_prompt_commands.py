@@ -24,8 +24,6 @@ def assert_only_prefixes_deleted(before, after, count):
 
 @pytest.mark.parametrize("provider", ["claude", "chatgpt", "pi"])
 def test_every_builtin_command_loses_exactly_its_prefix(tmp_path, provider):
-    # This is syntax normalization: assert removed prefix positions, never
-    # wording in an agent's instructions.
     for name in BUILTIN_COMMANDS[provider]:
         token = "/" + name
         converted = sanitize_prompt_commands(token, provider)

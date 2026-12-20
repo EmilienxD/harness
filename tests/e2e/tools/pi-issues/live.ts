@@ -26,7 +26,6 @@ function text(value: unknown): string {
   return "";
 }
 
-/** Real Pi + fake inference + real gh. Mutations stay in the exact private disposable repository. */
 export async function runLivePiIssues(scope: "project" | "user") {
   assert.equal(await gh("api", "user", "--jq", ".login"), "EmilienxD");
   assert.deepEqual(JSON.parse(await gh("repo", "view", REPOSITORY, "--json", "nameWithOwner,isPrivate")), { nameWithOwner: REPOSITORY, isPrivate: true });
@@ -60,7 +59,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
     }
     const kind = userText.includes(addressMarker) ? "address" : userText.includes(reviewMarker) ? "review" : undefined;
     if (!kind) throw new OpenAiProtocolError("$.input", "unknown live issue fixture route", "pi-live-issues");
-    // Parse structured source data, never assert agent instruction wording.
     const source = userText.split("\n").find((line) => line.startsWith('[{"') && line.includes('"sub_issues"'));
     if (!source) throw new OpenAiProtocolError("$.input", "missing complete GitHub issue data", "pi-live-issues");
     const documents = JSON.parse(source) as { number: number; parent: { number: number } | null; sub_issues: { number: number }[]; comments: { body: string }[] }[];
@@ -73,7 +71,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
   } });
   const ownIssues = async (): Promise<{ number: number; title: string; state: string }[]> => (JSON.parse(await gh("issue", "list", "--repo", REPOSITORY, "--state", "all", "--limit", "100", "--json", "number,title,state")) as { number: number; title: string; state: string }[]).filter((item) => item.title === titleParent || item.title === titleChild);
   try {
-    // Explicit GitHub credential handoff in memory only; personal model credentials remain excluded.
     fixture.workspace.env.GH_TOKEN = await gh("auth", "token", "--hostname", "github.com");
     fixture.workspace.env.GH_HOST = "github.com";
     const project = fixture.workspace.projectRoot;
@@ -101,7 +98,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
     assert.deepEqual(await labels(), originalLabels);
     assert.equal((await rpc.prompt("/publish-issues", 120_000)).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 3);
-    // List without relying on search indexing after issue creation.
     const created = await ownIssues();
     assert.equal(created.length, 2);
     parentNumber = created.find((item) => item.title === titleParent)!.number;
@@ -113,7 +109,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
     assert.equal((await rpc.prompt("/publish-issues", 60_000)).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 3);
     await gh("issue", "comment", String(childNumber), "--repo", REPOSITORY, "--body", `${prefix} maintainer acceptance comment`);
-    // JSON addressing + RPC review both use real gh GraphQL in the shipped Python helpers.
     assert.equal((await fixture.runJson({ prompt: `/skill:address-this ${childNumber}` })).status, "success");
     assert.equal(await readFile(join(project, "address.json"), "utf8"), JSON.stringify({ parentNumber, childNumber }) + "\n");
     assert.equal((await fixture.rpc().prompt(`/skill:review-this https://github.com/${REPOSITORY}/issues/${childNumber}`, 120_000)).status, "success");
@@ -127,7 +122,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
     return { version: fixture.version, scope, repository: REPOSITORY, publishedIssues: [parentNumber, childNumber], inferenceRequests: 7, publishInferenceRequests: 0 };
   } finally {
     try {
-      // Only this UUID-tagged run's issues and the gateway's newly added spec label are ours.
       for (const issue of await ownIssues()) {
         if (issue.state === "OPEN") await gh("issue", "close", String(issue.number), "--repo", REPOSITORY);
       }

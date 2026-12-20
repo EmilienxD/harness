@@ -1,4 +1,3 @@
-"""Pi support installs only its native entry point, independently of Python hooks."""
 
 import json
 

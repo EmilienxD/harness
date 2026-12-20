@@ -3,7 +3,6 @@ import { extractAuthoredDiagrams } from "./grill-diagrams.ts";
 import { localAssetReferences } from "./grill-media.ts";
 
 export const SCHEMA_VERSION = 1 as const;
-// Reserved draft identity for round-wide notes; generated question IDs are always Q<number>.
 export const NOTES_ID = "Notes";
 export const PROVIDERS = ["claude", "chatgpt", "pi"] as const;
 export const MEDIA_TYPES = [
@@ -126,7 +125,6 @@ export function compilePrompt(
   const queued = new Map(
     answers.filter((answer) => answer.state === "queued").map((answer) => [answer.question_id, answer]),
   );
-  // The agent still holds the round it authored, so the reply only needs the choice itself.
   const sections: string[] = [];
   for (const question of payload.questions) {
     const answer = queued.get(question.id);
@@ -141,6 +139,5 @@ export function compilePrompt(
   }
   const notes = queued.get(NOTES_ID)?.note?.trim();
   if (notes) sections.push(`Additional Notes: ${notes}`);
-  // Flatten before review and snapshotting so copy and delivery use the same single line.
   return sections.map((section) => section.replace(/\s*[\r\n\u0085\u2028\u2029]+\s*/gu, " ")).join(" | ");
 }

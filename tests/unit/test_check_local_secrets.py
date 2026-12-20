@@ -9,7 +9,7 @@ from scripts.check_local_secrets import check
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/check_local_secrets.py"
-CODE = "8675"  # Synthetic credential for a disposable Git repository only.
+CODE = "8675"
 SECRET = "synthetic-production-session-secret"
 
 
@@ -42,7 +42,6 @@ def repository(tmp_path):
 def test_cli_blocks_staged_credentials_without_printing_values(repository, content):
     (repository / "fixture.ts").write_text(content)
     git(repository, "add", "fixture.ts")
-    # Fixing the working tree must not conceal the credential still in the index.
     (repository / "fixture.ts").write_text("const code = generateTestCode();")
 
     result = subprocess.run(

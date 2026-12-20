@@ -53,9 +53,6 @@ export async function runAutoRunJourney(platform: E2ePlatform): Promise<void> {
     } : piWorkspace ? { ...piWorkspace.env, GH_CONFIG_DIR: process.env.GH_CONFIG_DIR ?? join(process.env.APPDATA ?? "", "GitHub CLI"), GIT_AUTHOR_NAME: "harness e2e", GIT_AUTHOR_EMAIL: "harness-e2e@invalid.example", GIT_COMMITTER_NAME: "harness e2e", GIT_COMMITTER_EMAIL: "harness-e2e@invalid.example", TERM: "xterm-256color" } : {
       CODEX_HOME: activeConfigRoot,
       ABOARD_E2E_OPENAI_KEY: server.authToken,
-      // The parent Node test process can advertise a non-interactive terminal.
-      // VS Code's integrated terminal supports the TUI, so do not let Codex
-      // stop at its TERM=dumb confirmation before SessionStart.
       TERM: "xterm-256color",
     };
     const environment = childEnvironment(process.env, {
@@ -149,7 +146,7 @@ async function installHarnessWorkerSkills(configRoot: string): Promise<void> {
 }
 
 async function installWorktreeTrustSetup(root: string, platform: E2ePlatform): Promise<void> {
-  if (platform === "pi") return; // Fixture command already selects one-time project approval.
+  if (platform === "pi") return;
   const script = platform === "claude" ? [
     "$configPath = Join-Path $env:CLAUDE_CONFIG_DIR '.claude.json'",
     "$config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json",
@@ -220,9 +217,6 @@ async function createIssue(repository: string, title: string, body: string, labe
 async function runHitlJourney(platform: E2ePlatform, branchMode: "per-issue" | "single-branch", review: boolean): Promise<void> {
   const config = loadConfig();
   await resetHarness();
-  // Windows' unelevated sandbox provisions every writable Git object path.
-  // Keep the long-lived disposable fixture packed so linked-worktree launches
-  // exercise the permission boundary instead of timing out on stale loose objects.
   await execFileAsync("git", ["gc"], { cwd: config.cloneRoot, encoding: "utf8", windowsHide: true });
   await clearTestAutoRunRecords();
   const hitlMarker = review ? AUTO_RUN_HITL_REVIEW_MARKER : AUTO_RUN_HITL_MARKER;

@@ -58,7 +58,6 @@ test("full counts survive truncation, including individually counted untracked f
   assert.deepEqual(status.counts, { total: 1004, modified: 1, added: 1, deleted: 1, renamed: 1, copied: 0, untracked: 1000, conflicted: 0, staged: 3, unstaged: 2 });
   assert.equal(status.files.length, 12);
   assert.equal(status.truncated, true);
-  // A GitHub remote is deliberately absent; ordinary local repositories count too.
   assert.equal(f.git("remote").trim(), "");
 });
 

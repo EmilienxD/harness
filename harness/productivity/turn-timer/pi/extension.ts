@@ -1,7 +1,6 @@
 import { performance } from "node:perf_hooks";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-/** Presentation only: no model requests or session entries. */
 export default function (pi: ExtensionAPI) {
   let startedAt: number | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -51,7 +50,6 @@ export default function (pi: ExtensionAPI) {
     timer.unref();
   });
 
-  // agent_end can precede automatic retries, compaction or queued work.
   pi.on("agent_settled", (_event, ctx) => {
     if (!ctx.hasUI || startedAt === undefined) return;
     const completed = `Worked · ${duration()}`;

@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Route new documents in configured paths through user-approved drafts.
-
-PreToolUse denies creating a file in a protected path and points the agent at
-the mirrored draft path under `.harness/doc-drafts/`. UserPromptSubmit handles
-`approve-doc-draft` and `reject-doc-draft` without a model turn, then tells
-the agent the current draft status on its next prompt.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +22,6 @@ CHATGPT = "chatgpt"
 PI = "pi"
 COMMAND_PREFIX = {CLAUDE: "/", CHATGPT: "$", PI: "/"}
 
-# Set by `main` from argv, before anything reads it.
 PROVIDER = CLAUDE
 
 
@@ -80,7 +72,6 @@ CWD_CHANGE = re.compile(r"(?:^|[;&|]\s*)(?:cd|chdir|Set-Location|Push-Location)\
 
 
 def _configuration(root: Path) -> tuple[tuple[re.Pattern[str], ...], tuple[re.Pattern[str], ...]]:
-    """Combine scopes; exclusions win globally. Invalid policy input is skipped."""
     protected: list[re.Pattern[str]] = []
     unprotected: list[re.Pattern[str]] = []
     for source in _config_sources(root):
@@ -106,7 +97,6 @@ def _root(payload: dict[str, Any]) -> Path:
     project = os.environ.get("CLAUDE_PROJECT_DIR") if PROVIDER == CLAUDE else None
     if project:
         return Path(project).resolve()
-    # Codex runs hooks in the session directory; event cwd can be a tool workdir.
     if PROVIDER == PI and isinstance(payload.get("cwd"), str) and payload["cwd"]:
         return Path(payload["cwd"]).resolve()
     return Path.cwd().resolve()
@@ -166,7 +156,6 @@ def _literal_path(groups: tuple[str | None, ...]) -> str | None:
 
 
 def _move_or_copy_targets(arguments: str, root: Path) -> list[str]:
-    """Where a literal `mv`/`cp`/`Move-Item`/`Copy-Item` would put its files."""
     sources: list[str] = []
     positional: list[str] = []
     destination: str | None = None
@@ -203,12 +192,6 @@ def _move_or_copy_targets(arguments: str, root: Path) -> list[str]:
 
 
 def _shell_candidates(command: str, root: Path) -> list[str]:
-    """Return only output paths whose creation intent is syntactically clear.
-
-    Commands that change directory or use variables/globs are deliberately
-    ignored: missing a clever creation is preferable to blocking an unrelated
-    command based on a guessed path.
-    """
     if CWD_CHANGE.search(command):
         return []
     candidates = [
@@ -282,12 +265,6 @@ def _deny_reason(reason: str) -> None:
 def new_document(
     candidates: list[str], root: Path, patterns: tuple[tuple[re.Pattern[str], ...], tuple[re.Pattern[str], ...]], *, strict_paths: bool = False,
 ) -> str | None:
-    """Return a protected creation target using one already parsed policy snapshot.
-
-    Pi checks logical and real paths: an alias into docs and a docs link out of
-    the project both retain protection. Linked draft paths cannot escape review.
-    Legacy hook matching stays unchanged unless strict_paths is requested.
-    """
     for file_path in candidates:
         candidate = Path(file_path) if Path(file_path).is_absolute() else root / file_path
         resolved = _relative_parts(file_path, root)
@@ -346,7 +323,6 @@ def guard_tool(payload: dict[str, Any]) -> int:
     return 0
 
 
-# The user's draft commands, handled here so they never cost a model turn
 
 def _block_prompt(message: str) -> int:
     if PROVIDER == CHATGPT:
@@ -357,7 +333,6 @@ def _block_prompt(message: str) -> int:
 
 
 def _safe_child(path: Path, root: Path) -> bool:
-    """Reject lexical escapes and linked ancestors, including Windows junctions."""
     try:
         relative = Path(os.path.abspath(path)).relative_to(root)
         current = root
@@ -375,7 +350,6 @@ def _safe_child(path: Path, root: Path) -> bool:
 
 
 def _draft_files(root: Path, argument: str) -> list[str]:
-    """Draft target paths named by `argument`, a file or a directory of drafts."""
     drafts = root / DRAFTS_DIR
     argument = argument.strip().strip("\"'").replace("\\", "/")
     prefix = DRAFTS_DIR.as_posix() + "/"
@@ -416,8 +390,6 @@ def _prune_empty(directory: Path, stop: Path) -> None:
         try:
             directory.rmdir()
         except OSError:
-            # Another approval may already have removed it or added a sibling.
-            # Pruning must not turn a completed publication into a failed command.
             break
         directory = directory.parent
 
@@ -432,8 +404,6 @@ def _approve(root: Path, target: str) -> bool:
     if destination.exists() or destination.is_symlink():
         return False
     destination.parent.mkdir(parents=True, exist_ok=True)
-    # link() publishes atomically and fails if another process created the target.
-    # rename() can overwrite that concurrent file on POSIX.
     try:
         os.link(draft, destination)
     except FileExistsError:
@@ -453,7 +423,6 @@ def _reject(root: Path, target: str) -> bool:
 
 
 def draft_command(root: Path, verb: str, argument: str) -> tuple[str, dict[str, list[str]]]:
-    """Provider-neutral deterministic command; providers own notice delivery."""
     try:
         arguments = shlex.split(argument, posix=False)
     except ValueError:
@@ -480,8 +449,6 @@ def draft_command(root: Path, verb: str, argument: str) -> tuple[str, dict[str, 
     return "\n".join(lines), ({"approved" if verb == "approve" else "rejected": done} if done else {})
 
 
-# A blocked prompt is erased from the agent's context, so each outcome waits
-# outside the repository and rides along with that session's next prompt.
 
 def _notice_path(root: Path, session_id: str) -> Path:
     configured = os.environ.get("HARNESS_STATE_DIR")

@@ -8,7 +8,6 @@ from harness_cli import host_actions, pi_packages
 
 @pytest.fixture
 def loaded_subagents_integration(monkeypatch):
-    """Launch/protocol tests isolate prerequisites, covered in test_subagents_reply_support."""
     from subagents_runtime import reply_support
 
     monkeypatch.setattr(reply_support, "available", lambda *_: True)
@@ -16,7 +15,6 @@ def loaded_subagents_integration(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def forget_cached_host_products():
-    """Keep one test's host inventory from answering another test's probe."""
     host_actions.forget_host_products()
     yield
     host_actions.forget_host_products()
@@ -24,7 +22,6 @@ def forget_cached_host_products():
 
 @pytest.fixture(autouse=True)
 def fake_pi_packages(monkeypatch, tmp_path):
-    """Unit tests isolate Pi/npm processes; real lifecycle coverage lives in E2E."""
     calls = []
 
     def run(operation, source, scope_root, is_user):

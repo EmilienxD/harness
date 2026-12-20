@@ -1,4 +1,3 @@
-"""Create and verify immutable catalogue pins for Aboard releases."""
 
 from __future__ import annotations
 
@@ -19,7 +18,7 @@ REPOSITORY = "https://github.com/EmilienxD/harness"
 
 
 class PinError(RuntimeError):
-    """A release cannot safely be represented by the catalogue pin."""
+    pass
 
 
 def _replace_once(text: str, pattern: str, replacement: str, label: str) -> str:

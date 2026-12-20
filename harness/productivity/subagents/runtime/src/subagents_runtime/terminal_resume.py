@@ -1,4 +1,3 @@
-"""Bind reply ownership before an execution host submits terminal input."""
 
 from __future__ import annotations
 

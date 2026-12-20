@@ -27,7 +27,6 @@ export interface BridgeTokens {
 export const COMMAND_SCOPE_ROOT = "/commands";
 export const DELEGATION_SCOPE_ROOT = "/delegations";
 
-/** `out-of-scope` is a valid credential used on a route it does not cover. */
 export type AuthorizationOutcome = "full" | "command" | "delegation" | "unauthorized" | "out-of-scope";
 
 function coversCommandScope(pathname: string): boolean {

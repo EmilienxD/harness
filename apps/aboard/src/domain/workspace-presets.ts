@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 
-/** An empty provider string is a plain shell tab; an unassigned pane defaults to one shell. */
 export interface WorkspacePane { providers: string[] }
 export interface WorkspacePreset {
   id: string;
@@ -46,7 +45,6 @@ export function validateWorkspacePreset(value: unknown, providerIds: readonly st
 
 export function countPresetAgents(preset: WorkspacePreset): number { return preset.panes.reduce((count, pane) => count + pane.providers.filter(Boolean).length, 0); }
 
-/** Resize the draft grid, dropping removed panes without changing the saved preset. */
 export function resizeWorkspacePreset(preset: WorkspacePreset, columns: number, rows: number): WorkspacePreset {
   if (!Number.isInteger(columns) || !Number.isInteger(rows) || columns < 1 || rows < 1 || columns * rows > 9) throw new Error("Choose positive Columns and Rows containing at most nine panes.");
   return { ...preset, columns, rows, panes: Array.from({ length: columns * rows }, (_, index) => ({ providers: [...(preset.panes[index]?.providers ?? [])] })) };

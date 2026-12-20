@@ -1,4 +1,3 @@
-// Exercise the installed Pi components and shipped extension in an isolated child.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -15,7 +14,6 @@ const { loadExtensions } = await fromDist("core/extensions/loader.js");
 const { withBuiltInRenderers } = await fromDist("core/tools/renderers/index.js");
 pi.initTheme("dark", false);
 
-// Reproduce a live upgrade from 1.5: reload reuses the old prototype patch.
 if (process.argv.includes("--legacy-renderer")) {
   const nativeRender = pi.ToolExecutionComponent.prototype.render;
   const legacy = {
@@ -77,7 +75,6 @@ function sessionFor(name, definition, source = "builtin", sdkOverride = false) {
   });
 }
 function rowFor(name, definition, args, id = `check-${name}`) {
-  // This is the actual merge performed by Pi 1.2's interactive view.
   const renderers = withBuiltInRenderers(name, definition);
   if (cases.some(([builtin]) => builtin === name) && !name.startsWith("web_")) assert.notEqual(renderers, definition);
   assert.equal(renderers?.execute, definition?.execute);
@@ -94,7 +91,6 @@ const cases = [
   ["find", pi.createFindTool, { pattern: "*.txt", path: "." }],
   ["ls", pi.createLsTool, { path: "." }],
 ];
-// Load the real Web Toolkit definitions, not lookalikes carrying the marker.
 const webToolkit = await loadExtensions([webToolkitPath], process.cwd());
 assert.deepEqual(webToolkit.errors, []);
 const webTools = webToolkit.extensions[0].tools;
@@ -155,7 +151,6 @@ for (const renderShell of ["default", "self", undefined]) {
 assert.equal(pi.AgentSession.prototype.getToolDefinition, registryLookup, "tool lookup remains unchanged");
 for (const event of ["agent_start", "agent_end", "agent_settled"]) await emit(extension, event);
 
-// Regression: overlapping calls must each have their own visible block.
 const parallelRows = ["parallel-a", "parallel-b"].map((id) =>
   rowFor("read", pi.createReadTool(process.cwd()), { path: `${id}.ts` }, id));
 const parallelMessage = { role: "assistant", content: ["parallel-a", "parallel-b"].map((id) =>
@@ -242,7 +237,6 @@ for (const [name, args, summary] of [
   await emit(extension, "before_provider_request");
   advance(3000);
   assert.deepEqual(row.render(100), [], "completed web output leaves no row");
-  // Unmarked same-named extensions are covered too.
   const other = { ...webTools.get(name).definition, execute: async () => ({ content: [], details: {} }) };
   const unrelated = rowFor(name, sessionFor(name, other, "extension").getToolDefinition(name), args);
   assert.deepEqual(unrelated.render(100), [], "unmarked same-named custom tools are hidden");
@@ -394,7 +388,6 @@ advance(3000);
 assert.deepEqual(chatLines(), []);
 for (const row of rows) assert.equal(row.render(100).length, 0);
 
-// SDK and extension overrides are filtered without touching their definitions.
 for (const source of ["extension", "sdk"]) {
   const definition = { ...pi.createReadTool(process.cwd()), execute: async () => ({ content: [], details: {} }) };
   const session = sessionFor("read", definition, source);

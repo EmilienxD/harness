@@ -102,7 +102,6 @@ test("authentication preflight is fresh, targets the workspace repository, and p
 });
 
 
-/** One page of open issues as the GraphQL query returns it. */
 function openIssues(): string {
   const nodes = [
     { number: 16, title: "ready hitl", body: "Needs #18 and https://github.com/EmilienxD/aboard/issues/17; ignore https://github.com/other/repo/issues/99 and `#77`.", createdAt: "2026-01-01T00:00:00Z", labels: { nodes: [{ name: "[AI]-hitl" }], pageInfo: endPage }, subIssues: { nodes: [], totalCount: 0, pageInfo: endPage }, blockedBy: { nodes: [{ number: 15, state: "CLOSED" }], pageInfo: endPage } },
@@ -130,7 +129,6 @@ test("the Auto Run queue preserves open issue ordering, classification labels, a
 
   assert.deepEqual(candidates.map((issue) => issue.labels), [["[AI]-hitl"], ["[AI]-afk"], [], ["planning"]]);
 
-  // Ascending creation order establishes priority before cursor pagination.
   const query = gh.calls.flat().find((arg) => arg.startsWith("query=")) ?? "";
   assert.match(query, /orderBy:\{field:CREATED_AT,direction:ASC\}/);
   assert.match(query, /subIssues\(first:100\)\{nodes\{number\} pageInfo/);
@@ -233,7 +231,6 @@ test("resolves issue parent, PR state, diff, and publishes line comments", async
   assert.equal((await github.getIssue(17))?.parentIssueNumber, 9);
   assert.deepEqual((await github.getIssue(17))?.dependencyIssueNumbers, [22, 23, 24]);
   assert.equal((await github.getPullRequest(42))?.issueNumber, 17);
-  // Mergeability decides whether auto-run parks an issue or stops the run.
   assert.equal((await github.getPullRequest(42))?.mergeable, "conflicting");
   assert.equal((await github.getPullRequest(42))?.url, "https://github.com/acme/app/pull/42");
   assert.equal(await github.getPullRequestDiff(42), "diff --git a/a.ts b/a.ts");
@@ -295,8 +292,6 @@ test("an issue is closed as completed with the comment explaining the closure", 
 });
 
 test("branch deletion on merge is the caller's decision, not the boundary's", async () => {
-  // Deleting a base branch closes every pull request still targeting it, which
-  // is why a run's session branch is merged without it.
   const withDelete = new FixtureGh(() => "");
   await new GitHubClient(withDelete).mergePullRequest(56, "squash", true);
   assert.deepEqual(withDelete.calls, [["pr", "merge", "56", "--squash", "--delete-branch"]]);
@@ -329,7 +324,6 @@ test("head-branch pull request lookups batch into one GraphQL query", async () =
   const found = await new GitHubClient(gh).findPullRequestsByHead(["issue/34-fix", "issue/35-two", "issue/36-three"]);
   assert.deepEqual([...found], [["issue/34-fix", 58], ["issue/36-three", 61]]);
   const query = gh.calls.map((args) => args.find((arg) => arg.startsWith("query=")) ?? "").find((q) => q.includes("pullRequests"));
-  // One round trip: every branch is an aliased field carrying its own variable.
   assert.ok(query?.includes("b0:pullRequests(headRefName:$h0"));
   assert.ok(query?.includes("b2:pullRequests(headRefName:$h2"));
   const variables = gh.calls.flatMap((args) => args).filter((arg) => arg.startsWith("h") && arg.includes("=issue/"));
@@ -383,8 +377,6 @@ test("closing a pull request checks its identity and state before mutating anyth
 
 test("a tree row can open the issue or pull request it names", async () => {
   const gh = new FixtureGh(() => repo);
-  // GitHub serves /issues/<n> and /pull/<n> interchangeably, so one builder
-  // answers both without a round trip to find out which the number is.
   assert.equal(await new GitHubClient(gh).webUrl(34), "https://github.com/EmilienxD/aboard/issues/34");
 });
 

@@ -62,7 +62,6 @@ test("auto-run AFK address reads, edits, and reports a valid completion", () => 
     { role: "assistant", content: edit.content },
     { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_e2e_auto_afk_edit", content: "updated", is_error: false }] },
   ];
-  // The commit is the completion signal, so the worker makes one itself.
   const commit = transition(request(afterEdit), root);
   assert.equal(commit.checkpoint, "auto-afk-commit");
   assert.equal(commit.content[0]?.name, "Bash");

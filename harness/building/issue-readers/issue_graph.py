@@ -1,4 +1,3 @@
-"""Full, paginated GitHub context for agent-led issue delivery."""
 from __future__ import annotations
 
 import argparse
@@ -111,7 +110,6 @@ def select_issue(repository: str, cwd: Path) -> dict | None:
 
 
 def leaf_issues(issue: dict, cwd: Path) -> list[dict]:
-    """Expand the sub-issue tree, then topologically order its open leaves."""
     documents = {}
     descendants = {}
     visiting = set()

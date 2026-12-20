@@ -10,7 +10,6 @@ export interface WorkerTaskSource {
   task(agentId: AgentId): Promise<{ readonly path: string; readonly contents: string } | undefined>;
 }
 
-/** Internal Auto Run hooks only; in-process agent telemetry is intentionally unmanaged. */
 export class WorkerHookService {
   public constructor(
     private readonly fleet: FleetRegistry,

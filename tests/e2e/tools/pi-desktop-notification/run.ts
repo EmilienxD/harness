@@ -13,7 +13,6 @@ const execFileAsync = promisify(execFile);
 const marker = "[E2E:pi-notification]";
 const scenario = createPiToolScenario({ name: "pi-notification", marker, steps: [] });
 
-/** Capture at the native notifier executable only, leaving Pi, transport and Python unchanged. */
 async function stageRecordingBackend(root: string, env: NodeJS.ProcessEnv) {
   const bin = join(root, "notification-bin");
   const capture = join(root, "notification-capture.jsonl");
@@ -92,7 +91,6 @@ export async function runPiNotificationJourney(scope: "project" | "user") {
     await rpc.prompt("/notify-reload");
     await rpc.prompt(marker);
     assert.equal((await captures(backend.capture)).length, 3);
-    // Session preference remains opt-in through tree navigation; it is not an attribution receipt.
     await rpc.prompt("/notify-back");
     await rpc.prompt(marker);
     assert.equal((await captures(backend.capture)).length, 4);
@@ -104,7 +102,6 @@ export async function runPiNotificationJourney(scope: "project" | "user") {
     await rename(backend.fail, backend.fail + ".off");
     await rpc.prompt(marker);
     assert.equal((await captures(backend.capture)).length, 5);
-    // A fork has a new session identity even though Pi copies the ancestor's custom entries.
     await rpc.prompt("/notify-fork");
     await rpc.prompt(marker);
     assert.equal((await captures(backend.capture)).length, 5);
@@ -170,7 +167,6 @@ export async function runPiNotificationFailureJourney() {
   } finally { release(); await fixture.close(); }
 }
 
-/** Explicit real-desktop smoke: only inference is replaced; the OS notifier submits a real toast. */
 export async function runPiNativeNotificationSmoke() {
   if (process.platform !== "win32") throw new Error("Native desktop notification acceptance is currently certified on Windows only");
   const fixture = await createPiFixture({ ...scenario, transition: route });
@@ -184,8 +180,6 @@ export async function runPiNativeNotificationSmoke() {
     const files = await readdir(fixture.workspace.sessionsDir);
     const entries = (await Promise.all(files.map((file) => readFile(join(fixture.workspace.sessionsDir, file), "utf8")))).flatMap((content) => content.trim().split("\n").map((line) => JSON.parse(line)));
     assert.ok(entries.some((entry) => entry.type === "custom" && entry.customType === "harness-desktop-notification-v1" && entry.data.enabled === true));
-    // A delivery failure publishes a custom notification diagnostic. No diagnostic means
-    // the shared Python notifier's native PowerShell process returned successfully.
     assert.equal(run.events.filter((event) => event.type === "message_end" && (event.message as { customType?: string })?.customType === "harness-desktop-notification-v1").length, 0);
     assert.equal(fixture.assertions().inferenceRequests, 1);
     assert.equal(fixture.assertions().unexpectedRequests, 0);

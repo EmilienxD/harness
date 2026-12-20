@@ -16,7 +16,6 @@ function text(output: unknown): string {
   return (output as string).replace(/\r\n/gu, "\n");
 }
 export function webToolkitScenario(origin: () => string) {
-  // The origin is assigned after the external Pi fixture and local web server are ready.
   function routes() {
     const base = origin();
     return {

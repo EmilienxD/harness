@@ -1,23 +1,4 @@
 #!/usr/bin/env python3
-"""
-Shared comment policy and Claude Code/ChatGPT PostToolUse entry point.
-
-Fires after a write -- Write/Edit/MultiEdit, ChatGPT's `apply_patch`, or a
-literal shell write -- and reads only the text that call added. An oversized
-comment, an oversized docstring, or a change that is more comment than code
-leaves the write alone and returns `additionalContext` asking for less
-commentary from here on.
-
-Budgets live in DEFAULT_LIMITS, overridable per project in
-`prefer-fewer-comments.toml`. Docstrings get a larger budget than comments
-and a file header a larger one still: a contract and a module's purpose have
-nowhere else to live, while an explanation of the code does.
-
-It never blocks -- PostToolUse runs after the write -- and the reminder is
-forward-looking: re-editing what is already written costs more than it saves,
-while the next hundred lines are still unwritten. At most one reminder per
-file every REMIND_INTERVAL_SECONDS, tracked in a per-session marker file.
-"""
 from __future__ import annotations
 
 import ast
@@ -35,14 +16,10 @@ from typing import Any, Iterable
 
 RULES_NAME = "prefer-fewer-comments.toml"
 
-# Hook output strings are capped by both hosts; stay well under the limit.
 MESSAGE_LIMIT = 4000
 
-# At most this many findings are named per reminder; the rest become "+N more".
 MAX_LISTED = 5
 
-# One reminder per file per this many seconds: a burst of edits in one turn is
-# a single reminder, an ignored one comes back while the work is still moving.
 REMIND_INTERVAL_SECONDS = 180
 
 DEFAULT_LIMITS = {
@@ -50,8 +27,6 @@ DEFAULT_LIMITS = {
     "max-comment-chars": 240,
     "max-doc-lines": 5,
     "max-doc-chars": 600,
-    # A file-header docstring says what the module is for, which nothing else
-    # in the file can say, so it gets its own, larger budget.
     "max-header-lines": 15,
     "max-header-chars": 650,
     "max-comment-ratio": 0.30,
@@ -65,17 +40,16 @@ SHELL_TOOLS = {"Bash", "PowerShell", "exec_command", "shell"}
 
 
 class Family:
-    """How one group of languages spells comments, docs and strings."""
 
     __slots__ = ("line", "doc_line", "block", "doc_block", "quotes", "triple")
 
     def __init__(self, line=(), doc_line=(), block=(), doc_block=(), quotes=(), triple=False):
-        self.line = line              # line comment markers ("#", "//")
-        self.doc_line = doc_line      # doc-comment markers, checked first ("///")
-        self.block = block            # (open, close) pairs
-        self.doc_block = doc_block    # (open, close) pairs, checked first ("/**")
-        self.quotes = quotes          # string delimiters to skip over
-        self.triple = triple          # Python-style triple-quoted docstrings
+        self.line = line
+        self.doc_line = doc_line
+        self.block = block
+        self.doc_block = doc_block
+        self.quotes = quotes
+        self.triple = triple
 
 
 C_LIKE = Family(
@@ -91,8 +65,6 @@ DASH = Family(line=("--",), block=(("--[[", "]]"),), quotes=('"', "'"))
 MARKUP = Family(block=(("<!--", "-->"),))
 LISP = Family(line=(";",), quotes=('"',))
 
-# Extension -> family. Unknown extensions are skipped rather than guessed at:
-# a wrong guess reports comments that aren't there.
 EXTENSIONS: dict[str, Family] = {}
 for _extensions, _family in (
     (
@@ -109,11 +81,8 @@ for _extensions, _family in (
     for _extension in _extensions.split():
         EXTENSIONS[_extension] = _family
 
-# Filenames without a useful extension.
 BASENAMES = {"dockerfile": HASH, "makefile": HASH, "justfile": HASH, "rakefile": HASH}
 
-# Machine-readable comments: directives, pragmas and linter controls. They are
-# addressed to a tool rather than to a reader, so they are outside the budget.
 DIRECTIVE = re.compile(
     r"^\s*(?:!|-\*-|type:|noqa|pragma|fmt:|ruff:|mypy:|pylint:|coding[:=]"
     r"|eslint|@ts-|prettier|jshint|globals|istanbul|c8 |v8 |biome-ignore"
@@ -127,17 +96,15 @@ class Comment:
     __slots__ = ("kind", "start", "end", "text", "own_line", "merges")
 
     def __init__(self, kind: str, start: int, end: int, text: str, own_line: bool, merges: bool):
-        self.kind = kind            # "doc" or "comment"
-        self.start = start          # 0-based first line
-        self.end = end              # 0-based last line
-        self.text = text            # comment content, markers stripped
-        self.own_line = own_line    # nothing but whitespace before the marker
-        self.merges = merges        # a line comment, so adjacent ones form a block
+        self.kind = kind
+        self.start = start
+        self.end = end
+        self.text = text
+        self.own_line = own_line
+        self.merges = merges
 
     @property
     def lines(self) -> int:
-        """Lines of prose, not lines spanned: a `/**` or `*/` on its own line
-        is punctuation and shouldn't eat a jsdoc's budget."""
         return max(1, sum(1 for line in self.text.splitlines() if line.strip()))
 
 
@@ -150,13 +117,11 @@ def family_for(path: str) -> Family | None:
 
 
 def _line_start_blank(text: str, index: int) -> bool:
-    """True when only whitespace separates *index* from the line's start."""
     start = text.rfind("\n", 0, index) + 1
     return not text[start:index].strip()
 
 
 def _consume_string(text: str, index: int, quote: str) -> int:
-    """Index just past the string literal opening at *index*."""
     position = index + len(quote)
     end = len(text)
     while position < end:
@@ -167,7 +132,7 @@ def _consume_string(text: str, index: int, quote: str) -> int:
         if text.startswith(quote, position):
             return position + len(quote)
         if character == "\n" and len(quote) == 1 and quote != "`":
-            return position  # unterminated: treat the newline as the end
+            return position
         position += 1
     return end
 
@@ -180,12 +145,6 @@ def _triple_at(text: str, index: int) -> str | None:
 
 
 def scan_comments(text: str, family: Family) -> list[Comment]:
-    """Every comment in *text*, in order, ignoring anything inside a string.
-
-    Deliberately a lexer rather than a line matcher: `#` in a URL and `//` in
-    a string are the two false positives that would make the whole reminder
-    untrustworthy.
-    """
     found: list[Comment] = []
     position, end, line = 0, len(text), 0
 
@@ -256,7 +215,6 @@ def scan_comments(text: str, family: Family) -> list[Comment]:
 
 
 def blocks(comments: list[Comment]) -> list[Comment]:
-    """Merge runs of adjacent own-line line comments into one block each."""
     merged: list[Comment] = []
     for comment in comments:
         previous = merged[-1] if merged else None
@@ -281,17 +239,11 @@ def blocks(comments: list[Comment]) -> list[Comment]:
 
 
 def summarise(text: str) -> str:
-    """First words of a comment, for naming it in the reminder."""
     flat = " ".join(text.split())
     return flat[:60] + ("..." if len(flat) > 60 else "")
 
 
 def findings(text: str, added: set[int], family: Family, limits: dict[str, float], previous: str | None = None) -> list[str]:
-    """Budget violations among the comments *added* touches.
-
-    Scan full text for lexical context. When a previous snapshot is supplied,
-    exclude unchanged comment bodies before grouping introduced line comments.
-    """
     results: list[tuple[int, str]] = []
     comment_lines = 0
     nonblank = {number for number, line in enumerate(text.splitlines()) if line.strip()}
@@ -316,8 +268,6 @@ def findings(text: str, added: set[int], family: Family, limits: dict[str, float
             continue
         body = " ".join(comment.text.split())
         header = comment.kind == "doc" and comment.start < header_until
-        # The header is charged to its own budget, not to the file's density:
-        # a short new file with a proper header is not a comment-heavy file.
         if comment.own_line and not header:
             comment_lines += min(comment.lines, sum(
                 number in added and number in nonblank
@@ -350,11 +300,6 @@ def findings(text: str, added: set[int], family: Family, limits: dict[str, float
 
 
 def first_code_line(text: str, comments: list[Comment]) -> int:
-    """Line where code starts: anything above it is still the file header.
-
-    A shebang, a coding line and a licence block sit above a module docstring,
-    so "header" can't just mean line 1.
-    """
     covered: set[int] = set()
     for comment in comments:
         if comment.own_line:
@@ -367,7 +312,6 @@ def first_code_line(text: str, comments: list[Comment]) -> int:
 
 
 def added_indices(old: str, new: str) -> set[int]:
-    """Line numbers in *new* that *old* didn't have."""
     old_lines, new_lines = old.splitlines(), new.splitlines()
     if old_lines == new_lines:
         return set()
@@ -383,7 +327,6 @@ def every_line(text: str) -> set[int]:
     return set(range(len(text.splitlines())))
 
 
-# Heredoc body, plus the file the surrounding command writes to.
 HEREDOC = re.compile(r"<<-?\s*[\"']?(?P<tag>[A-Za-z_][A-Za-z0-9_]*)[\"']?[^\r\n]*\r?\n(?P<body>.*?)\r?\n[ \t]*(?P=tag)",
                      re.DOTALL)
 REDIRECT_TARGET = re.compile(r">>?\s*(?![&>|])(?P<target>\"[^\"]*\"|'[^']*'|[^\s;&|)`<>]+)")
@@ -403,7 +346,6 @@ PATCH_FILE = re.compile(r"^\*\*\*\s+(?:Add|Update)\s+File:\s*(?P<path>.+?)\s*$")
 
 
 def shell_changes(command: str) -> list[tuple[str, str, set[int]]]:
-    """(path, text, added lines) for common literal shell file writes."""
     changes: list[tuple[str, str, set[int]]] = []
     for match in HEREDOC.finditer(command):
         tail = command[match.end():]
@@ -437,13 +379,6 @@ def shell_changes(command: str) -> list[tuple[str, str, set[int]]]:
 
 
 def patch_changes(patch: str) -> list[tuple[str, str, set[int]]]:
-    """(path, added text, added lines) per file in an apply_patch payload.
-
-    Only `+` lines are kept, so an unchanged comment in the context of a hunk
-    is never reported. That splices lines that weren't adjacent on disk, which
-    can merge two comments into one block -- acceptable, since a patch whose
-    additions are that comment-dense is the case worth reporting anyway.
-    """
     changes: list[tuple[str, str, set[int]]] = []
     path: str | None = None
     lines: list[str] = []
@@ -470,7 +405,6 @@ def patch_changes(patch: str) -> list[tuple[str, str, set[int]]]:
 
 
 def changes(event: dict[str, Any]) -> list[tuple[str, str, set[int]]]:
-    """Every (path, text, added lines) triple this tool call produced."""
     name = event.get("tool_name")
     tool_input = event.get("tool_input")
     if not isinstance(tool_input, dict):
@@ -508,13 +442,6 @@ def changes(event: dict[str, Any]) -> list[tuple[str, str, set[int]]]:
 
 
 def compile_pattern(pattern: str) -> re.Pattern[str] | None:
-    """Compile one gitignore-style pattern to a regex, or None if unusable.
-
-    Same dialect as the sibling on-edit-block / on-edit-reminder tools: `*`
-    within a segment, `?` for one character, `**` across segments, a leading
-    `/` anchoring at the project root, a trailing `/` for a directory and
-    everything under it.
-    """
     pattern = pattern.strip().strip("\r")
     if pattern.startswith("/"):
         pattern = pattern[1:]
@@ -557,7 +484,6 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
 
 
 def parse_rules(path: Path) -> tuple[dict[str, float], list[tuple[bool, re.Pattern[str]]]]:
-    """Return limit overrides and ordered exemption rules from TOML."""
     limits: dict[str, float] = {}
     patterns: list[tuple[bool, re.Pattern[str]]] = []
     try:
@@ -591,7 +517,6 @@ def parse_rules(path: Path) -> tuple[dict[str, float], list[tuple[bool, re.Patte
 
 
 def exempt(patterns: list[tuple[bool, re.Pattern[str]]], path: str) -> bool:
-    """Last matching pattern wins; `!` puts a path back under the budget."""
     decision = False
     for negated, pattern in patterns:
         if pattern.match(path):
@@ -600,7 +525,6 @@ def exempt(patterns: list[tuple[bool, re.Pattern[str]]], path: str) -> bool:
 
 
 def rules_sources(root: Path) -> list[Path]:
-    """Bundled defaults, then shared user and project rules."""
     sources: list[Path] = []
     seen: set[Path] = set()
     personal = Path(os.environ.get("HARNESS_PI_SUPPORT_DIR", Path(__file__).parent)) / RULES_NAME
@@ -628,7 +552,6 @@ def project_root(event: dict[str, Any]) -> Path:
 
 
 def normalise(path_text: str, root: Path) -> str:
-    """Project-relative, forward-slash form, falling back to the basename."""
     if Path(path_text).is_absolute():
         try:
             return Path(path_text).resolve().relative_to(root.resolve()).as_posix()
@@ -679,7 +602,7 @@ def mark_reminded(marker: Path | None, reminded: dict[str, float], keys: Iterabl
             encoding="utf-8",
         )
     except OSError:
-        pass  # best-effort; worst case the same reminder repeats sooner
+        pass
 
 
 

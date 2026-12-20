@@ -1,5 +1,3 @@
-// Run with node tests/unit/exclude_unwanted_tools_host.mjs <installed pi package directory>.
-// Isolated real Pi loader/session registry; no inference or personal configuration.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -32,7 +30,6 @@ try {
   assert.deepEqual(loader.getExtensions().errors, []);
   const patched = sdk.AgentSession.prototype._isAllowedTool;
   assert.notEqual(patched, original);
-  // The wrapper preserves the original receiver and CLI restrictions on other tools.
   const restricted = { _excludedTools: (name) => name === "write" };
   assert.equal(patched.call(restricted, "write"), false);
   assert.equal(patched.call(restricted, "read"), true);

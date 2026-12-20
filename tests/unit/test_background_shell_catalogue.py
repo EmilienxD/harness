@@ -1,4 +1,3 @@
-"""Background shell is a Pi-only payload owned by the catalogue installer."""
 
 import json
 

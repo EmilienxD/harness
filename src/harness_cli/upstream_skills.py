@@ -1,4 +1,3 @@
-"""Acquire upstream skills through their native installer without vendoring them."""
 
 from __future__ import annotations
 
@@ -14,7 +13,6 @@ from harness_cli.manifest import FileSpec, Tool
 
 
 def acquire(tool: Tool, directory: Path) -> Tool:
-    """Stage native skill copies; normal Harness receipts own the final files."""
     specs = list(tool.files)
     digest = hashlib.sha256()
     for index, action in enumerate(tool.actions):
@@ -23,7 +21,6 @@ def acquire(tool: Tool, directory: Path) -> Tool:
         source, skill = str(action.data["source"]), str(action.data["skill"])
         staging = directory / str(index)
         staging.mkdir(parents=True)
-        # npm exec also works on Windows without invoking an npx .cmd shell.
         command = [
             *_npm_command(), "exec", "--yes", "--package=skills", "--",
             "skills", "add", source, "--skill", skill,
@@ -45,8 +42,6 @@ def acquire(tool: Tool, directory: Path) -> Tool:
         for file in staged.expand():
             digest.update(file.dest.encode("utf-8") + b"\0")
             digest.update(hashlib.sha256(file.source.read_bytes()).digest())
-    # Include upstream content in receipt identity so an explicit upgrade can
-    # follow upstream even when the bridge manifest has not changed.
     return replace(
         tool, root=directory, files=tuple(specs),
         version=f"{tool.version}+{digest.hexdigest()[:16]}",

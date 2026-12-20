@@ -47,8 +47,6 @@ export default function (pi: any) {
         let before: string | undefined;
         let after: string | undefined;
         let path = "";
-        // Per-call operations execute under Pi's own file mutation queue. Do not
-        // acquire that queue around execute: it would deadlock the native tool.
         const operations = {
           mkdir: (dir: string) => mkdir(dir, { recursive: true }).then(() => {}),
           access: (file: string) => access(file, constants.R_OK | constants.W_OK),
@@ -66,8 +64,6 @@ export default function (pi: any) {
         };
         const native = factory(ctx.cwd, { operations });
         const result = await native.execute(id, input, signal, update, ctx);
-        // Serialize only feedback, across files too, so simultaneous successes
-        // cannot both spend a file cooldown or the session's first reminder.
         const pending = feedback.then(async () => {
           if (signal?.aborted || lifecycle.aborted) return result;
           let message = diagnostic;

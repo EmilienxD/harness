@@ -115,7 +115,6 @@ test("scoped delegations admit registered sibling checkouts and their subdirecto
       assert.equal(response.status, status);
     }
     assert.deepEqual(launched, [worktree, worktree, subdirectory, worktree]);
-    // A stale worktree registration does not authorize a replacement repository.
     await rm(join(worktree, ".git"));
     await git("git", ["init", worktree]);
     for (const mode of ["interactive", "auto", "loop"] as const) {
@@ -438,7 +437,6 @@ test("a delegated child resolves the saved parent session for an explicit termin
 
     assert.equal(await delegationParentSession(root, "stable-child"), "native-parent");
     assert.equal(await delegationParentSession(root, "missing-child"), undefined);
-    // A grandchild's parent is this delegated child, running under its own provider session.
     assert.equal(await providerSession(root, "stable-child"), "native-child");
     assert.equal(await providerSession(root, "native-parent"), "native-parent");
   } finally { await rm(root, { recursive: true, force: true }); }

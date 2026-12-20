@@ -35,9 +35,7 @@ export interface BridgeRuntime {
   readonly host: typeof BRIDGE_HOST;
   readonly port: number;
   readonly token: string;
-  /** Reaches `/commands` only; see `BridgeTokens`. */
   readonly commandToken: string;
-  /** Reaches exactly `POST /delegations`; see `BridgeTokens`. */
   readonly delegationToken: string;
   stop(): Promise<void>;
 }

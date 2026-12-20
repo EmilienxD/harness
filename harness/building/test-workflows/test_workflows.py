@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Portable workflow hashes and explicit confirmation CLI (stdlib only)."""
 from __future__ import annotations
 
 import argparse
@@ -89,8 +88,6 @@ def workflow_paths(root: Path, directory: str | None = None) -> list[Path]:
         if not folder.is_relative_to(root):
             raise ValueError("workflow directory must be inside the repository")
         return sorted(folder.rglob("*.md"))
-    # Discover the format wherever project instructions place it. This avoids
-    # interpreting arbitrary prose as configuration and protects custom folders.
     names = git(root, "ls-files", "-co", "--exclude-standard", "-z").split("\0")
     result = []
     for name in sorted(set(names)):
@@ -149,7 +146,6 @@ def confirm(root: Path, path: Path) -> dict:
 
 
 def render_toon(result: dict) -> str:
-    """Encode the CLI's objects, string arrays and workflow lists as TOON 4.3."""
     def quoted(value: str) -> str:
         escapes = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
         return '"' + "".join(escapes.get(c, f"\\u{ord(c):04x}" if ord(c) < 32 else c)

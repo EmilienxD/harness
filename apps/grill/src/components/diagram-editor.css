@@ -56,7 +56,7 @@
   flex: 1;
   height: auto;
 }
-/* Authored explanation styling must not resize editor icons or canvases. */
+
 .explanation .diagram-shell svg {
   display: inline;
   height: auto;

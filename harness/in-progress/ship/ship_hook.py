@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Provider-neutral PreToolUse policy for runtime-marked loop implementers."""
 from __future__ import annotations
 
 import json
@@ -84,8 +83,6 @@ def gh_read_only(args: list[str]) -> bool:
                 fields.append(arg.split("=", 1)[1])
         if rest[0] == "graphql":
             queries = [field[6:].strip() for field in fields if field.startswith("query=")]
-            # File input and shell expansion cannot be inspected before execution.
-            # Accept only a literal inline query, never an opaque operation.
             return (len(queries) == 1
                     and bool(re.match(r"(?:\{|query\b[^{}]*\{)", queries[0]))
                     and not re.search(r"\bmutation\b|[$`]", queries[0], re.I))
@@ -112,10 +109,8 @@ def protected_paths(root: Path) -> list[Path]:
 
 
 SEPARATORS = {";", "&&", "||", "|", "&"}
-# Pipeline stages that only read or print; git and gh were already checked as read-only.
 READERS = {"cat", "type", "get-content", "ls", "dir", "get-childitem", "rg", "grep", "findstr", "select-string",
            "head", "tail", "wc", "sort", "uniq", "select-object", "measure-object", "echo", "pwd", "git", "gh"}
-# Commands that act on whole trees, so naming an ancestor reaches a protected path.
 TREE_MUTATORS = {"rm", "rmdir", "rd", "del", "erase", "mv", "move", "ren", "rename", "cp", "copy", "xcopy",
                  "robocopy", "remove-item", "ri", "move-item", "mi", "rename-item", "rni", "copy-item", "cpi"}
 
@@ -144,7 +139,6 @@ def segments(words: list[str]) -> list[list[str]]:
 
 
 def mentions(text: str, path: str) -> bool:
-    """Match a whole path, so `.gitignore`, `b.git`, and `project-0` do not match `.git` or `project`."""
     return re.search(r"(?<![\w.\-])" + re.escape(path) + r"(?![\w.\-])", text) is not None
 
 
@@ -189,7 +183,6 @@ def check(payload: dict) -> str | None:
                     tail.append(arg)
                 if not (git_read_only(tail) if executable == "git" else gh_read_only(tail)):
                     return "The Lead owns Git and GitHub mutations. Use read-only commands and report the required mutation."
-        # Resolve simple directory changes before examining destinations.
         for i, word in enumerate(words[:-1]):
             if word.lower() in {"cd", "chdir", "set-location", "push-location"}:
                 target = words[i + 1]
@@ -207,8 +200,6 @@ def check(payload: dict) -> str | None:
         for candidate in tree_candidates:
             if boundary := protected(cwd / candidate, boundaries, tree=True):
                 return denial(boundary, root)
-        # Embedded scripts and redirections may contain a protected literal
-        # without it being a standalone shell argument.
         normalized = command.replace("\\", "/").casefold()
         for boundary in boundaries:
             if mentions(normalized, boundary.as_posix().casefold()) or (

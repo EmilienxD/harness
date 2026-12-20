@@ -1,4 +1,3 @@
-"""Loop lifecycle contracts through provider hooks and the runtime CLI."""
 
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -61,7 +60,6 @@ def test_utf8_prompt_storage_preserves_loop_takeover(
         "session_id": child, "cwd": str(tmp_path),
         "hook_event_name": "UserPromptSubmit", "prompt": narrative,
     }
-    # Keep the lone surrogate JSON-escaped, while valid text uses raw UTF-8.
     raw = json.dumps(payload, ensure_ascii=False).encode("utf-8", errors="backslashreplace")
     stream = io.TextIOWrapper(io.BytesIO(raw), encoding="cp1252", errors="surrogateescape")
     monkeypatch.setattr(sys, "stdin", stream)
@@ -78,7 +76,6 @@ def test_utf8_prompt_storage_preserves_loop_takeover(
         loop.respond(child, token, feedback="stale verdict")
     with sessions._connect() as db:
         records = db.execute("SELECT source,message FROM loop_messages WHERE session_id=?", (child,)).fetchall()
-    # Stored user narrative is data, independent of generated agent instructions.
     assert records == [(child, narrative.replace("\ud800", "\ufffd"))]
 
 
@@ -232,7 +229,6 @@ def test_wait_limit_releases_only_after_implementer_stops(tmp_path, monkeypatch,
         rejected = process_inbox("lead", launch=lambda *_: launches.append(True), request_paths={source})
         assert rejected[0].status == "failed"
         assert launches == []
-        # Expiry is terminal even if the implementer is steered before Stop.
         event(tmp_path, provider, child, "UserPromptSubmit", prompt="Finish safely")
         assert event(tmp_path, provider, child, "Stop", last_assistant_message="late report") is None
         assert loop.lookup(child)["active"] is False
@@ -353,7 +349,6 @@ def test_released_implementer_resumes_in_its_aboard_session(tmp_path, monkeypatc
         with pytest.raises(sessions.SessionError, match="native conversation"):
             prepare_terminal_resume(child, body["executionId"], "aboard-child", "terminal", "another-conversation")
         prepare_terminal_resume(child, body["executionId"], "aboard-child", "terminal", "provider-child")
-        # Repeating the preparation is safe only for the same live terminal identity.
         prepare_terminal_resume(child, body["executionId"], "aboard-child", "terminal", "provider-child")
         with pytest.raises(sessions.SessionError, match="ownership"):
             prepare_terminal_resume(child, body["executionId"], "other-agent", "terminal", "provider-child")
@@ -388,7 +383,6 @@ def test_standalone_resume_requires_closed_terminal_and_keeps_conversation(tmp_p
     with pytest.raises(sessions.SessionError, match="Standalone"):
         loop.resume(child, "Review fixes", parent_id="lead")
     assert loop.lookup(child)["active"] is False
-    # Simulate the operating-system exit recorded by the existing supervisor.
     with sessions._connect() as db:
         db.execute("UPDATE executions SET state='exited' WHERE session_id=?", (child,))
     monkeypatch.delenv("HARNESS_BRIDGE_PORT", raising=False)
@@ -440,7 +434,6 @@ def test_unavailable_aboard_does_not_duplicate_a_live_released_loop(tmp_path, mo
 
 @pytest.mark.parametrize("provider", ["claude", "chatgpt"])
 def test_new_lead_conversation_resumes_a_released_implementer(tmp_path, monkeypatch, provider):
-    """/ship <PR> runs in a new Lead conversation; it takes over the released implementer and receives its reports."""
     child = configured(tmp_path, monkeypatch, provider)
     with ThreadPoolExecutor() as pool:
         result = pool.submit(event, tmp_path, provider, child, "Stop", last_assistant_message="needs a decision")

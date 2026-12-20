@@ -1,4 +1,3 @@
-"""Shared shell coverage and provider adapters through their public hook inputs."""
 import importlib.util
 import json
 import os

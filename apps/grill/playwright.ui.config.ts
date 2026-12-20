@@ -1,6 +1,5 @@
 import { defineConfig } from "@playwright/test";
 
-// Browser-only state/race regressions intercept every API call and need no database.
 export default defineConfig({
   testDir: "./test/ui",
   workers: 1,

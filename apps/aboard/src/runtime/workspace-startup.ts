@@ -22,7 +22,6 @@ function alive(pid: number): boolean {
   catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; }
 }
 
-/** Shared startup state is available before the destination's bridge initializes. */
 export class WorkspaceStartup {
   readonly #directory: string;
   readonly #journal: WorkspaceRequestJournal;
@@ -32,7 +31,6 @@ export class WorkspaceStartup {
     this.#journal = new WorkspaceRequestJournal(join(this.#directory, "startup-requests"));
   }
 
-  /** Called immediately after this activation acquires the owner lease. */
   async opened(): Promise<void> {
     const owner = await readOwner(join(this.#directory, "owner.lock"));
     if (!owner) throw new Error("The workspace startup has no owner lease");
@@ -60,7 +58,6 @@ export class WorkspaceStartup {
     const result = { started: 0, failed: [], cancelled: plan.empty ? 0 : plan.preset.panes.reduce((count, pane) => count + Math.max(1, pane.providers.length), 0) };
     try { return await this.execute(async () => result); }
     catch (error) {
-      // A dead owner may already have started effects. Keep that request reserved.
       if (error instanceof WorkspaceRequestUncertainError) return closed ? result : undefined;
       throw error;
     }

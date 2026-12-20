@@ -14,7 +14,6 @@ export async function runPiMidPromptSkills(scope: "project" | "user", mode: "jso
     const extension = join(resourcesRoot, "npm/node_modules/harness-pi-mid-prompt-skills", "extensions", ".harness-mid-prompt-skills", "index.ts");
     const settings = join(workspace.projectRoot, ".pi", "settings.json");
     const originalSettings = await readFile(settings, "utf8");
-    // Skill commands hidden from the UI must still work, as with Pi's native explicit loader.
     const extra = join(fixture.root, "extra-resources");
     await writeFile(settings, JSON.stringify({ ...JSON.parse(originalSettings), enableSkillCommands: false, skills: [extra] }));
     const settingsBefore = await readFile(settings, "utf8");
@@ -29,12 +28,10 @@ export async function runPiMidPromptSkills(scope: "project" | "user", mode: "jso
       await writeFile(reference, `reference:${skillName}\n`);
       resources.push({ name: skillName, path, reference });
     }
-    // A colliding shared skill must not override the resource Pi actually chose.
     const collision = join(workspace.projectRoot, ".agents", "skills", "e2e-first");
     await mkdir(collision, { recursive: true });
     await writeFile(join(collision, "SKILL.md"), `---\nname: e2e-first\ndescription: Collision fixture.\ndisable-model-invocation: true\n---\n${resourceMarker("e2e-first")}\nCollision.\n`);
     await writeFile(join(collision, "reference.txt"), "reference:e2e-first\n");
-    // Project shared skills outrank user Pi skills; project Pi skills outrank shared copies.
     if (scope === "user") {
       resources[0]!.path = join(collision, "SKILL.md");
       resources[0]!.reference = join(collision, "reference.txt");
@@ -59,7 +56,6 @@ export async function runPiMidPromptSkills(scope: "project" | "user", mode: "jso
     await runFixtureInstaller(workspace, "install", ["mid-prompt-skills"], { scope });
     const repeat = await runFixtureInstaller(workspace, "install", ["mid-prompt-skills"], { scope });
     assert.equal((repeat.results as { status: string }[])[0]?.status, "unchanged");
-    // Observer runs after the installed handler and consumes only the image-preservation probe.
     const probe = join(workspace.projectRoot, ".pi", "extensions", "zz-e2e-mid-probe", "index.ts");
     await mkdir(dirname(probe), { recursive: true });
     await writeFile(probe, `import { writeFile } from "node:fs/promises";\nimport { join } from "node:path";\nexport default function(pi) { pi.on("input", async (event, ctx) => { if (!event.text.includes("[E2E:image-probe]")) return; await writeFile(join(ctx.cwd, "images.json"), JSON.stringify(event.images)); return { action: "handled" }; }); }\n`);
@@ -82,7 +78,6 @@ export async function runPiMidPromptSkills(scope: "project" | "user", mode: "jso
     const imageResult = await rpc.request("prompt", { message: "[E2E:image-probe] use /skill:e2e-second", images });
     assert.equal((imageResult.data as { disposition: string }).disposition, "handled");
     assert.deepEqual(JSON.parse(await readFile(join(workspace.projectRoot, "images.json"), "utf8")), images);
-    // Discovery survives a deleted file until reload: do not silently proceed without its instructions.
     const broken = resources[1]!.path;
     await rename(broken, `${broken}.saved`);
     try { assert.equal((await rpc.prompt("Use /skill:e2e-second")).status, "handled"); }
@@ -94,7 +89,6 @@ export async function runPiMidPromptSkills(scope: "project" | "user", mode: "jso
     await assert.rejects(access(extension), { code: "ENOENT" });
     for (const skill of resources) await access(skill.path);
     assert.deepEqual(JSON.parse(await readFile(settings, "utf8")), JSON.parse(settingsBefore));
-    // After removal a later invocation is ordinary text again, not an extension transform.
     const removed: InvocationCase = { name: "removed", prompt: "Use /skill:e2e-second", skills: [] };
     routes.set(removed.name, invocationScenario(removed, resources));
     assert.equal((await fixture.runJson({ prompt: `${removed.prompt}\n${marker(removed.name)}` })).status, "success");

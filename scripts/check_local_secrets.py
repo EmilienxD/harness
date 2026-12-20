@@ -21,8 +21,6 @@ def git(root: Path, *args: str) -> bytes:
 
 def private_values(root: Path) -> set[str]:
     values: set[str] = set()
-    # Production settings stay local. Never include example/development codes,
-    # whose deliberately public values are also used by isolated test fixtures.
     paths = list(root.glob(".env.production*"))
     paths.extend((root / "apps").glob("*/.env.production*"))
     for path in paths:
@@ -45,8 +43,6 @@ def private_values(root: Path) -> set[str]:
 
 def contains_credential(text: str, value: str) -> bool:
     if re.fullmatch(r"\d{4}", value):
-        # Numeric substrings in checksums, ports, and documentation are unrelated.
-        # Match code assignments and bearer authentication, including quoted JSON.
         return bool(re.search(
             r"(?i)(?:(?:\b(?:HARNESS_GRILL_CODE|code)[\"']?\s*[:=]\s*[\"']?|\bBearer\s+)"
             + re.escape(value) + r"(?![\w])|[\"']" + re.escape(value) + r"[\"'])",
@@ -70,7 +66,6 @@ def check(root: Path, *, staged: bool) -> list[str]:
         if not raw:
             continue
         name = raw.decode("utf-8", errors="surrogateescape")
-        # Reading the index catches staged secrets even after the working file is fixed.
         payload = git(root, "show", ":" + name) if staged else (root / name).read_bytes()
         if b"\0" in payload:
             continue

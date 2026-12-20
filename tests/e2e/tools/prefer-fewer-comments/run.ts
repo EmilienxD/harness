@@ -74,7 +74,7 @@ export async function runPreferFewerCommentsJourney(platform: Platform, method: 
 async function pythonCommand(): Promise<string> {
   for (const candidate of ["python3", "python", "py"]) {
     try { await execFileAsync(candidate, ["-c", "import sys; assert sys.version_info >= (3, 11)"], { windowsHide: true }); return candidate; }
-    catch { /* try next */ }
+    catch {  }
   }
   throw new Error("Python 3.11 or newer is required");
 }
@@ -83,7 +83,7 @@ async function findHarnessRoot(start: string): Promise<string> {
   let candidate = resolve(start);
   while (true) {
     try { await readFile(join(candidate, "harness", "guards", "prefer-fewer-comments", "harness.toml")); return candidate; }
-    catch { /* look upward */ }
+    catch {  }
     const parent = dirname(candidate);
     if (parent === candidate) throw new Error("could not locate the Harness checkout");
     candidate = parent;

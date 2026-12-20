@@ -6,7 +6,6 @@ export type BridgeErrorCode =
   | "malformed-request"
   | "invalid-request"
   | "conflict"
-  /** A claimed launch with an unknown outcome must retain its request identity. */
   | "startup-uncertain"
   | "terminal-closed"
   | "not-found"
@@ -21,7 +20,6 @@ export interface BridgeProtocolError {
 }
 
 export interface AuthenticatedBridgeRequest {
-  /** Credential class established by the loopback server. Omitted only by direct in-process callers. */
   readonly authorizationScope?: "full" | "command" | "delegation";
   readonly method: string;
   readonly url: URL;

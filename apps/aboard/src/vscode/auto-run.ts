@@ -87,17 +87,13 @@ export class AutoRunForecastController {
 }
 
 export type AutoRunCard =
-  /** No record at all: the only thing to offer is a new run. */
   | { readonly kind: "idle" }
-  /** Start was clicked and the engine is validating the visible preview. */
   | { readonly kind: "starting" }
-  /** The view is discovering the next run for the first time. */
   | { readonly kind: "checking-next" }
   | { readonly kind: "forecast"; readonly forecast: AutoRunForecast & { readonly preview: AutoRunPreview } }
   | { readonly kind: "unavailable"; readonly error: string }
   | { readonly kind: "active"; readonly state: AutoRunState; readonly record: AutoRunRecord }
   | { readonly kind: "waiting"; readonly state: AutoRunState; readonly record: AutoRunRecord }
-  /** A record exists and its eligibility is still being computed. */
   | { readonly kind: "checking"; readonly record: AutoRunRecord }
   | { readonly kind: "recoverable"; readonly record: AutoRunRecord }
   | { readonly kind: "broken"; readonly record: AutoRunRecord; readonly reason: string };
@@ -123,9 +119,7 @@ export interface AutoRunViewSources {
   readonly state: () => AutoRunState | undefined;
   readonly persisted: () => AutoRunRecord | undefined;
   readonly eligibility: () => RecoveryEligibility | undefined;
-  /** Live issue titles, for display only; the plan's frozen titles do the work. */
   readonly titles: () => Readonly<Record<string, string>>;
-  /** The live worker conversation currently available as this issue's handoff. */
   readonly liveHandoff?: (issueNumber: number) => { readonly type: "address" | "review"; readonly agentId: string; readonly title?: string } | undefined;
   readonly sessionTitle?: (sessionId: string) => string | undefined;
 }
@@ -150,24 +144,15 @@ export function autoRunCard(sources: AutoRunViewSources): AutoRunCard {
   return { kind: "recoverable", record: persisted };
 }
 
-/**
- * The card's menu identity: the `aboard.autoRunCard` context key and the card
- * row's contextValue suffix. A forecast with blockers is its own state so the
- * `when` clauses that offer Start on an exact `forecast` match hide it, rather
- * than inviting a click that can only fail.
- */
 export function autoRunCardMenuState(card: AutoRunCard): string {
   if (card.kind !== "forecast") return card.kind;
   if (card.forecast.checking) return "forecastChecking";
   if (card.forecast.stale || card.forecast.error !== undefined) return "forecastStale";
   const preview = card.forecast.preview;
-  // An empty queue is not a problem to fix, so it keeps a neutral identity
-  // distinct from a forecast that is genuinely blocked. Both hide Start.
   if (preview.emptyReason !== undefined && preview.blockers.length === 0) return "forecastEmpty";
   return preview.ready ? card.kind : "forecastBlocked";
 }
 
-/** The record behind the card, when there is one. */
 export function cardRecord(card: AutoRunCard): AutoRunRecord | undefined {
   return card.kind === "idle" || card.kind === "starting" || card.kind === "checking-next" || card.kind === "forecast" || card.kind === "unavailable"
     ? undefined
@@ -181,7 +166,6 @@ export class AutoRunTreeModel {
     return [{ kind: "card", card: autoRunCard(this.sources) }];
   }
 
-  /** The frozen plan, in its immutable order. Never re-sorted by progress. */
   public children(node: AutoRunNode): readonly AutoRunNode[] {
     if (node.kind !== "card") return [];
     if (node.card.kind === "forecast") {
@@ -217,7 +201,6 @@ export class AutoRunTreeModel {
   }
 }
 
-// The card reports state; its actions belong exclusively in the inline menu.
 function cardItem(card: AutoRunCard, titleFor?: (sessionId: string) => string | undefined): AutoRunTreeItem & { readonly command?: never } {
   switch (card.kind) {
     case "idle":
@@ -347,8 +330,6 @@ function issueItem(node: Extract<AutoRunNode, { kind: "issue" }>): AutoRunTreeIt
       handoff === undefined ? "" : `Handoff session: ${sessionTitleLabel(handoff.title ?? title)}`,
       issue.dependsOn.length === 0 ? "" : `Depends on ${issue.dependsOn.map((number) => `#${number}`).join(", ")}`,
     ].filter(Boolean).join("\n"),
-    // Row clicks are terminal-only. Pending issues therefore do nothing, while
-    // the issue-icon button remains the single way to open GitHub from a row.
     contextValue: handoff !== undefined
       ? `aboard.autoRun.issue.${progress.state}.handoff`
       : `aboard.autoRun.issue.${progress.state}`,
@@ -409,11 +390,6 @@ function forecastTooltip(forecast: AutoRunForecast & { readonly preview: AutoRun
   ].filter(Boolean).join("\n");
 }
 
-/**
- * Summarizes the skipped list for the forecast tooltip. Unclassified issues are
- * the ordinary state of most projects and can number in the dozens, so they get
- * a count; the actionable "blocked by" entries keep their per-issue reasons.
- */
 function skippedLines(skipped: readonly SkippedIssue[]): string[] {
   const unclassified = skipped.filter((issue) => issue.reason.startsWith("unclassified:"));
   const other = skipped.filter((issue) => !issue.reason.startsWith("unclassified:"));
@@ -456,7 +432,6 @@ function runTooltip(record: AutoRunRecord, state?: AutoRunState): string {
   ].filter(Boolean).join("\n");
 }
 
-/** The pull request a card's actions should open, when there is one. */
 export function cardPullRequest(card: AutoRunCard, state: AutoRunState | undefined): number | undefined {
   return state?.currentPullRequest ?? cardRecord(card)?.runPullRequest;
 }

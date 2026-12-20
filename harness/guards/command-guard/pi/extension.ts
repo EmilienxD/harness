@@ -4,7 +4,6 @@ import { requestPython } from "../../harness/pi-transport/transport.ts";
 
 const helper = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), "harness", "command_guard_pi.py");
 
-// Native event translation only; the shared Python core owns policy parsing and matching.
 export default function (pi: any) {
   let controller = new AbortController();
   const reset = () => { controller.abort(); controller = new AbortController(); };
@@ -21,7 +20,6 @@ export default function (pi: any) {
       if (typeof response.block !== "boolean" || typeof response.message !== "string") throw new Error("Pi command-guard protocol mismatch");
       if (response.block) return { block: true, reason: response.message };
     } catch {
-      // Fail closed: a malformed policy or broken runtime denies the command, matching the hook.
       return { block: true, reason: "Harness command-guard failed; repair the command-guard policy or Python runtime before retrying." };
     }
   });

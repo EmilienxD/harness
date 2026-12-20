@@ -6,7 +6,6 @@ export interface InvocationCase { name: string; prompt: string; skills: string[]
 export const marker = (name: string) => `[E2E:pi-mid-prompt:${name}]`;
 export const resourceMarker = (name: string) => `[E2E:resource:${name}]`;
 
-/** Check structured skill identities/locations, not the wording of any instructions. */
 export function invocationScenario(entry: InvocationCase, resources: readonly SkillResource[]) {
   const selected = entry.skills.map((name) => resources.find((skill) => skill.name === name)!);
   const scenario = createPiToolScenario({
@@ -23,8 +22,6 @@ export function invocationScenario(entry: InvocationCase, resources: readonly Sk
   });
   return (request: OpenAiResponsesRequest) => {
     const user = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
-    // Fixture-only routing keys live in the loaded bodies, never in invocation text.
-    // This proves bodies arrived without asserting any agent instruction wording.
     const routed = [...user.matchAll(/\[E2E:resource:([^\]]+)\]/g)].map((match) => match[1]).sort();
     if (JSON.stringify(routed) !== JSON.stringify([...entry.skills].sort())) throw new OpenAiProtocolError("$.input", "skill body routing keys differ", "pi-mid-prompt-skills");
     const blocks = [...user.matchAll(/<skill\s+name="([^"]+)"\s+location="([^"]*)">/g)];

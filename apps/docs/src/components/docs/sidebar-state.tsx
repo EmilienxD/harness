@@ -10,7 +10,6 @@ interface SidebarState {
 
 const SidebarStateContext = createContext<SidebarState | null>(null);
 
-// The root layout keeps this state alive when article pages and drawers remount.
 export function SidebarStateProvider({ children }: { children: ReactNode }) {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const desktopScrollTopRef = useRef(0);

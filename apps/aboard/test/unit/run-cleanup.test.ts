@@ -89,10 +89,7 @@ test("local cleanup takes terminals, a clean checkout, and unchanged local branc
   const result = plan("local-cleanup");
   assert.equal(result.closeTerminals, true);
   assert.equal(result.removeWorkspace, true);
-  // #34 landed, so its branch carries merged work and stays. #36 was never
-  // started, so the run recorded no SHA and cannot prove it owns anything.
   assert.deepEqual(result.localBranches.map((branch) => branch.name), [SESSION, "issue/35-two"]);
-  // Remote branches and pull requests are a full cleanup's business.
   assert.deepEqual(result.remoteBranches, []);
   assert.deepEqual(result.pullRequests, []);
   assert.match(result.retained.join("\n"), /issue\/34-one carries work that already merged/);

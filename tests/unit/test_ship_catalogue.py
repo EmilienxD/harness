@@ -1,4 +1,3 @@
-"""Unfinished ship remains source-only."""
 from pathlib import Path
 from harness_cli.cli import main
 from harness_cli.manifest import discover

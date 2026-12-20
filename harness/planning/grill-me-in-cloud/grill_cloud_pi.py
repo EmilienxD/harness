@@ -1,4 +1,3 @@
-"""Pi's bounded native preparation/publication adapter; the shared core owns rounds."""
 from __future__ import annotations
 
 import json
@@ -12,7 +11,6 @@ from grill_me_in_cloud_hook import (
 
 
 class PiInterviewRuntime(InterviewRuntime):
-    """Bind queued publication recovery to the native session file and active ancestry."""
 
     def bind(self, request: dict) -> None:
         self.session_file = request["sessionFile"]
@@ -70,7 +68,6 @@ def handle(request: dict) -> dict:
         raise ValueError("Missing native Pi session identity")
     project = Path(request["cwd"]).resolve()
     runtime = PiInterviewRuntime.from_environment(project=project)
-    # A fresh input can precede the first native entry. Publication itself always has an anchor.
     if request["operation"] == "publish" or request.get("anchor"):
         runtime.bind(request)
     else:
@@ -80,7 +77,6 @@ def handle(request: dict) -> dict:
     if runtime.client is None:
         return {"version": 1, "ok": False, "message": runtime.configuration_error}
     try:
-        # An older service must fail before model inference, rather than mislabel Pi as Codex.
         capabilities = runtime.client.request("GET", "/api/v1/capabilities")
         if "pi" not in capabilities.get("providers", []) or capabilities.get("pi_relay") != 1:
             raise HostedError("This board does not support Pi. Upgrade the hosted app and database.", "unsupported_provider", 422)
@@ -129,5 +125,4 @@ if __name__ == "__main__":
     try:
         print(json.dumps(handle(json.load(sys.stdin))))
     except Exception:
-        # Configuration and credentials stay out of model-facing diagnostics.
         print(json.dumps({"version": 1, "ok": False, "message": "Pi grill setup failed. Check Harness configuration and the Python runtime."}))

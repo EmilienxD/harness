@@ -63,7 +63,6 @@ test("publishes a readable record outside any workspace and clears it again", as
 
   await registry.clear();
   assert.deepEqual(await readdir(registry.directory), []);
-  // Clearing twice is how deactivation and disposal both run without racing.
   await registry.clear();
 });
 
@@ -115,8 +114,6 @@ test("a script can pick its own project out of the directory", async () => {
   const other = new FileCommandEndpointRegistry({ directory: target, isProcessAlive: () => true });
   await other.publish(record({ workspaceRoot: join(tmpdir(), "aboard-elsewhere"), port: 5100, pid: 111 }));
 
-  // The whole reader-side contract: read every record, keep the one whose
-  // workspaceRoot contains me. No path hashing, no filename parsing.
   const cwd = join(tmpdir(), "aboard-app", "packages", "backend");
   const entries = await readdir(target);
   const records = await Promise.all(entries.map(async (entry) =>

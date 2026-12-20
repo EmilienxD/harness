@@ -1,4 +1,3 @@
-"""Pi command-guard evaluation reusing the shipped Python policy core."""
 from __future__ import annotations
 
 import json

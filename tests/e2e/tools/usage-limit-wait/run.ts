@@ -17,10 +17,6 @@ const execFileAsync = promisify(execFile);
 type Platform = "claude" | "chatgpt";
 export interface UsageLimitWaitJourneyResult { readonly checkpoints: readonly string[]; readonly finalText: string; readonly unexpectedRequests: number; readonly usageRequests: number; }
 
-// The hook reads its whole configuration from USAGE_LIMIT_WAIT_*, so an
-// inherited setting -- a raised threshold, an ignored window, DISABLE -- would
-// silently decide this journey's verdict. Drop them all and let each overlay
-// below state the only ones the journey depends on.
 function toolConfigFreeEnvironment(parent: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...parent };
   for (const name of Object.keys(env)) if (name.startsWith("USAGE_LIMIT_WAIT_")) delete env[name];

@@ -94,7 +94,6 @@ export async function progressLogForAgent(runtimeRoot: string, agentId: string):
   } catch { return undefined; }
 }
 
-/** Incremental reader: a torn final JSONL record is retained for the next poll. */
 export class ProgressTail {
   private offset = 0;
   private pending = Buffer.alloc(0);
@@ -121,7 +120,7 @@ export class ProgressTail {
           try {
             const summary = summarizeProgressEvent(JSON.parse(line));
             if (summary !== undefined) result.push(summary);
-          } catch { /* Ignore malformed provider records. */ }
+          } catch {  }
         }
       }
       return result;

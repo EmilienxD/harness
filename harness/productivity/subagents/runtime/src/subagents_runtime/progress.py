@@ -1,4 +1,3 @@
-"""Read-only progress for headless provider executions."""
 
 from __future__ import annotations
 
@@ -19,7 +18,6 @@ def _short(value: object, limit: int = 160) -> str:
 
 
 def event_summary(event: object) -> str | None:
-    """Summarize provider facts without interpreting research quality."""
     if not isinstance(event, dict):
         return None
     kind = event.get("type")
@@ -132,7 +130,6 @@ def _selection(identifier: str):
 
 
 def choose_current_session() -> str:
-    """Use the one running background session in this directory, or name the choices."""
     from subagents_runtime.sessions import SessionError
 
     with connect() as db:

@@ -170,5 +170,4 @@ def test_headless_supervisor_never_allocates_a_visible_console(project, monkeypa
 
     [options] = launched
     assert options["creationflags"] & subprocess.CREATE_NO_WINDOW
-    # DETACHED_PROCESS would make a venv's Python launcher open a console for the interpreter.
     assert not options["creationflags"] & subprocess.DETACHED_PROCESS

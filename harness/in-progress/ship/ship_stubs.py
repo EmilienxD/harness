@@ -91,7 +91,6 @@ def inside(path: str, directories: list[str]) -> bool:
 
 
 def merged_in(root: Path, anchor: str) -> dict[str, dict]:
-    """Tests on the incoming side of merges after the anchor, such as the Lead's target sync."""
     tests: dict[str, dict] = {}
     for merge in git(root, "rev-list", "--merges", f"{anchor}..HEAD").split():
         for parent in git(root, "rev-list", "--parents", "-n", "1", merge).split()[2:]:
@@ -121,7 +120,6 @@ def check(root: Path, base: str, anchor: str, units: list[str], workflows: list[
         if incoming.get(key) != current[key]:
             errors.append(f"Added test outside the stub contract: {key}")
     for key in sorted(set(anchored) - set(current)):
-        # A merged target may legitimately remove a pre-existing test.
         if key in stubs or not incoming or key in incoming:
             errors.append(f"Missing or renamed test: {key}")
     for key in sorted(set(anchored) & set(current)):

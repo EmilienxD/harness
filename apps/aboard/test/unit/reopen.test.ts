@@ -68,15 +68,12 @@ test("conversation inspection failures remain actionable instead of looking like
   });
 
   const option = (await coordinator.list())[0];
-  // Listing uses display metadata; inspection is deferred until selection.
   assert.equal(option?.resumable, true);
   assert.equal(option?.reason, undefined);
   const outcome = await coordinator.reopenLatest();
   assert.equal(outcome.action, "unresumable");
   assert.match(describeReopenOutcome(outcome), /failed to decode rollout/u);
 
-  // Reopening one candidate directly answers with the same diagnosis rather
-  // than a raw platform error every caller would have to translate again.
   const direct = await coordinator.reopen({
     platform: "chatgpt", agentId, type: "interactive", sessionId, description: "ChatGPT", origin: "ended", at,
   });

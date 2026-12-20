@@ -1,4 +1,3 @@
-"""Fetch one URL: plain HTTP first, the shared browser when a page needs one."""
 
 from __future__ import annotations
 
@@ -10,20 +9,17 @@ from web_toolkit import browser, download, extract
 
 RENDER_TIMEOUT = 25
 BLOCKED_STATUSES = {401, 403, 429, 503}
-# Bot challenges and interstitials that a real browser usually clears on its own.
 CHALLENGE = re.compile(
     r"just a moment\.\.\.|cf-chl|challenge-platform|checking your browser|enable javascript and cookies"
     r"|captcha-delivery|px-captcha|_incapsula_resource|blocked by network security|verify you are human"
     r"|prove your humanity",
     re.IGNORECASE,
 )
-# A rendered page is still challenging the browser while its title says so.
 CHALLENGE_TITLE = re.compile(
     r"just a moment|attention required|checking your browser|please wait|verif|prove your humanity|security check",
     re.IGNORECASE,
 )
 SHELL_TEXT_LIMIT = 1500
-# An application root that scripts fill in after load.
 EMPTY_MOUNT = re.compile(r'<div id="(?:root|app|__next|__nuxt|svelte)"[^>]*>\s*</div>', re.IGNORECASE)
 
 
@@ -55,16 +51,13 @@ def _needs_browser(document: _Html) -> bool:
     if document.status in BLOCKED_STATUSES or CHALLENGE.search(document.html[:200_000]):
         return True
     if document.status is not None and document.status >= 400:
-        # A browser would receive the same error page.
         return False
-    # Client-rendered applications ship scripts and little text, or an empty application root.
     if EMPTY_MOUNT.search(document.html):
         return True
     return len(document.content.text) < SHELL_TEXT_LIMIT and "<script" in document.html.lower()
 
 
 def _render(url: str) -> _Html:
-    """Load ``url`` in the shared browser and wait for its DOM to settle."""
     with browser.tab() as tab:
         if error := tab.navigate(url):
             raise FetchError(f"browser could not load {url}: {error}")
@@ -82,7 +75,6 @@ def _render(url: str) -> _Html:
             previous = size
         html = tab.evaluate("document.documentElement.outerHTML") or ""
         location = tab.evaluate("location.href") or url
-        # The current document's HTTP status, after any challenge reloads; 0 when unknown.
         status = tab.evaluate("performance.getEntriesByType('navigation')[0]?.responseStatus") or None
     return _Html(location, status, html, extract.html_to_markdown(html, location))
 

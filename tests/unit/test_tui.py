@@ -28,7 +28,6 @@ def ui_for(*keys):
 
 
 def recording_ui_for(*keys):
-    """Return a UI plus the list of frames it writes, newest last."""
 
     frames = []
 

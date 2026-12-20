@@ -1,4 +1,3 @@
-"""Native CLI process execution, independent of optional terminal hosts."""
 from __future__ import annotations
 
 import os

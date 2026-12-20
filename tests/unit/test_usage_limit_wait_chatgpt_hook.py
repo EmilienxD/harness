@@ -1,4 +1,3 @@
-"""Behavioral tests for the usage-limit-wait hook's ChatGPT/Codex section."""
 
 import importlib.util
 import io

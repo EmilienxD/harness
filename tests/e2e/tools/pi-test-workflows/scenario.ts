@@ -14,7 +14,6 @@ console.log(JSON.stringify({ passed }));
 assert.equal(passed, true);
 `;
 
-/** The server supplies inference only; Pi executes the installed CLI and acceptance check. */
 export function testWorkflowsScenario(shell: "powershell" | "bash", command: string) {
   const status = `${command} --directory checks --json status`;
   return createPiToolScenario({
@@ -54,7 +53,7 @@ function cliJson(output: unknown): Record<string, unknown> {
     try {
       const parsed: unknown = JSON.parse(line);
       if (typeof parsed === "object" && parsed !== null && ("workflows" in parsed || "workflow" in parsed)) return parsed as Record<string, unknown>;
-    } catch { /* Native shell tools may append exit status information. */ }
+    } catch {  }
   }
   return reject("the installed CLI did not produce its JSON result contract");
 }

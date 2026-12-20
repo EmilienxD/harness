@@ -82,7 +82,6 @@ export default function aboard(pi: ExtensionAPI): void {
     } catch { return { block: true, reason: "Aboard guard is unavailable; this tool call is blocked" }; }
   });
   pi.on("input", async (_event, ctx) => { lastAssistant = undefined; });
-  // This boundary runs only for accepted agent turns, after native command dispatch.
   pi.on("before_agent_start", async (_event, ctx) => {
     if (!managed) return;
     if (!ready) { process.exitCode = 1; process.exit(1); }

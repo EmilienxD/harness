@@ -5,7 +5,6 @@ import { requestPython } from "../pi-transport/transport.ts";
 const RECEIPT = "harness-path-guard-v1";
 const helper = join(dirname(fileURLToPath(import.meta.url)), "path_guards.py");
 
-/** Native event translation only; Python owns matching and guidance policy. */
 export function registerPathGuard(pi: any, packageName: string): void {
   let controller = new AbortController();
   const notices = new Map<string, string>();
@@ -14,7 +13,6 @@ export function registerPathGuard(pi: any, packageName: string): void {
   pi.on("session_start", reset);
   pi.on("session_tree", reset);
   pi.on("session_shutdown", () => controller.abort());
-  // Denied calls emit execution-end, but Pi does not invoke tool_result for them.
   pi.on("tool_execution_end", (event: any) => {
     const denial = denials.get(event.toolCallId);
     denials.delete(event.toolCallId);
@@ -43,7 +41,6 @@ export function registerPathGuard(pi: any, packageName: string): void {
         details: event.details, receipts,
       }, controller.signal, helper);
       if (typeof response.block !== "boolean" || typeof response.message !== "string" || !Array.isArray(response.receipts)) throw new Error("Pi guard protocol mismatch");
-      // No raw tool arguments or result bodies in durable receipts. Nested calls are captured here too.
       if (response.receipts.length && !response.block) pi.appendEntry(RECEIPT, {
         package: packageName, phase, callId: event.toolCallId, parentCallId: event.parentToolCallId,
         launchArgv: response.launchArgv, receipts: response.receipts,

@@ -39,8 +39,6 @@ export async function run(): Promise<void> {
   assert.equal(extension.isActive, true);
   assert.ok(api?.commandEndpointDirectory, "activation exposes the command endpoint directory");
 
-  // VS Code also invokes this suite in the window opened by the handoff below.
-  // Observe its startup instead of running source-window layout probes again.
   const childRoot = workspace.workspaceFolders?.[0]?.uri.fsPath;
   const handoff = workspace.workspaceFile && childRoot
     ? await new AgentWorkspaceFiles(api.agentWorkspaceStorageRoot).read(workspace.workspaceFile.fsPath, childRoot)
@@ -52,9 +50,6 @@ export async function run(): Promise<void> {
     return;
   }
 
-  // Keep native UI integration focused on the new row contract. The model is
-  // the registered TreeDataProvider's source; VS Code hosts this assertion so
-  // bundling and extension-host execution are covered as well as pure mapping.
   const at = "2026-08-30T10:00:00.000Z" as IsoTimestamp;
   const agentId = "interactive-ui" as AgentId;
   const fleet = new FleetRegistry();
@@ -102,7 +97,6 @@ export async function run(): Promise<void> {
     assert.deepEqual(own?.workspaceRoots, workspace.workspaceFolders?.map((folder) => folder.uri.fsPath), "multi-root activation publishes every execution root");
   }
 
-  // Width is native presentation, not destructive truncation of session titles.
   const editorConfiguration = workspace.getConfiguration("workbench.editor");
   await editorConfiguration.update("tabSizing", "fit", ConfigurationTarget.Workspace);
   await editorConfiguration.update("tabSizingFixedMaxWidth", 175, ConfigurationTarget.Workspace);
@@ -115,8 +109,6 @@ export async function run(): Promise<void> {
   await prepareAgentTerminalGroups();
   assert.equal(workspace.getConfiguration("workbench.editor").get("tabSizing"), "fixed", "preparation is idempotent");
 
-  // Native editor groups are the contract: keep open content, preserve user
-  // geometry after initialization, and never resurrect a removed preset pane.
   const document = await workspace.openTextDocument({ content: "Keep this editor open", language: "plaintext" });
   await window.showTextDocument(document);
   for (const [columns, rows] of [[1, 2], [2, 1], [4, 2], [2, 2], [1, 1]]) {
@@ -129,8 +121,6 @@ export async function run(): Promise<void> {
   const placementProbes: ReturnType<typeof nativeHost.createTerminal>[] = [];
   const terminalCount = (group: typeof window.tabGroups.all[number]) => group.tabs.filter((tab) => tab.input instanceof TabInputTerminal).length;
 
-  // Current-window layout launches must apply the grid and distribute tabs,
-  // preserving existing content and leaving later user rearrangements alone.
   const terminalsBeforeProbe = new Set(window.terminals);
   const layoutTerminals: ReturnType<typeof nativeHost.createTerminal>[] = [];
   const existingTerminal = nativeHost.createTerminal({ cwd: root, env: {}, editorPane: window.tabGroups.activeTabGroup });
@@ -164,7 +154,6 @@ export async function run(): Promise<void> {
   }
   await eventually(() => window.tabGroups.all.every((group) => terminalCount(group) === 0), "layout probes did not close");
 
-  // A delegated child joins its parent's group as a tab while the user works elsewhere.
   await initializeAgentLayout(2, 1);
   await eventually(() => window.tabGroups.all.length === 2, "the family layout did not create two panes");
   const [workPane, parentPane] = captureEditorPanes() as [TabGroup, TabGroup];
@@ -190,7 +179,6 @@ export async function run(): Promise<void> {
     assert.equal(await nativeHost.editorPaneOf!(parent), parentPane, "the parent is located while a text editor has focus");
     assert.equal(await nativeHost.editorPaneOf!(parent), parentPane, "an already focused parent is located immediately");
 
-    // Within the user's own group no other group activates; the active-group fallback is the parent's.
     sibling.show(false);
     await eventually(() => window.activeTerminal === sibling && window.tabGroups.activeTabGroup === parentPane, "the sibling did not take focus");
     assert.equal(await nativeHost.editorPaneOf!(parent), undefined, "a parent in the active group activates no other group");
@@ -236,8 +224,6 @@ export async function run(): Promise<void> {
     for (const terminal of placementProbes) terminal.dispose();
   }
 
-  // Real VS Code must keep process OSC titles from replacing our label,
-  // and still accept session titles through the stable rename command.
   const title = "Fix terminal naming";
   const titleTerminals = new Set(window.terminals);
   const titleHost = createVsCodeTerminalHost();
@@ -246,8 +232,6 @@ export async function run(): Promise<void> {
     cwd: root,
     env: {},
     provider: "claude",
-    // pwsh is an optional install; Windows PowerShell ships with the OS and
-    // writes the same OSC title sequence, so either one proves the API works.
     shellPath: process.platform === "win32" ? (onPath("pwsh") ? "pwsh" : "powershell.exe") : "/bin/sh",
     shellArgs: process.platform === "win32"
       ? ["-NoLogo", "-NoProfile", "-Command", `[Console]::Write([char]27 + ']0;${title}' + [char]7); Start-Sleep -Seconds 30`]
@@ -298,8 +282,6 @@ export async function run(): Promise<void> {
   await commands.executeCommand("aboard.initializeProject");
   await eventually(() => workspace.workspaceFolders !== undefined, "workspace stayed available");
 
-  // The whole path a standalone setup script takes: find the published record
-  // for this project, then run a command in a visible terminal with it.
   assert.equal(api.commandEndpointDirectory.startsWith(root), false, "the command endpoint is published outside the workspace");
   let endpoint: CommandEndpoint | undefined;
   for (let attempt = 0; attempt < 100 && endpoint === undefined; attempt += 1) {
@@ -332,14 +314,11 @@ export async function run(): Promise<void> {
   commandTerminal?.dispose();
   await eventually(() => !window.terminals.includes(commandTerminal!), "command terminal closed before the cross-window check");
 
-  // The published token stops at the command endpoint.
   const refused = await fetch(`http://127.0.0.1:${endpoint.port}/terminals`, {
     headers: { authorization: `Bearer ${endpoint.commandToken}` },
   });
   assert.equal(refused.status, 403);
 
-  // A real second extension host must claim the handoff and acknowledge it.
-  // Regular shell assignments check the full launch path without requiring a provider.
   const files = new AgentWorkspaceFiles(api.agentWorkspaceStorageRoot);
   const emptyPlan = { preset: { id: "integration-pair", name: "Integration pair", columns: 1, rows: 2, panes: [{ providers: [""] }, { providers: [] }] }, empty: false, manual: false };
   const bareCheckout = join(root, "bare-window-target");

@@ -78,7 +78,6 @@ export async function runPiTestWorkflowsJourney(scope: "project" | "user", mode:
     assert.equal(confirmations.length, 1);
     await rpc.close();
 
-    // Provider skills are independent; neither provider creates a host CLI.
     await runFixtureInstaller(fixture.workspace, "install", [TOOL], { platform: "chatgpt" });
     await runFixtureInstaller(fixture.workspace, "uninstall", [TOOL], { scope });
     assert.equal(await exists(skillFile), false);

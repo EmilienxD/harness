@@ -15,7 +15,7 @@ async function piPackageRoot(): Promise<string> {
   while (true) {
     try {
       if (JSON.parse(await readFile(join(root, "package.json"), "utf8")).name === "@earendil-works/pi-coding-agent") return root;
-    } catch { /* ascend from the CLI entry */ }
+    } catch {  }
     const parent = dirname(root);
     if (parent === root) throw new Error("File mention rendering checks require Pi's installed SDK");
     root = parent;

@@ -1,34 +1,4 @@
 #!/usr/bin/env python3
-"""
-Claude Code / ChatGPT PostToolUse hook: on-edit-reminder.
-
-Fires after native edits and recognized shell writes. When the file that was just edited matches a
-gitignore-style pattern from an `on-edit-reminder.toml` file, the hook lets
-the edit stand and instead injects a reminder -- via additionalContext -- to
-read the file(s) the rule maps to (a style guide, conventions doc, ...) and to
-immediately correct anything already written that doesn't follow them.
-
-Its TOML schema is shared with the sibling path guards: ordered `[[rules]]`
-contain `patterns` and either `require` or `exclude = true`.
-
-Why remind instead of deny (that's on-edit-block's job): a denial throws away a
-whole Write and buys a full rewrite, even when the agent's first attempt
-already followed the guide. Letting the edit land and patching the parts that
-don't comply is the cheaper path in tokens; the reminder's job is to make sure
-the patching actually happens.
-
-Repeat behaviour: a required file is reminded about until observed successful
-reads cover its current contents, and at most once every
-REMIND_INTERVAL_SECONDS per file (a burst of edits in one turn produces one
-reminder, an ignored reminder comes back). Deliveries are recorded in a
-per-session marker file in the temp dir.
-
-User rules load from `~/.harness/guards/`, then project rules from
-`.harness/guards/`; later rules can override earlier ones.
-
-It never blocks: PostToolUse runs after the edit already happened, so the hook
-only adds context and always exits 0.
-"""
 from __future__ import annotations
 
 import json
@@ -42,7 +12,6 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-# Installed beside hooks; the source checkout keeps internal dependencies separate.
 _common_source = Path(__file__).resolve().parents[2] / "internal" / "path-guard-common"
 if Path(__file__).resolve().parent.parent.name == "guards" and _common_source.is_dir():
     sys.path.insert(0, str(_common_source))
@@ -52,16 +21,10 @@ PROVIDER = "chatgpt" if "--chatgpt" in sys.argv else "claude"
 
 RULES_NAME = "on-edit-reminder.toml"
 
-# Hook output strings are capped by Claude Code; stay under the limit.
 MESSAGE_LIMIT = 1800 if PROVIDER == "chatgpt" else 10000
 
-# At most this many required files are named in one reminder; the rest are
-# summarised as "+N more" so a sprawling rules file can't bloat the message.
 MAX_LISTED = 10
 
-# A given required file is not re-reminded more often than this. Long enough
-# that a burst of edits in one turn is a single reminder, short enough that an
-# ignored reminder comes back while the work is still in flight.
 REMIND_INTERVAL_SECONDS = 120
 
 
@@ -70,21 +33,13 @@ class Rule:
     __slots__ = ("negated", "pattern", "files")
 
     def __init__(self, negated: bool, pattern: re.Pattern[str], files: tuple[str, ...]) -> None:
-        self.negated = negated        # True for `!<pattern>` lines
-        self.pattern = pattern        # compiled regex over a project-relative path
-        self.files = files            # tuple of required files (empty for negations)
+        self.negated = negated
+        self.pattern = pattern
+        self.files = files
 
 
 
 def compile_pattern(pattern: str) -> re.Pattern[str] | None:
-    """Compile one gitignore-style pattern to a regex, or None if unusable.
-
-    Supported: `*` (within a segment), `?` (one char in a segment), `**`
-    (any number of segments), a leading `/` and trailing `/` (directory:
-    matches the directory itself and anything under it). A pattern with a
-    slash is anchored at the project root; one without matches the basename
-    at any depth.
-    """
     pattern = pattern.strip().strip("\r")
     if pattern.startswith("/"):
         pattern = pattern[1:]
@@ -101,13 +56,13 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
             full_segment = i == 0 or pattern[i - 1] == "/"
             after = pattern[i + 2:i + 3]
             if full_segment and after == "/":
-                out.append("(?:[^/]+/)*")   # "**/" matches zero or more segments
+                out.append("(?:[^/]+/)*")
                 i += 3
             elif full_segment and i + 2 == n:
-                out.append(".*")            # trailing "/**": everything below
+                out.append(".*")
                 i += 2
             else:
-                out.append("[^/]*")         # "**" inside a segment acts like "*"
+                out.append("[^/]*")
                 i += 2
         elif pattern[i] == "*":
             out.append("[^/]*")
@@ -127,7 +82,6 @@ def compile_pattern(pattern: str) -> re.Pattern[str] | None:
 
 
 def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
-    """Parse TOML into ordered path rules and configuration error lines."""
     rules: list[Rule] = []
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
@@ -157,11 +111,6 @@ def parse_rules(path: Path) -> tuple[list[Rule], list[int]]:
 
 
 def matching_files(rules: list[Rule], rel_path: str) -> list[str]:
-    """Required files for *rel_path*, honouring rule order and `!` lines.
-
-    A matching `->` rule adds its files; a matching `!` rule clears
-    everything matched so far, and later rules can add again.
-    """
     found: list[str] = []
     seen: set[str] = set()
     for rule in rules:
@@ -179,7 +128,6 @@ def matching_files(rules: list[Rule], rel_path: str) -> list[str]:
 
 
 def project_root() -> Path:
-    """The project being worked on: CLAUDE_PROJECT_DIR, else the cwd."""
     root = os.environ.get("CLAUDE_PROJECT_DIR") if PROVIDER == "claude" else None
     return Path(root) if root else Path.cwd()
 
@@ -197,8 +145,6 @@ def display_path(path: Path, root: Path) -> str:
 
 
 def marker_path(payload: dict[str, Any]) -> Path | None:
-    """Per-session marker in the temp dir; None when the session can't be
-    identified (the hook then simply can't remember deliveries)."""
     session_id = payload.get("session_id") or ""
     safe = "".join(c for c in session_id if c.isalnum() or c in "-_")
     if not safe:
@@ -207,7 +153,6 @@ def marker_path(payload: dict[str, Any]) -> Path | None:
 
 
 def load_reminded(marker: Path | None) -> dict[str, float]:
-    """{key: last delivery epoch} from the marker; {} when unreadable."""
     if marker is None:
         return {}
     out: dict[str, float] = {}
@@ -238,16 +183,10 @@ def mark_reminded(marker: Path | None, reminded: dict[str, float], keys: Iterabl
             encoding="utf-8",
         )
     except (OSError, UnicodeError):
-        pass  # best-effort; worst case the same reminder repeats sooner
+        pass
 
 
 def due(reminded: dict[str, float], key: str, now: float, interval: float | None = REMIND_INTERVAL_SECONDS) -> bool:
-    """True when *key* is worth emitting again.
-
-    *interval* None means once per session and never again -- right for
-    config diagnostics, which the agent can't act on, unlike the required
-    reading, which has to keep asking until it happens.
-    """
     last = reminded.get(key)
     if last is None:
         return True
@@ -265,7 +204,6 @@ def emit(message: str) -> None:
 
 
 def listing(files: list[str]) -> str:
-    """`a`, `b` and 2 more -- bounded so the message stays small."""
     shown = [f"`{f}`" for f in files[:MAX_LISTED]]
     extra = len(files) - len(shown)
     if extra:
@@ -276,7 +214,6 @@ def listing(files: list[str]) -> str:
 
 
 def build_message(rel_path: str, missing: list[str]) -> str:
-    """The reminder for required files *missing* after editing *rel_path*."""
     them = "it" if len(missing) == 1 else "them"
     files = listing(missing)
     return (
@@ -305,7 +242,6 @@ def main() -> int:
     if not isinstance(tool_input, dict):
         return 0
     root = project_root().resolve()
-    # Keep policy lookup at the project root while shell paths follow the call's cwd.
     tool_input = dict(tool_input)
     if event.get("cwd"):
         tool_input.setdefault("cwd", event["cwd"])
@@ -319,7 +255,6 @@ def main() -> int:
         return 0
     rel_path = ", ".join(paths)
 
-    # Bundled defaults, then shared user and project rules.
     sources: list[Path] = []
     seen_paths: set[Path] = set()
     for candidate in (
@@ -336,8 +271,6 @@ def main() -> int:
         seen_paths.add(key)
         sources.append(candidate)
 
-    # Diagnostics are collected as (marker key, text) so they can be reported
-    # once per session rather than on every edit of a long one.
     all_rules: list[Rule] = []
     diagnostics: list[tuple[str | None, str]] = []
     for source in sources:
@@ -354,8 +287,6 @@ def main() -> int:
 
     required = list(dict.fromkeys(f for path in paths for f in matching_files(all_rules, path)))
 
-    # A required file that isn't on disk can never be read: reporting the
-    # broken rule beats telling the agent to read something that isn't there.
     existing: list[str] = []
     unreadable: list[str] = []
     for required_file in required:
@@ -371,7 +302,7 @@ def main() -> int:
     fresh_unreadable = [f for f in unreadable if due(reminded, f"missing:{f}", now, None)]
     if fresh_unreadable:
         diagnostics.append((
-            None,  # already keyed per file below
+            None,
             "Required by {0} but not readable, so {1} skipped: {2}. Fix the rules or create the file(s).".format(
                 RULES_NAME,
                 "it was" if len(fresh_unreadable) == 1 else "they were",

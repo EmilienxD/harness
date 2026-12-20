@@ -1,9 +1,3 @@
-/**
- * Protected Paths Extension
- *
- * Blocks write and edit operations to protected paths.
- * Useful for preventing accidental modifications to sensitive files.
- */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 

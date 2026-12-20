@@ -32,7 +32,6 @@ function command(script: string, route: AboardHookRoute, options: { readonly tim
   };
 }
 
-/** Definitions contain stable runtime paths only; launch identity stays in the process environment. */
 export function codexHookDefinitions(script: string, agentType: AgentType, guarded: boolean): readonly CodexHookDefinition[] {
   const reporting = RESULT_REPORTING_TYPES.has(agentType);
   return [
@@ -43,7 +42,6 @@ export function codexHookDefinitions(script: string, agentType: AgentType, guard
         ...(reporting ? [{ matcher: "compact", hooks: [command(script, "worker-reground", { timeout: 120 })] }] : []),
       ],
     },
-    // Confirms a prompt Aboard typed; in the background so it never delays the user's own prompts.
     { event: "UserPromptSubmit", groups: [{ hooks: [command(script, "prompt-submit", { async: true })] }] },
     { event: "SessionEnd", groups: [{ hooks: [command(script, "session-end", { timeout: 3 })] }] },
     { event: "Stop", groups: [{ hooks: [command(script, "worker-stop")] }] },

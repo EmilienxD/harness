@@ -4,7 +4,6 @@ import { OpenAiProtocolError, startFakeOpenAiServer } from "../../../../tests/e2
 import { createPiToolScenario } from "../../../../tests/e2e/core/pi-scenario.js";
 import { AFTER_CONTENT, AUTO_RUN_AFK_MARKER, AUTO_RUN_EXPLORE_REPORT, AUTO_RUN_HITL_MARKER, AUTO_RUN_HITL_REVIEW_MARKER, AUTO_RUN_FOLLOWUP_MARKER, REVIEW_APPROVAL_COMMIT_COMMAND, WORKER_COMMIT_COMMAND } from "./scenario.js";
 
-/** Native Pi tools exercise the same AFK orchestration contracts as the other providers. */
 export async function startPiAutoRunServer(options: { readonly repoRoot: string; readonly diagnosticsPath: string; readonly resolveRepoRoot?: () => Promise<string> }) {
   return startFakeOpenAiServer({ diagnosticsPath: options.diagnosticsPath, scenarioCatalogHash: "aboard-pi-auto-run-v2", transition: async (request) => {
     const file = join(await options.resolveRepoRoot?.() ?? options.repoRoot, "deterministic.txt");
@@ -25,8 +24,6 @@ export async function startPiAutoRunServer(options: { readonly repoRoot: string;
     const hitlReviewed = sequential("auto-run-hitl-review", AUTO_RUN_HITL_REVIEW_MARKER, "auto-hitl", "harness e2e fixture: before", "harness e2e fixture: after", true);
     const hitlReview = createPiToolScenario({ name: "auto-run-hitl-review", marker: "Review issue", steps: [{ checkpoint: "auto-hitl-review-read", tool: "read", input: { path: file } }] });
     const followup = sequential("auto-run-followup", AUTO_RUN_FOLLOWUP_MARKER, "auto-followup", "harness e2e fixture: after", "harness e2e fixture: complete", true);
-    // The model must read a spilled task through Pi's native read tool before
-    // the issue marker can select its scenario.
     const originalUser = request.input.filter((item) => item.role === "user").map((item) => JSON.stringify(item.content)).join("\n");
     const spill = /Perform the task described in @?([^\s]+\.md)\./u.exec(originalUser.replaceAll("\\\\", "\\"));
     if (spill) {

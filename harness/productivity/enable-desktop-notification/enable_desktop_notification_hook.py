@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Consume the desktop command and notify on opted-in session Stop events."""
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +68,6 @@ def session_title(payload: dict, provider: str) -> str:
 
 
 def handle(payload: dict, provider: str) -> dict:
-    """Return hook protocol output; notification delivery is an OS boundary."""
     event = payload.get("hook_event_name")
     args = invocation(payload, provider)
     if args is not None:
@@ -112,7 +110,6 @@ def main(argv: list[str] | None = None) -> int:
         if invocation(payload, provider) is not None:
             output = {"decision": "block", "reason": f"Desktop notification command failed: {exc}"}
         else:
-            # A notification failure must let the agent finish its turn.
             output = {"systemMessage": f"Desktop notification failed: {exc}"}
     print(json.dumps(output, ensure_ascii=True))
     return 0

@@ -80,7 +80,6 @@ export async function runChromeDevtoolsJourney(scope: "project" | "user") {
     assert.equal(assertions.unexpectedRequests, 0);
     return { scope, requests: assertions.inferenceRequests, version: fixture.version };
   } finally {
-    // Stop only this fixture's uniquely scoped daemon, even when a prior assertion failed.
     const cli = join(fixture.root, "npm-prefix", ...(process.platform === "win32" ? [] : ["lib"]), "node_modules/chrome-devtools-mcp/build/src/bin/chrome-devtools.js");
     try { await exec(process.execPath, [cli, "stop"], { env: fixture.workspace.env, windowsHide: true, timeout: 10_000 }); } catch { }
     await new Promise<void>((resolve) => web.close(() => resolve()));

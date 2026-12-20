@@ -1,4 +1,3 @@
-"""Client for the optional versioned loopback execution-host protocol."""
 from __future__ import annotations
 
 import json
@@ -100,7 +99,6 @@ def discover(cwd: Path, *, include_worktrees: bool = False, resume: bool = False
     if inherited is not None:
         matching = [candidate for candidate in candidates if candidate[1] == inherited[1]]
         if matching:
-            # The inherited credential may be stale; use the current scoped token.
             _, port, token = max(matching)
             return "127.0.0.1", port, token
     if not candidates:

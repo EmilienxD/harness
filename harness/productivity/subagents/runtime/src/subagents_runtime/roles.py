@@ -1,4 +1,3 @@
-"""Provider skill discovery for explicit child skill requests."""
 from __future__ import annotations
 
 import os
@@ -11,7 +10,6 @@ NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 
 
 def project_directories(cwd: Path) -> Iterator[Path]:
-    """Search from the saved directory through its repository root."""
     current = cwd.resolve()
     for parent in (current, *current.parents):
         yield parent
@@ -25,9 +23,7 @@ def pi_agent_directory() -> Path:
 
 
 def skill_roots(cwd: Path, provider: str) -> Iterator[Path]:
-    """Nearest project skills first, stopping at the repository boundary."""
     if provider == "pi":
-        # Pi reads .pi only in the working directory, and Agent Skills locations up to the repository.
         yield cwd.resolve() / ".pi" / "skills"
         for parent in project_directories(cwd):
             yield parent / ".agents" / "skills"
@@ -46,7 +42,6 @@ def skill_roots(cwd: Path, provider: str) -> Iterator[Path]:
 
 
 def pi_package_skill(cwd: Path, name: str, *, require_extensions: bool = False) -> Path | None:
-    """Resolve declared native npm resources, respecting disabled resource categories."""
     seen: set[str] = set()
     for root in (cwd.resolve() / ".pi", pi_agent_directory()):
         settings_path = root / "settings.json"
@@ -70,7 +65,6 @@ def pi_package_skill(cwd: Path, name: str, *, require_extensions: bool = False) 
             declared = resources.get("skills", [])
             if f"skills/{name}" not in declared and "skills" not in declared:
                 continue
-            # Non-default resource filters require native discovery evidence, not a guess.
             if isinstance(entry, dict) and any(key in entry for key in ("skills", "extensions")):
                 continue
             if require_extensions:

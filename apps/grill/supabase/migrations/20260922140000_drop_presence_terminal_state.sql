@@ -1,5 +1,3 @@
--- Delivery is now confirmed by the provider's own prompt-submit hook, so presence
--- only says that Aboard holds the exact session's terminal.
 create or replace function public.grill_claim_deliveries(target_instance text, target_sessions jsonb)
 returns table(delivery_id uuid, provider text, session_id text, prompt text)
 language plpgsql security invoker set search_path = public as $$

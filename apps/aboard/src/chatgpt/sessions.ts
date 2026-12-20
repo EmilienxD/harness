@@ -37,7 +37,6 @@ export class ChatGptSessionProbe {
     this.#exchange = options.exchange ?? ((request) => exchangeWithAppServer(request, options.timeoutMs));
   }
 
-  /** Discover saved interactive conversations without loading or resuming them. */
   public async list(cwd: string, command: readonly string[] = DEFAULT_CHATGPT_COMMAND, publish?: (page: readonly { sessionId: SessionId; cwd: string; at: string; title?: string }[]) => void, signal?: AbortSignal): Promise<readonly { sessionId: SessionId; cwd: string; at: string; title?: string }[]> {
     const sessions: { sessionId: SessionId; cwd: string; at: string; title?: string }[] = [];
     let cursor: string | undefined;
@@ -53,7 +52,6 @@ export class ChatGptSessionProbe {
         ...(cursor === undefined ? {} : { cursor }),
       } }));
       if (!Array.isArray(result.data)) throw new Error("Codex returned an invalid conversation list");
-      // Match the native picker: an empty index may need the store's scan-and-repair fallback.
       if (indexedOnly && cursor === undefined && result.data.length === 0 && typeof result.nextCursor !== "string") {
         indexedOnly = false;
         continue;
@@ -123,7 +121,6 @@ export class ChatGptSessionProbe {
     return title === undefined || title.length === 0 ? undefined : title;
   }
 
-  /** Read from the oldest turn until a user message exists, without hydrating all history. */
   async #firstUserMessage(sessionId: SessionId, cwd: string, command: readonly string[]): Promise<string | undefined> {
     let cursor: string | undefined;
     const seen = new Set<string>();

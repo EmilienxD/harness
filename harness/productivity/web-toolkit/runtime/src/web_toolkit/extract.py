@@ -1,4 +1,3 @@
-"""Turn fetched bodies into agent-readable text."""
 
 from __future__ import annotations
 
@@ -44,10 +43,6 @@ def _has_class(*names: str) -> str:
 
 
 OUTSIDE_CONTENT = "not(ancestor::main or ancestor::article)"
-# Elements a reader never sees, and site navigation, which pages without a clear main
-# content would otherwise lead with.  Hidden tab panels stay: they hold alternative
-# content.  Elements wrapping the page's content stay too: open modals and anti-flicker
-# snippets hide the whole page that way.
 NOT_CONTENT = (
     "//template | //dialog[not(@open)]"
     " | (//*[@hidden][not(@role='tabpanel')] | //*[@aria-hidden='true']"
@@ -56,14 +51,12 @@ NOT_CONTENT = (
     f" | //*[@role='navigation' or @role='banner'][{OUTSIDE_CONTENT}])"
     "[not(self::html or self::body or .//main or .//article or .//h1)]"
 )
-# Syntax highlighters (Shiki, Expressive Code, Prism) put each code line in its own element.
 LINE_CLASSES = ("line", "ec-line", "token-line")
 CODE_LINES = f".//*[{_has_class(*LINE_CLASSES)}][not(ancestor::*[{_has_class(*LINE_CLASSES)}])]"
 PLAIN_LANGUAGES = {"", "text", "txt", "plaintext", "plain", "none", "nohighlight"}
 
 
 def _label_icon_cells(tree: Any) -> None:
-    """Give table cells that only hold an icon the icon's accessible label as text."""
     for cell in tree.iter("td", "th"):
         if cell.text_content().strip():
             continue
@@ -90,12 +83,10 @@ def _code_language(pre: Any) -> str:
 
 
 def _code_text(pre: Any) -> str:
-    # Copy buttons and line-number gutters are page furniture, not code.
     for widget in pre.xpath(".//button | .//*[@aria-hidden='true'] | .//script | .//style"):
         widget.drop_tree()
     lines = pre.xpath(CODE_LINES)
     if lines:
-        # Expressive Code keeps line numbers beside each line's text in a "code" child.
         return "\n".join(
             (line.xpath(f"./*[{_has_class('code')}]") or [line])[0].text_content().rstrip("\n") for line in lines
         )
@@ -105,13 +96,6 @@ def _code_text(pre: Any) -> str:
 
 
 def _extract_code_blocks(tree: Any) -> dict[str, str]:
-    """Replace each <pre> with a marked paragraph; return the fenced block for each marker.
-
-    trafilatura deletes <figure> elements, which highlighters wrap around code,
-    and flattens per-line markup into one line, so code is restored afterwards.
-    The paragraph keeps the code text so length and link-density heuristics
-    judge it as they would the original block.
-    """
     nonce = secrets.token_hex(6)
     blocks = {}
     for index, pre in enumerate(list(tree.iter("pre"))):
@@ -134,7 +118,6 @@ def _extract_code_blocks(tree: Any) -> dict[str, str]:
 
 def _restore_code_blocks(text: str, blocks: dict[str, str]) -> str:
     def fenced(found: re.Match[str]) -> str:
-        # Inside list items and definitions the marker shares a line with surrounding text.
         before = "" if found.start() == 0 or text[found.start() - 1] == "\n" else "\n"
         after = "" if found.end() == len(text) or text[found.end()] == "\n" else "\n"
         return before + blocks[found.group(1)] + after
@@ -150,10 +133,8 @@ def html_to_markdown(html: str, url: str) -> Content:
     tree = load_html(html)
     if tree is None:
         return Content(html.strip())
-    # trafilatura resolves fragment and relative links against the site root, not the page.
     tree.make_links_absolute(url, resolve_base_href=True, handle_failures="ignore")
     metadata = trafilatura.extract_metadata(tree, default_url=url)
-    # trafilatura deletes every <aside>; inside the main content they are callouts (tips, notes).
     for aside in tree.xpath("//main//aside | //article//aside | //*[@role='main']//aside"):
         aside.tag = "div"
     _label_icon_cells(tree)
@@ -167,7 +148,6 @@ def html_to_markdown(html: str, url: str) -> Content:
         deduplicate=False,
     )
     if not text:
-        # Listings and app shells defeat main-content extraction; keep their visible text.
         text = trafilatura.html2txt(tree) or ""
     if blocks:
         text = _restore_code_blocks(text, blocks)

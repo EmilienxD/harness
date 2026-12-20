@@ -1,11 +1,3 @@
-"""Tests for the usage-limit-wait hook.
-
-The hook's whole job is to block a session for hours, so every test here runs
-against injected clocks, injected refreshes, and stubbed subprocesses: nothing
-sleeps, and nothing touches the network. What is actually being pinned down is
-the decision -- when to wait, for how long, and the much longer list of cases
-where the hook must do nothing at all.
-"""
 import json
 import sys
 import time
@@ -28,10 +20,6 @@ CLI_OUTPUT = (
     "Current week (all models): 22% used · resets Aug 20, 8:59pm (Europe/Paris)\n"
 )
 
-# Captured verbatim from `claude -p /usage`. Two things here that the tidied
-# sample above doesn't show: a whole hour prints without minutes ("4am"), and
-# the report below the windows is full of percentages that must not be mistaken
-# for usage windows.
 CLI_OUTPUT_REAL = (
     "You are currently using your subscription to power your Claude Code usage\n"
     "\n"
@@ -50,7 +38,6 @@ CLI_OUTPUT_REAL = (
 
 @pytest.fixture(autouse=True)
 def clean_env(monkeypatch, tmp_path):
-    """No inherited configuration, and a cache that lives in tmp_path."""
     for name in list(sys.modules["os"].environ):
         if name.startswith("USAGE_LIMIT_WAIT_"):
             monkeypatch.delenv(name, raising=False)
@@ -72,7 +59,6 @@ def snapshot(*windows, source="api", credits=None):
 
 
 class Clock:
-    """A fake clock that only moves when something sleeps."""
 
     def __init__(self, start=1_000_000.0):
         self.now = start
@@ -86,7 +72,6 @@ class Clock:
         self.now += seconds
 
 
-# guards
 
 @pytest.mark.parametrize("name", hook.API_KEY_ENV)
 def test_api_key_sessions_are_not_ours(monkeypatch, name):
@@ -133,7 +118,6 @@ def test_the_removed_parallel_notifier_entry_is_harmless(monkeypatch, capsys):
     assert capsys.readouterr().out == ""
 
 
-# evaluate
 
 def test_exhausted_window_blocks_until_its_reset():
     verdict = hook.evaluate(snapshot(("session", 100.0, 5_000.0), ("weekly_all", 21.0, 9_000.0)))
@@ -166,7 +150,6 @@ def test_exhausted_without_an_announced_reset_is_blocked_but_undatable():
     assert verdict.blocked is True and verdict.reset_at is None
 
 
-# the credits rule
 
 LIVE = {"enabled": True, "exhausted": False}
 SPENT = {"enabled": True, "exhausted": True}
@@ -194,7 +177,6 @@ def test_a_cli_snapshot_knows_nothing_about_credits(monkeypatch):
     assert hook.evaluate(snapshot(("session", 100.0, 5_000.0), source="cli")).blocked is True
 
 
-# reading the API payload
 
 def test_api_payload_is_normalized_from_the_limits_array():
     payload = {
@@ -228,7 +210,6 @@ def test_an_unrecognisable_payload_yields_nothing():
     assert hook.snapshot_from_api({"limits": [{"kind": "session", "percent": None}]}) is None
 
 
-# the `claude -p /usage` fallback
 
 def test_cli_output_is_parsed_into_both_windows():
     now = datetime(2026, 8, 15, 12, 0).timestamp()
@@ -244,7 +225,6 @@ def test_cli_output_is_parsed_into_both_windows():
 def test_real_cli_output_parses_whole_hours_and_ignores_the_report():
     now = datetime(2026, 8, 15, 12, 0).timestamp()
     parsed = hook.snapshot_from_cli(CLI_OUTPUT_REAL, now=now)
-    # Only the two windows -- not the "88% of your usage ..." lines below them.
     assert [(window["kind"], window["percent"]) for window in parsed["windows"]] == [
         ("session", 19.0), ("weekly_all", 23.0)
     ]
@@ -283,9 +263,7 @@ def test_cli_fallback_disables_itself_in_the_child(monkeypatch):
     parsed = hook.read_usage_via_cli()
     assert parsed["source"] == "cli"
     assert calls["argv"] == ["/usr/bin/claude", "-p", "/usage"]
-    # Without this the nested session runs this very hook and waits on itself.
     assert calls["env"]["USAGE_LIMIT_WAIT_DISABLE"] == "1"
-    # Under Git Bash, `/usage` is otherwise rewritten into a Windows path.
     assert calls["env"]["MSYS_NO_PATHCONV"] == "1"
     assert calls["env"]["MSYS2_ARG_CONV_EXCL"] == "*"
 
@@ -315,7 +293,6 @@ def test_read_usage_without_a_token_still_tries_the_cli(monkeypatch):
     assert hook.read_usage(force=True) is None
 
 
-# cache
 
 def test_a_fresh_reading_is_served_from_cache(monkeypatch):
     fresh = snapshot(("session", 3.0, 5_000.0))
@@ -332,7 +309,6 @@ def test_a_stale_reading_is_refetched(monkeypatch):
 
 
 def test_an_exhausted_reading_is_shared_for_a_moment_only():
-    """Simultaneous sessions share a reading, but not for long."""
     hook.write_cache(snapshot(("session", 100.0, 5_000.0)), now=1_000.0)
     assert hook.read_cache(now=1_000.5) is not None
     assert hook.read_cache(now=1_000.0 + hook.BLOCKED_CACHE_TTL + 1) is None
@@ -356,10 +332,9 @@ def test_a_corrupt_cache_is_ignored():
     assert hook.read_cache(now=1_000.0) is None
 
 
-# the wait loop
 
 def test_it_sleeps_until_the_reset_then_returns_when_usage_drops(monkeypatch):
-    monkeypatch.setenv("USAGE_LIMIT_WAIT_POLL", "7200")  # no polling in between
+    monkeypatch.setenv("USAGE_LIMIT_WAIT_POLL", "7200")
     clock = Clock()
     reset_at = clock.now + 3600
     exhausted = snapshot(("session", 100.0, reset_at))
@@ -374,7 +349,6 @@ def test_it_sleeps_until_the_reset_then_returns_when_usage_drops(monkeypatch):
 
 
 def test_a_distant_reset_is_still_re_checked_every_poll(monkeypatch):
-    """Anthropic grants early resets, so a long wait must not sleep blind."""
     monkeypatch.setenv("USAGE_LIMIT_WAIT_POLL", "60")
     clock = Clock()
     exhausted = snapshot(("session", 100.0, clock.now + 3600))
@@ -382,7 +356,6 @@ def test_a_distant_reset_is_still_re_checked_every_poll(monkeypatch):
 
     def refresh():
         polls.append(clock.now)
-        # Third check: the window was reset early.
         return exhausted if len(polls) < 3 else snapshot(("session", 1.0, clock.now + 18_000))
 
     waited, _ = hook.wait_for_reset(
@@ -397,8 +370,6 @@ def test_it_keeps_polling_while_the_limit_holds(monkeypatch):
     clock = Clock()
     reset_at = clock.now + 3600
     exhausted = snapshot(("session", 100.0, reset_at))
-    # The announced reset came and went and the account is still exhausted --
-    # so the wait extends itself instead of handing back a still-blocked session.
     later = snapshot(("session", 100.0, reset_at + 600))
     answers = [later, snapshot(("session", 4.0, reset_at + 18_000))]
 
@@ -463,10 +434,9 @@ def test_the_cap_bounds_a_limit_that_never_clears(monkeypatch):
     monkeypatch.setenv("USAGE_LIMIT_WAIT_MAX_WAIT", "300")
     monkeypatch.setenv("USAGE_LIMIT_WAIT_POLL", "60")
     clock = Clock()
-    stuck = snapshot(("session", 100.0, clock.now - 10))  # reset already "passed"
+    stuck = snapshot(("session", 100.0, clock.now - 10))
     waited, _ = hook.wait_for_reset(stuck, now=clock.time, sleep=clock.sleep, refresh=lambda: stuck)
     assert waited == pytest.approx(300)
-    # Never spins: a reset in the past still costs a full minimum sleep.
     assert min(clock.slept) >= hook.MIN_SLEEP_SECONDS
 
 
@@ -476,7 +446,6 @@ def test_polling_slows_down_on_the_cli_fallback(monkeypatch):
     assert hook.poll_interval(snapshot(("session", 100.0, 1.0), source="cli")) == hook.CLI_MIN_POLL_SECONDS
 
 
-# notices
 
 NOW = 1_700_000_000.0
 
@@ -496,8 +465,6 @@ def test_nearing_the_wall_warns_once_with_the_numbers(monkeypatch):
     payload = notice(monkeypatch, ("session", 94.0, NOW + 3600))
     message = payload["systemMessage"]
     assert "94%" in message and "5-hour" in message and "1h00m" in message
-    # A warning is a standing condition, not news: it must not repeat on every
-    # prompt and every tool batch.
     assert notice(monkeypatch, ("session", 94.0, NOW + 3600)) is None
 
 
@@ -583,7 +550,6 @@ def test_a_corrupt_notice_file_is_ignored(monkeypatch):
     assert notice(monkeypatch, ("session", 94.0, NOW + 3600)) is not None
 
 
-# desktop notifications
 
 class Completed:
     returncode = 0
@@ -644,7 +610,6 @@ def test_a_missing_or_broken_notifier_fails_open(monkeypatch):
     assert hook.desktop_notification("title", "body") is False
 
 
-# output
 
 def test_a_completed_wait_reports_itself_to_the_user_only(monkeypatch, capsys):
     monkeypatch.setattr(hook, "read_usage", lambda *a, **k: snapshot(("session", 100.0, time.time() + 30)))
@@ -652,8 +617,6 @@ def test_a_completed_wait_reports_itself_to_the_user_only(monkeypatch, capsys):
     monkeypatch.setattr(hook, "desktop_notification", lambda *a, **k: True)
     assert hook.main(["--wait"]) == 0
     printed = json.loads(capsys.readouterr().out)
-    # The completion message reaches the user, not the model. The immediate
-    # pause announcement bypassed Claude Code through the OS notifier.
     assert set(printed) == {"systemMessage"}
     assert "3h12m" in printed["systemMessage"] and "5-hour" in printed["systemMessage"]
 
@@ -667,7 +630,6 @@ def test_a_short_wait_still_reports_completion(monkeypatch, capsys):
 
 
 def test_no_arguments_still_means_the_waiter(monkeypatch, capsys):
-    """An entry installed before the split passes no arguments."""
     monkeypatch.setattr(hook, "read_usage", lambda *a, **k: snapshot(("session", 100.0, time.time() + 30)))
     monkeypatch.setattr(hook, "wait_for_reset", lambda *a, **k: (300, "session"))
     monkeypatch.setattr(hook, "desktop_notification", lambda *a, **k: True)

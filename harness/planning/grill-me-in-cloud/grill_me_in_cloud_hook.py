@@ -1,4 +1,3 @@
-"""Hosted Grill board runtime and provider hook."""
 from __future__ import annotations
 
 import hashlib
@@ -29,7 +28,6 @@ MAX_IMAGE_BYTES = 6 * 1024 * 1024
 MAX_VIDEO_BYTES = 20 * 1024 * 1024
 MAX_ROUND_BYTES = 50 * 1024 * 1024
 MAX_ASSETS = 30
-# Lowercase letters and digits without the look-alikes 0/o and 1/i/l.
 INBOX_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 MEDIA_TYPES = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -40,7 +38,7 @@ MEDIA_TYPES = {
 
 
 class RoundError(ValueError):
-    """The authored round or one of its local assets is invalid."""
+    pass
 
 
 class HostedError(RuntimeError):
@@ -51,7 +49,6 @@ class HostedError(RuntimeError):
 
     @property
     def retryable(self) -> bool:
-        """Outages and uploads can heal on retry, since a retry re-signs upload targets; other rejections cannot."""
         if self.code == "missing_configuration":
             return False
         if self.status is None or self.code == "upload_failed":
@@ -71,7 +68,6 @@ def atomic_write(path: Path, content: str) -> None:
 
 
 def project_identity(project: Path, home: Path | None = None) -> dict[str, str]:
-    """Return stable display metadata without publishing the user's home directory."""
     resolved = project.expanduser().resolve()
     resolved_home = (home or Path.home()).expanduser().resolve()
     try:
@@ -88,7 +84,6 @@ def user_config_path() -> Path:
 
 
 def grill_section(path: Path) -> dict:
-    """Return the `grill` section of a Harness config file, empty when the file is absent."""
     if not path.is_file():
         return {}
     try:
@@ -139,7 +134,6 @@ def validate_round(data: object) -> dict:
 
 
 class _DiagramParser(HTMLParser):
-    """Read only explicit diagram figures; unrelated explanation HTML stays untouched."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -204,7 +198,6 @@ def discover_diagrams(html: str) -> list[dict[str, str]]:
 
 
 def _srcset_urls(value: str) -> list[str]:
-    """Parse candidates without treating a data URL's comma as a separator."""
     urls: list[str] = []
     index = 0
     while index < len(value):
@@ -238,8 +231,6 @@ class _MediaReferences(HTMLParser):
             self.references.append(values["poster"])
         if lowered in {"img", "source"} and values.get("srcset"):
             self.references.extend(_srcset_urls(values["srcset"]))
-        # Interactive previews keep URLs in option values, links, or data-* attributes.
-        # The reserved assets/ prefix declares these files even before an img displays them.
         self.references.extend(value for name, value in values.items()
                                if name != "srcset" and value.startswith("assets/"))
 
@@ -327,7 +318,6 @@ def validate_assets(payload: dict, assets_dir: Path, assets_prefix: str) -> list
 
 
 def prepare_video(source: Path, destination: Path, deadline: float) -> None:
-    """Prepare browser-ready previews locally; FFmpeg is supplied by the user, never installed here."""
     executable = shutil.which("ffmpeg")
     if not executable:
         raise RoundError("Video previews require ffmpeg on PATH. Make the installed FFmpeg available and republish the round.")
@@ -397,7 +387,6 @@ class HostedClient:
 
     @classmethod
     def from_environment(cls, project: Path | None = None) -> "HostedClient":
-        """Resolve each field from its first configured source; the committed project config never supplies the code."""
         local = grill_section(project / ".harness" / "config.local.json") if project else {}
         shared = grill_section(project / ".harness" / "config.json") if project else {}
         user = grill_section(user_config_path())
@@ -435,7 +424,6 @@ class HostedClient:
             raise HostedError(f"Hosted board is unavailable: {error}", "network_error") from error
 
     def upload(self, target: dict, path: Path, media_type: str) -> None:
-        """Signed Storage uploads are PUT; a duplicate means the object is already durable."""
         request = urllib.request.Request(target["signed_url"], data=path.read_bytes(), method="PUT", headers={"Content-Type": media_type, "x-upsert": "false"})
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
@@ -478,7 +466,6 @@ class InterviewRuntime:
 
     @classmethod
     def from_environment(cls, root: Path | None = None, project: Path | None = None) -> "InterviewRuntime":
-        """Stay usable without hosted configuration so unrelated sessions see no hook output."""
         try:
             return cls(root, HostedClient.from_environment(project))
         except ValueError as error:
@@ -500,7 +487,6 @@ class InterviewRuntime:
         return hashlib.sha256(f"{provider}:{session}".encode()).hexdigest()
 
     def new_inbox(self) -> Path:
-        """Create an unused inbox whose short, sparse name agents copy cheaply and rarely mistype into a sibling's."""
         parent = self.root / "inboxes"
         parent.mkdir(parents=True, exist_ok=True)
         while True:
@@ -621,7 +607,6 @@ class InterviewRuntime:
         try:
             return self._send_staged(publication_path)
         except HostedError as error:
-            # A rejection the board will repeat would otherwise retry on every later event.
             if not error.retryable:
                 shutil.rmtree(publication_path.parent, ignore_errors=True)
             raise
@@ -638,7 +623,6 @@ class InterviewRuntime:
         prepared = self.client.request("POST", "/api/v1/publications/prepare", request_body, key)
         publication = prepared["publication"]
         if publication["status"] != "committed":
-            # A retry omits targets for objects the server already holds; commit verifies every asset.
             targets = {target["reference"]: target for target in prepared.get("upload_targets", [])}
             for asset in staged["assets"]:
                 target = targets.get(asset["reference"])
@@ -651,7 +635,7 @@ class InterviewRuntime:
         return result
 
     def _record_publication(self, staged: dict, result: dict) -> None:
-        """Let provider adapters persist confirmation before queued work is removed."""
+        pass
 
     def retry_pending(self, provider: str, session: str) -> list[dict]:
         return [self._publish_staged(path) for path in self._outboxes(provider, session)]
@@ -678,7 +662,6 @@ class InterviewRuntime:
         manifest = validate_assets(payload, assets, f"assets/round-{old_sequence:03d}/")
         identity = project_identity(project, home) if project is not None else None
         publication = self._stage(provider, session, payload, manifest, title, identity)
-        # Prepare successfully before replacing older queued work. The newest commit becomes the active round.
         for queued in self._outboxes(provider, session):
             if queued != publication:
                 shutil.rmtree(queued.parent)
@@ -703,7 +686,6 @@ def publication_result(published: dict) -> str:
 
 
 def _last_jsonl_value(path: Path, match: str, key: str, value: str) -> str:
-    """Return the latest non-empty string under `key` in records whose `match` field equals `value`."""
     title = ""
     try:
         with path.open(encoding="utf-8", errors="replace") as stream:
@@ -724,7 +706,6 @@ def _last_jsonl_value(path: Path, match: str, key: str, value: str) -> str:
 
 
 def session_title(payload: dict, provider: str) -> str:
-    """Read the provider's generated session name; empty when it has not produced one yet."""
     session = payload["session_id"]
     if provider == "chatgpt":
         home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
@@ -736,7 +717,6 @@ def session_title(payload: dict, provider: str) -> str:
 
 
 def project_root(payload: dict, provider: str) -> Path:
-    """The project where the session started; the payload cwd follows the agent's `cd` into subdirectories."""
     root = os.environ.get("CLAUDE_PROJECT_DIR") if provider == "claude" else None
     return Path(root).resolve() if root else Path.cwd().resolve()
 
@@ -776,7 +756,6 @@ def _handle(payload: dict, provider: str, runtime: InterviewRuntime) -> dict | N
 
 
 def _retry_queued(runtime: InterviewRuntime, provider: str, session: str) -> tuple[str, bool]:
-    """Report a round an outage left queued; the flag is set when the interview cannot continue."""
     try:
         published = runtime.retry_pending(provider, session)
     except HostedError as error:
@@ -792,7 +771,6 @@ def _retry_queued(runtime: InterviewRuntime, provider: str, session: str) -> tup
 def _prepare(
     event: str, provider: str, session: str, project: Path, runtime: InterviewRuntime, starting: bool, grilling: bool,
 ) -> dict | None:
-    """Queued rounds retry only here, so ordinary tool calls never wait on the board."""
     try:
         queued, stopped = _retry_queued(runtime, provider, session)
         if stopped:
@@ -800,7 +778,6 @@ def _prepare(
         previous = runtime.current(provider, session)
         interview = runtime.start(provider, session, project) if starting else runtime.recover(provider, session, project)
     except (HostedError, OSError, ValueError) as error:
-        # Every prompt looks up a hosted session, so an outage stays silent outside grill sessions.
         return context(event, f"Grill setup failed: {error}") if grilling else None
     if interview is None:
         return context(event, queued.rstrip()) if queued else None

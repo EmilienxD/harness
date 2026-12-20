@@ -1,4 +1,3 @@
-"""Tests for the mid-prompt-skills hook."""
 import io
 import json
 import re

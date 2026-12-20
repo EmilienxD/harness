@@ -15,7 +15,7 @@ export async function requirePiSkill(workspaceRoot: string, name: string): Promi
       if (Array.isArray(input.skills)) for (const path of input.skills) {
         if (typeof path === "string" && !path.startsWith("-")) roots.push(resolve(base, path.replace(/^~(?=[/\\])/u, homedir())));
       }
-    } catch { /* Native launch reports malformed settings. */ }
+    } catch {  }
   }
   const found = await Promise.all(roots.flatMap((root) => [join(root, name, "SKILL.md"), ...(root.endsWith(name) ? [join(root, "SKILL.md")] : [])]).map((path) => stat(path).then((s) => s.isFile(), () => false)));
   if (!found.some(Boolean)) throw new Error(`Required skill /skill:${name} is not installed for Pi.`);

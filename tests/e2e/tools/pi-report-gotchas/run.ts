@@ -57,7 +57,6 @@ export async function runPiGotchasJourney(scope: "project" | "user", mode: "json
     await assert.rejects(access(join(project, ".git")));
     await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-pi-transport")));
     await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-report-gotchas/extensions")));
-    // Execute the installed script with an empty offline package cache.
     await promisify(execFile)(cli.file, [...cli.args, "--help"], { cwd: project, env: fixture.workspace.env, windowsHide: true, timeout: 90_000 });
     await assert.rejects(access(join(bin, process.platform === "win32" ? "harness-report-gotchas.exe" : "harness-report-gotchas")));
     Object.assign(fixture.workspace.env, discord?.env);

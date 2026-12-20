@@ -11,17 +11,6 @@ import { ChatGptPolicyProbe } from "./policy.js";
 import { ChatGptCommandProbe, requirePermissionProfileVersion } from "./preflight.js";
 import { ChatGptSessionProbe } from "./sessions.js";
 
-/**
- * Disabled on purpose, and retained rather than deleted.
- *
- * Browser tooling is user-configured and provider-neutral: an `[AI]-chrome`
- * worker is told to use a real browser if it has a tool for it and to skip the
- * step otherwise. Refusing to launch because no ChatGPT tool server declares a
- * `chrome` backend contradicts that policy, and it strands a worker whose
- * browser tool is an MCP server this probe cannot see. `ChatGptBrowserProbe`
- * stays wired and tested so enforcement can come back by flipping this flag,
- * but every path guarded by it is currently dead code.
- */
 const ENFORCE_CHROME_BACKEND = false;
 
 export class ChatGptAgentPlatform implements AgentPlatform {
@@ -52,7 +41,6 @@ export class ChatGptAgentPlatform implements AgentPlatform {
   public bindSession(current: PlatformSessionIdentity, observed: SessionId): SessionId | undefined { return current.binding === "provisional" ? observed : current.sessionId === observed ? observed : undefined; }
   public normalizeLifecycle(kind: PlatformLifecycleKind, payload: unknown): LifecycleObservation { return normalizeChatGptLifecycle(kind, payload); }
 
-  /** ChatGPT takes structured config values, so every neutral restriction is representable. */
   public requireEnforceableRestrictions(): void {}
   public planLaunch(request: PlatformLaunchRequest): PlatformLaunchPlan { return planChatGptLaunch(request); }
   public planSessionResume(request: PlatformResumeRequest): PlatformLaunchPlan { return planChatGptSessionResume(request); }
@@ -64,7 +52,6 @@ export class ChatGptAgentPlatform implements AgentPlatform {
       && !await this.options.approveHooks()) {
       throw Object.assign(new Error("ChatGPT requires workspace hook consent for Aboard to observe session startup. Launch again to allow configured hooks."), { name: "SessionStartCancelledError" });
     }
-    // Dead while ENFORCE_CHROME_BACKEND is false; see the note above it.
     if (ENFORCE_CHROME_BACKEND && plan.chromeRequired === true) await this.#browserProbe.require(plan.agentType);
   }
   public async isResumable(sessionId: SessionId, cwd: string, command?: readonly string[]): Promise<boolean> {

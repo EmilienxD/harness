@@ -22,14 +22,12 @@ export interface PiWorkspace {
 }
 export interface PiRun {
   readonly status: "success" | "failed" | "aborted" | "handled";
-  /** In-memory only: never print or persist these records. */
   readonly events: readonly PiEvent[];
   readonly eventTypes: readonly string[];
   readonly toolExecutions: readonly { readonly name: string; readonly isError: boolean }[];
   readonly assistantStopReasons: readonly string[];
 }
 
-/** Model configuration is agent-scoped; project settings select only this fake model. */
 export async function preparePiWorkspace(root: string, baseUrl: string, token: string): Promise<PiWorkspace> {
   const endpoint = new URL(baseUrl);
   if (endpoint.protocol !== "http:" || endpoint.hostname !== "127.0.0.1" || endpoint.pathname !== "/v1" || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
@@ -59,7 +57,6 @@ export async function preparePiWorkspace(root: string, baseUrl: string, token: s
     defaultProvider: PROVIDER, defaultModel: MODEL, defaultThinkingLevel: "off",
     defaultTools: ["read", "write", "edit"],
   });
-  // Allowlist OS/runtime variables so even unknown inherited service credentials cannot leak.
   const env: NodeJS.ProcessEnv = {};
   const allowed = new Set(["path", "pathext", "systemroot", "windir", "comspec", "temp", "tmp", "tmpdir", "programfiles", "programfiles(x86)", "programw6432", "lang", "lc_all", "term"]);
   for (const [key, value] of Object.entries(process.env)) if (allowed.has(key.toLowerCase()) && value !== undefined) env[key] = value;
@@ -75,8 +72,6 @@ export async function preparePiWorkspace(root: string, baseUrl: string, token: s
 
 export async function validatePiCli(workspace: PiWorkspace): Promise<string> {
   const version = await cliOutput(["--version"], workspace);
-  // Accept stable 1.x releases from the integration baseline onward. Required flags
-  // and real journeys check compatibility; a new minor version alone is not a failure.
   const release = /^(\d+)\.(\d+)\.(\d+)$/u.exec(version.trim());
   if (!release || Number(release[1]) !== 1 || Number(release[2]) < 2) {
     throw new Error("Pi CLI >=1.2.0 and <2.0.0 (stable releases) is required by the deterministic E2E adapter");
@@ -108,7 +103,6 @@ export async function runPiJson(workspace: PiWorkspace, options: {
   return result.code === 0 ? summary : { ...summary, status: "failed" };
 }
 
-/** Reads LF records continuously, including while a command awaits a response or settlement. */
 export class PiRpcClient {
   readonly #child: ChildProcessWithoutNullStreams;
   readonly #events: PiEvent[] = [];
@@ -146,7 +140,6 @@ export class PiRpcClient {
         catch { this.#fail(new Error("Pi RPC emitted an invalid JSONL record")); }
       }
     });
-    // Consume stderr without retaining potentially sensitive diagnostics.
     this.#child.stderr.resume();
     this.#child.stdin.on("error", () => this.#fail(new Error("Pi RPC stdin closed before submission")));
     this.#child.once("error", () => this.#fail(new Error("Pi RPC could not start the real CLI")));
@@ -183,10 +176,8 @@ export class PiRpcClient {
     } finally { this.#prompting = false; }
   }
 
-  /** Position for waiting on records that an extension produces without a client command. */
   get eventCount(): number { return this.#events.length; }
 
-  /** Summarize the next extension-started run that settles after `start`. */
   async nextRun(start: number, timeoutMs = 30_000): Promise<PiRun> {
     const begin = await this.#waitFor((event) => event.type === "agent_start", start, timeoutMs);
     const from = this.#events.indexOf(begin);

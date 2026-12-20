@@ -1,4 +1,3 @@
-"""Enable this conversation's inbox through the installed Harness runtime."""
 
 import subprocess
 import sys

@@ -248,7 +248,7 @@ function requireInbox(text: string, repoRoot: string, provider: "claude" | "code
     try {
       const canonicalInbox = realpathSync(inbox);
       if (containsPath(realpathSync(resolve(repoRoot,"..","state","inboxes")), canonicalInbox)) return canonicalInbox;
-    } catch { /* the inbox must exist before the model can write its request */ }
+    } catch {  }
   }
   if (provider === "claude") throw new E2eProtocolError("$.messages", "missing a contained delegation inbox", "subagents");
   throw new OpenAiProtocolError("$.input", "missing a contained delegation inbox", "subagents");

@@ -80,7 +80,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     expect(viewportSaved.ok()).toBeTruthy();
     expect((await viewportSaved.json()).revision).toBe(initialRevision);
 
-    // Select and move real native objects, then undo back to the immutable baseline.
     await editor.getByRole("button", { name: "Edit diagram", exact: true }).click();
     await editor.locator(".excalidraw").click({ position: { x: 12, y: 180 } });
     await page.keyboard.press("r");
@@ -102,7 +101,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(async () => meaningfulScene((await savedFlow()).scene)).toBe(meaningfulScene(original.scene));
     await page.keyboard.press("ControlOrMeta+a");
-    // Saving fails while the browser keeps a recoverable draft.
     await page.route(`**/rounds/${roundId}/scenes/Q1/flow`, (route) =>
       route.request().method() === "PUT"
         ? route.fulfill({ status: 503, json: { error: { message: "Forced drawing save failure" } } })
@@ -127,7 +125,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
       (row: { question_id: string; diagram_id: string }) => row.question_id === "Q1" && row.diagram_id === "flow",
     );
     expect(moved.baseline).toEqual(original.baseline);
-    // Navigation, independent diagrams, and refresh use persisted identities.
     await card.getByRole("button", { name: "Q2", exact: true }).click();
     await expect(card.getByRole("heading", { name: "Durable 2" })).toBeVisible();
     await card.getByRole("button", { name: "Q1", exact: true }).click();
@@ -142,7 +139,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     await card.getByRole("radio").first().check();
     const note = card.getByRole("textbox").first();
     await note.fill("My written notes stay separate.");
-    // Invalidate the prior export with an appearance edit, then fail its upload during review.
     await expect
       .poll(async () => {
         const current = (await scenes()).find(
@@ -168,7 +164,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     await page.getByRole("button", { name: "Retry review" }).click();
     const review = page.getByRole("dialog", { name: "Prompt review" });
     await expect(review).toBeVisible();
-    // Snapshot creation uses the server preview; image metadata is a structured contract.
     const preview = await request.post(`/api/v1/rounds/${roundId}/prompt-preview`, { headers, data: {} });
     expect(preview.ok(), await preview.text()).toBeTruthy();
     const firstSnapshotResponse = await request.post(`/api/v1/rounds/${roundId}/prompt-snapshots`, {
@@ -209,7 +204,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     expect((await anonymous.get(`/api/v1/prompt-snapshots/${first.id}`)).status()).toBe(401);
     const cookieImage = await page.request.get(`/api/v1/assets/${image.asset_id}`);
     expect(cookieImage.status()).toBe(200);
-    // A later revision cannot mutate the original baseline or a reviewed PNG.
     const latest = (await scenes()).find(
       (row: { question_id: string; diagram_id: string }) => row.question_id === "Q1" && row.diagram_id === "flow",
     );
@@ -236,7 +230,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     const storedSnapshot = await request.get(`/api/v1/prompt-snapshots/${first.id}`, { headers });
     expect((await storedSnapshot.json()).snapshot.images).toEqual(first.images);
     expect(await (await request.get(`/api/v1/assets/${image.asset_id}`, { headers })).body()).toEqual(bytes);
-    // Relay metadata is copied from the immutable snapshot, even after editing again.
     const sync = {
       instance_id: `durable-${randomUUID()}`,
       sessions: [{ provider: "chatgpt", session_id: session }],
@@ -283,7 +276,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
         await request.put(`${scenePath}/Q1/flow`, { headers, data: { ...latest, expected_revision: latest.revision } })
       ).status(),
     ).toBe(409);
-    // Existing session deletion also removes scene rows and every private export object.
     const local = JSON.parse(execSync("npx supabase status -o json", { encoding: "utf8" }));
     const objectUrl = `${local.API_URL}/storage/v1/object/authenticated/grill-assets/${roundId}/diagrams/${image.asset_id}.png`;
     const storageHeaders = { Authorization: `Bearer ${local.SERVICE_ROLE_KEY}`, apikey: local.SERVICE_ROLE_KEY };

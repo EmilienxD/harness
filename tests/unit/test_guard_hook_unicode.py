@@ -1,4 +1,3 @@
-"""UTF-8 hook input must retain policy matches under legacy Windows encodings."""
 
 import importlib.util
 import json

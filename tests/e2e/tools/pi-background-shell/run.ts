@@ -17,7 +17,7 @@ async function piPackageRoot(): Promise<string> {
   while (true) {
     try {
       if (JSON.parse(await readFile(join(root, "package.json"), "utf8")).name === "@earendil-works/pi-coding-agent") return root;
-    } catch { /* ascend from the CLI entry */ }
+    } catch {  }
     const parent = dirname(root);
     if (parent === root) throw new Error("Background shell component checks require Pi's installed npm SDK");
     root = parent;
@@ -235,7 +235,6 @@ export async function runPiBackgroundShellJourney(scope: "project" | "user", she
       const launchEnd = launched.events.filter((event) => event.type === "tool_execution_end").at(-1)!;
       const launch = (launchEnd.result as { structuredContent: { id: string; log_path: string; output: string } }).structuredContent;
       assert.match(launch.id, /^[0-9a-f]{6}$/);
-      // Nested tools are real executions, but only the outer call adds inference history.
       if (nested) expectedRequests--;
       if (mode === "auto") {
         assert.equal(existsSync(join(project, "effect-auto")), false, "Automatic handoff must return before the command finishes");
@@ -283,7 +282,6 @@ export async function runPiBackgroundShellJourney(scope: "project" | "user", she
       assert.equal(completion.log_truncated, mode === "large");
       if (mode === "large") assert.equal((await readFile(completion.log_path)).length, 16 * 1024 * 1024);
       assert.ok(Buffer.byteLength(completion.output) <= 8192);
-      // Wait until the notification's write result has completed its normal follow-up.
       expectedRequests += 2;
       await until(() => fixture.assertions().inferenceRequests === expectedRequests, "Completion follow-up did not settle");
       await idle();

@@ -1,21 +1,3 @@
-// Pi Calm - gapless collapsed-thinking presentation adapter.
-//
-// Adapted from the Firstmate project's Calm implementation.
-// Copyright (c) 2026 Kun Chen. MIT License - see the package's LICENSE.
-//
-// Verified against Pi 1.2.0, which exports AssistantMessageComponent with an
-// updateContent method. installCalmCollapsedThinkingLayout() probes that exact
-// public seam and throws if it is missing; index.ts catches that and skips only
-// this adapter with one clear diagnostic instead of blocking Calm or Pi.
-//
-// How it works: Pi renders a hidden thinking block as one static label row.
-// Calm sets that label to the empty string and this adapter filters thinking
-// blocks out of the message handed to the stock renderer, so a collapsed
-// thinking block occupies zero rows instead of one blank one. The unfiltered
-// message is kept on lastMessage so expanding thinking (Ctrl+T) and turning
-// Calm off both restore the original reasoning content byte-for-byte. Only
-// collapsed thinking is affected: expanded reasoning, assistant text, and tool
-// calls render exactly as Pi renders them.
 import type { AssistantMessageComponent as PiAssistantMessageComponent } from "@earendil-works/pi-coding-agent";
 import * as PiCodingAgent from "@earendil-works/pi-coding-agent";
 import { calmHidesTranscriptChrome } from "./visibility.ts";
@@ -32,8 +14,6 @@ type CalmCollapsedThinkingPatch = {
   hidesThinking: () => boolean;
 };
 
-// Keep the introduction-version symbol stable so a compatible upgrade cannot
-// double-patch a live process.
 const CALM_COLLAPSED_THINKING_PATCH = Symbol.for(
   "pi-calm:collapsed-thinking-layout:pi-0.82.0",
 );

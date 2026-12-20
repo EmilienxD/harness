@@ -1,4 +1,3 @@
-"""Real Git regressions for the shared Claude/ChatGPT ownership contract."""
 import json
 import os
 import subprocess
@@ -203,7 +202,6 @@ def test_linked_dirty_file_allows_tools_but_stops_commit(session, capsys, monkey
         (directory / "skill.md").write_text("before\n")
     git(repo, "add", "source", "alias")
     git(repo, "commit", "-qm", "track both paths")
-    # Retain verified writes too: uncertainty must prevent a partial commit.
     write(session)
     initial = (git(repo, "rev-parse", "HEAD"), git(repo, "diff", "--cached"))
     payload = {**payload, "tool_name": tool, "tool_input": {"command": "git status" if tool == "Bash" else
@@ -242,7 +240,6 @@ def test_linked_dirty_file_allows_tools_but_stops_commit(session, capsys, monkey
         assert "Linked commit targets are unsupported" in commit(session, capsys)
         assert (git(repo, "rev-parse", "HEAD"), git(repo, "diff", "--cached")) == initial
     finally:
-        # Remove only the directory link, leaving its target for pytest cleanup.
         if alias.is_symlink():
             alias.unlink()
         elif os.name == "nt" and alias.exists() and alias.resolve() == source:

@@ -1,11 +1,3 @@
-/**
- * Session naming example.
- *
- * Shows setSessionName/getSessionName to give sessions friendly names
- * that appear in the session selector instead of the first message.
- *
- * Usage: /session-name [name] - set or show session name
- */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 

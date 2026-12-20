@@ -102,8 +102,6 @@ test("runs a command in a visible terminal that carries no aboard identity", asy
   const created = host.created[0];
   assert.equal(created?.options.cwd, "C:\\work\\backend");
   assert.equal(created?.options.name, "backend setup");
-  // Exhaustive: a script's terminal never receives bridge credentials or an
-  // agent identity, so nothing launched from it can pose as an aboard agent.
   assert.deepEqual(created?.options.env, { PORT: "8080" });
   assert.deepEqual(created?.terminal.shows, [false]);
   assert.deepEqual(created?.terminal.sent, [{ text: "npm run dev", addNewLine: true }]);

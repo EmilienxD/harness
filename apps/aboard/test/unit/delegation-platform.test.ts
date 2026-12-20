@@ -491,8 +491,6 @@ test("an explicitly interactive ChatGPT review remains attended", async () => {
   assert.equal(session?.attended, true);
   assert.deepEqual(session?.resultDelivery, { mode: "none" });
   assert.equal(session?.lifecycle.status, "running");
-  // Explicitly interactive delegation keeps the lease and terminal until its
-  // caller settles the session.
   assert.equal(lease.current()?.agentId, agentId);
 });
 
@@ -778,7 +776,6 @@ test("a review delegation carries [AI]-chrome to its adapter and survives persis
 
   assert.equal(planned[0]?.chrome, true, "the adapter decides how to enable the browser, so the request must reach it");
   assert.equal(fleet.get(reviewerId)?.chromeEnabled, true);
-  // A recorded capability the reloader rejects would strand the session on restart.
   const serialized: unknown = JSON.parse(JSON.stringify(fleet.toPersistenceDto()));
   assert.equal(parseFleetPersistenceDto(serialized).ok, true);
 

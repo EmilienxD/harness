@@ -23,7 +23,6 @@ const required = [
 ];
 
 const forbidden = [
-  // Runtime state belongs to a live workspace and must never ship.
   /(^|\/)\.abd\/runtime(\/|$)/,
   /(^|\/)\.env(?:\.|$)/,
   /(^|\/)bridge\.json$/,

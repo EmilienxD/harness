@@ -1,4 +1,3 @@
-/* Run within npx's package environment; translate the public CLI's TOON output. */
 const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire } = require('node:module');
@@ -17,7 +16,6 @@ const { spawnSync } = require('node:child_process');
   const args = mode === 'open' ? [file] : [mode, file];
   const result = spawnSync(process.execPath, [path.join(packageDir, 'dist', 'cli.mjs'), ...args], {
     encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
-    // Lavish owns its server; the CLI stays attached to the hook while polling.
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   if (result.error || result.status !== 0) {

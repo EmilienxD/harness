@@ -26,7 +26,6 @@ function escapeAttribute(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-// Python-Markdown's toc slugify, with its per-document duplicate suffixes.
 export function headingSlug(title: string) {
   return title.replace(/<[^>]*>/g, "").normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
     .replace(/[^\w\s-]/g, "").trim().toLowerCase().replace(/[-\s]+/g, "-");
@@ -176,7 +175,6 @@ function loadDocs() {
 
 let cached: ReturnType<typeof loadDocs> | undefined;
 function docs() {
-  // Re-read in development so Markdown edits appear without restarting Next.
   if (process.env.NODE_ENV === "development") return loadDocs();
   return cached ??= loadDocs();
 }

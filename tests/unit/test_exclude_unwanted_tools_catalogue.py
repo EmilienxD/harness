@@ -1,4 +1,3 @@
-"""Pi tool exclusions are independently selectable and receipt-owned."""
 
 import json
 

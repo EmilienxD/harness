@@ -257,7 +257,6 @@ test("config.json routes ChatGPT review workers through the review skill their d
     declaredModel: "by-difficulty",
     declaredEffort: "high",
   });
-  // AFK and HITL are orchestration modes, so both resolve to the one skill.
   const address = settings(parsed.value.configurationFor("chatgpt", "address"));
   assert.equal(address.shape === "skill" ? address.skillName : undefined, "address-this");
 });

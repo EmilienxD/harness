@@ -53,7 +53,6 @@ function notes(schema: Schema): string[] {
   return result;
 }
 
-/** Display JSON Schema as indented field documentation, without executing or resolving references. */
 export function formatSchema(value: unknown): string {
   const lines: string[] = [];
   const ancestry = new Set<object>();

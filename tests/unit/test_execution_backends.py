@@ -1,4 +1,3 @@
-"""Public execution-host contracts: isolation, selection, and persisted identity."""
 import json
 import os
 from pathlib import Path

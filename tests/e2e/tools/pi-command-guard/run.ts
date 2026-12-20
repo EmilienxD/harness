@@ -14,7 +14,6 @@ function shellCommands() {
     return {
       shell: "powershell",
       safe: "Set-Content -Path allowed.txt -Value allowed",
-      // The guard denies before execution, so denied.txt is never written. '#' comments the write.
       dangerous: "Set-Content -Path denied.txt -Value denied # forbidden-marker",
     };
   }
@@ -32,7 +31,6 @@ async function enableShell(projectRoot: string, shell: string): Promise<void> {
   );
 }
 
-/** Install the real package, allow a safe command, and deny a configured dangerous one. */
 export async function runPiCommandGuardJourney(mode: "json" | "rpc", scope: "project" | "user") {
   const { shell, safe, dangerous } = shellCommands();
   const steps: PiScenarioStep[] = [
@@ -47,7 +45,6 @@ export async function runPiCommandGuardJourney(mode: "json" | "rpc", scope: "pro
     await runFixtureInstaller(fixture.workspace, "install", ["command-guard"], { scope, dryRun: true });
     assert.equal(existsSync(join(project, ".pi", "npm/node_modules/harness-pi-pi-transport", "harness", "pi-transport")), false);
     await runFixtureInstaller(fixture.workspace, "install", ["command-guard"], { scope });
-    // Reinstall must preserve the policy below and stay idempotent.
     await runFixtureInstaller(fixture.workspace, "install", ["command-guard"], { scope });
     const platformRoot = scope === "project" ? join(project, ".pi") : fixture.workspace.agentDir;
     assert.equal(existsSync(join(project, ".pi", "hooks")), false);
@@ -78,7 +75,6 @@ export async function runPiCommandGuardJourney(mode: "json" | "rpc", scope: "pro
   }
 }
 
-/** A malformed policy must deny every command, matching the hook's fail-closed behavior. */
 export async function runPiMalformedPolicyJourney(mode: "json" | "rpc") {
   const { shell, safe } = shellCommands();
   const steps: PiScenarioStep[] = [

@@ -21,7 +21,6 @@ export async function piSessionDirectory(cwd: string, command: readonly string[]
 }
 export interface PiSession { readonly path: string; readonly title?: string; }
 
-/** Pi 1.2 persists expanded skills; mirror its native parseSkillBlock display form. */
 export function userInput(text: string): string {
   const skill = text.match(/^<skill name="([^"]+)" location="[^"]+">\r?\n[\s\S]*?\r?\n<\/skill>(?:\r?\n\r?\n([\s\S]+))?$/u);
   return skill === null ? text : `/skill:${skill[1]}${skill[2]?.trim() ? ` ${skill[2].trim()}` : ""}`;
@@ -58,7 +57,6 @@ export async function inspectPiSession(sessionId: SessionId, cwd: string, comman
         if (current === undefined) throw new Error("Missing Pi parent");
       }
       if (!ancestry.some((entry) => entry.type === "message" && typeof entry.message === "object" && entry.message !== null && (entry.message as { role?: unknown }).role === "user")) continue;
-      // Like Pi's getSessionName(), names are session-wide; an empty latest name clears it.
       const named = rows.filter((entry) => entry.type === "session_info").at(-1)?.name;
       const firstUser = ancestry.find((entry) => entry.type === "message" && typeof entry.message === "object" && entry.message !== null && (entry.message as { role?: unknown }).role === "user");
       const content = (firstUser?.message as { content?: unknown } | undefined)?.content;

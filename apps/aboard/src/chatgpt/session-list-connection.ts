@@ -3,7 +3,6 @@ import { createInterface } from "node:readline";
 import { buildCommandLine } from "../platform/shell.js";
 import type { ChatGptAppServerRequest } from "./sessions.js";
 
-/** One initialized transport for an entire paginated listing. No inference requests. */
 export class SessionListConnection {
   readonly child;
   readonly lines;
@@ -36,7 +35,6 @@ export class SessionListConnection {
     this.ready = this.send(1, "initialize", { clientInfo: { name: "aboard", title: "Aboard", version: "0.0.0" } }).then(() => {
       this.child.stdin.write(JSON.stringify({ method: "initialized", params: {} }) + "\n");
     });
-    // A cancellation can happen before the first caller awaits readiness.
     void this.ready.catch(() => undefined);
     if (signal?.aborted) this.abort();
   }

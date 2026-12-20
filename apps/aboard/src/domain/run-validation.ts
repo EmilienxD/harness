@@ -11,9 +11,7 @@ import {
 
 export interface BranchObservation {
   readonly name: string;
-  /** Full SHA of the local ref, or `undefined` when it does not exist. */
   readonly localSha: string | undefined;
-  /** Full SHA of `origin/<name>` after a prune-ing fetch, or `undefined`. */
   readonly remoteSha: string | undefined;
 }
 
@@ -23,7 +21,6 @@ export interface IssueObservation {
   readonly disposition: IssueDisposition | "unclassified";
   readonly difficulty: IssueDifficulty | undefined;
   readonly chrome: boolean;
-  /** Open blockers as GitHub reports them now. */
   readonly openBlockedByNumbers: readonly number[];
 }
 
@@ -36,7 +33,6 @@ export interface PullRequestObservation {
   readonly mergeCommitSha?: string;
 }
 
-/** Everything the boundary gathered for one validation pass. */
 export interface RunObservations {
   readonly issueRange?: WorkerRepositoryState;
   readonly repositoryUsable: boolean;
@@ -67,8 +63,6 @@ export function validateRun(record: AutoRunRecord, observations: RunObservations
   if (workspace !== undefined) return workspace;
 
   const target = record.targetBranch;
-  // The user's own branch may advance freely; the run's final pull request
-  // already owns reconciling with whatever landed there.
   if (target !== undefined && !observations.targetBranchExists) {
     return broken(`the branch this run started from (${target}) no longer exists`);
   }
@@ -103,8 +97,6 @@ function validateBranches(record: AutoRunRecord, observations: RunObservations):
   const current = record.currentIssue === undefined ? undefined : record.plan.find((issue) => issue.number === record.currentIssue);
   if (current !== undefined && record.settings.branchMode !== "single-branch") {
     const progress = issueProgress(record, current.number);
-    // The branch is required only once the run recorded a SHA for it: before
-    // the branch phase reaches its postcondition there is nothing to require.
     if (progress.state === "current" && record.branchShas[current.branch] !== undefined) required.add(current.branch);
   }
 
@@ -112,8 +104,6 @@ function validateBranches(record: AutoRunRecord, observations: RunObservations):
     const observed = branchOf(observations, name);
     const expected = record.branchShas[name];
     const merge = mergePostcondition(record.pendingAction, name, observations);
-    // A journalled worker owns this branch until its path-specific commit or
-    // non-committing contract is checked where the turn settles.
     const workerRunning = record.pendingAction?.kind === "worker-turn" && record.pendingAction.branch === name;
     const resetRunning = record.pendingAction?.kind === "reset-implementation" && record.pendingAction.branch === name;
     if (observed?.localSha === undefined && observed?.remoteSha === undefined) {
@@ -180,8 +170,6 @@ function validateIssues(record: AutoRunRecord, observations: RunObservations): R
       return broken(`issue #${issue.number} no longer exists`);
     }
     if (progress.state === "done") {
-      // Only what aboard itself recorded is required. A close that failed was
-      // reported to the user and survived; either state is legitimate now.
       if (progress.result === "landed" && progress.issueClosed && observed.state === "open") {
         return broken(`issue #${issue.number} was reopened after the run closed it`);
       }

@@ -89,8 +89,6 @@ export default function DiagramEditor({
     if (hidden && !readOnly) void store.flush().catch(() => {});
   }, [hidden, readOnly, store]);
   useEffect(() => {
-    // Surrounding cards can move the canvas without resizing it.
-    // Keep native pointer-to-scene coordinates aligned with the current layout.
     const refresh = () => api.current?.refresh();
     const observer = new ResizeObserver(refresh);
     if (shell.current) observer.observe(shell.current);

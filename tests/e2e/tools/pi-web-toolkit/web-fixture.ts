@@ -5,7 +5,6 @@ import type { AddressInfo } from "node:net";
 export const PAGE = "# Fixture guide\n\nUnicode café 雪. Read the source before citing it.\n";
 export const LONG = PAGE + Array.from({ length: 180 }, (_, n) => `\n## Section ${n}\n${"Details about the web toolkit. ".repeat(12)}\n`).join("");
 
-/** Real HTTP fetches; Chrome's search-engine navigation is fulfilled at the network boundary. */
 export async function startWebFixture() {
   const requests: string[] = [];
   let slowStarted!: () => void;
@@ -31,7 +30,6 @@ export async function startWebFixture() {
   };
 }
 
-/** Attach to the actual toolkit-owned Chrome, preserving real CLI extraction and filtering. */
 export async function interceptSearch(endpoint: string, origin: string) {
   const socket = new WebSocket(endpoint);
   await new Promise<void>((resolve, reject) => {

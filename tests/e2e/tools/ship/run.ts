@@ -28,7 +28,6 @@ export async function runShipJourney(platform: ShipPlatform, scenario: ShipScena
   throw new Error("ship is unavailable while its implementation is revised in harness/in-progress/ship");
 }
 
-/** Retained for the future redesign; excluded from package scripts and execution. */
 async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScenario): Promise<Json> {
   if (platform === "claude") await validateClaudeCli(); else await validateCodexCli();
   const identity = JSON.parse(await gh("repo", "view", repository, "--json", "nameWithOwner,isPrivate")) as Json;
@@ -51,14 +50,12 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     const harness = await findHarnessRoot(process.cwd());
     runtimeSource = join(harness, "harness", "productivity", "subagents", "runtime", "src");
     python = join(harness, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
-    // Scripted shell commands pass these paths unquoted to both Bash and PowerShell.
     assert.doesNotMatch(`${root}${python}`, /\s/u, "ship E2E paths must not contain whitespace");
     await exec(python, ["-c", "import pytest; import harness_cli"], { windowsHide: true });
     await exec("git", ["clone", "--quiet", `https://github.com/${repository}.git`, project], { windowsHide: true, timeout: 60000 });
     for (const [key, value] of [["user.name", "Harness Ship E2E"], ["user.email", "ship-e2e@example.invalid"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]]) {
       await exec("git", ["config", key!, value!], { cwd: project, windowsHide: true });
     }
-    // Every merge lands on this run's own target branch, never on the fixture's main.
     await exec("git", ["switch", "--quiet", "-c", target], { cwd: project, windowsHide: true });
     await exec("git", ["push", "--quiet", "-u", "origin", target], { cwd: project, windowsHide: true, timeout: 60000 });
     labels = (JSON.parse(await gh("label", "list", "--repo", repository, "--limit", "200", "--json", "name")) as { name: string }[]).map((item) => item.name);
@@ -76,7 +73,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     };
     const nodeId = async (key: string) => gh("issue", "view", String(issues[key]), "--repo", repository, "--json", "id", "--jq", ".id");
     if (scenario === "leaves") {
-      // Created in reverse so that number order disagrees with dependency order.
       for (const key of ["b", "a"]) await create(key, ["--label", "[AI]-auto-merge"]);
       await create("parent", []);
       for (const key of ["b", "a"]) await graphql("mutation($p:ID!,$c:ID!){addSubIssue(input:{issueId:$p,subIssueId:$c}){issue{number}}}", { p: await nodeId("parent"), c: await nodeId(key) });
@@ -90,8 +86,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     for (const key of Object.keys(env)) if (key.startsWith("HARNESS_") || key.startsWith("ABOARD_")) delete env[key];
     env = { ...env, UV_TOOL_DIR: join(root, "uv-tools"), UV_TOOL_BIN_DIR: bin, UV_CACHE_DIR: join(root, "uv-cache"),
       HARNESS_STATE_DIR: state, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}`, PYTHONIOENCODING: "utf-8" };
-    // This is the real installer, persistent runtime and both provider payloads.
-    // --local is the product's supported development install path, not a mock.
     await exec(python, ["-m", "harness_cli", "--local", harness, "install", "ship", "cleanup-git", "--root", project, "--json"], { cwd: harness, env, windowsHide: true, timeout: 300000, maxBuffer: 4 * 1024 * 1024 });
     for (const name of ["ship", "test-workflows", "cleanup-git"]) {
       await readFile(join(project, ".claude", "skills", name, "SKILL.md"));
@@ -150,8 +144,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
       const openai = await startFakeOpenAiServer({ diagnosticsPath: join(root, "structural-diagnostics.json"), scenarioCatalogHash,
         transition: (request) => codexTransition(request, root, scenario, python) });
       server = openai;
-      // Fallback metadata for an unknown model offers no apply_patch tool; declare
-      // the native freeform tool real GPT models use so edits take Codex's edit path.
       const catalog = join(root, "codex-models.json");
       await writeFile(catalog, JSON.stringify({ models: [{ slug: "codex-e2e", display_name: "codex-e2e", description: null, supported_reasoning_levels: [],
         shell_type: "unified_exec", visibility: "list", supported_in_api: true, priority: 1, availability_nux: null, upgrade: null, support_verbosity: false,
@@ -173,7 +165,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     const facts: Json = {};
     if (scenario === "decision-resume") {
       facts.firstDraft = (JSON.parse(await gh("pr", "view", record.prs.main, "--json", "isDraft")) as Json).isDraft;
-      // The user answers the Lead's question on the PR, then resumes delivery with /ship <PR>.
       await gh("pr", "review", record.prs.main, "--comment", "--body", "Decision: implement it without the external service.");
       await lead(`${slash}ship ${record.prs.main} ${PR_LEAD}`);
       record = JSON.parse(await readFile(join(root, "run.json"), "utf8")) as Json;
@@ -263,8 +254,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     throw new Error(`${platform}/${scenario}: ${error instanceof Error ? error.message : "ship journey failed"}; structural checkpoints=${observed ?? "not launched"}; fixture=${root}`);
   } finally {
     await server?.close();
-    // Only this run's exact issues, PRs, branches and labels are cleaned. Never
-    // reset or recreate the shared fixture, and never touch another run's artifacts.
     let record: Json = {};
     try { record = JSON.parse(await readFile(join(root, "run.json"), "utf8")) as Json; } catch { }
     for (const url of Object.values((record.prs ?? {}) as Record<string, string>)) await gh("pr", "close", url).catch(() => undefined);
@@ -277,8 +266,6 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
       const now = (JSON.parse(await gh("label", "list", "--repo", repository, "--limit", "200", "--json", "name").catch(() => "[]")) as { name: string }[]).map((item) => item.name);
       for (const label of now.filter((name) => name.startsWith("[AI]-") && !labels.includes(name))) await gh("label", "delete", label, "--repo", repository, "--yes").catch(() => undefined);
     }
-    // Stop only processes registered in this run's isolated runtime before
-    // removing provider configs/transcripts. Retain only redacted diagnostics.
     if (!success && python) {
       await exec(python, ["-c", [
         "import os, pathlib, signal, sqlite3, subprocess",
@@ -298,12 +285,10 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
       ].join("\n")], { env: { ...env, PYTHONPATH: runtimeSource }, windowsHide: true, timeout: 15000 }).catch(() => undefined);
       await cp(join(root, "structural-diagnostics.json"), `${root}.diagnostics.json`).catch(() => undefined);
     }
-    // HARNESS_E2E_KEEP=1 retains a failed run's local fixture for manual diagnosis only.
     if (success || process.env.HARNESS_E2E_KEEP !== "1") await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
-/** Waits for the Lead process and every implementer process the bridge launched. */
 async function waitForProcesses(status: string, deadline: number): Promise<void> {
   while (true) {
     const read = async (name: string) => { try { return JSON.parse(await readFile(join(status, name), "utf8")) as Json; } catch { return undefined; } };

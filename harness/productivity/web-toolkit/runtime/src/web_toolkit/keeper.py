@@ -1,11 +1,3 @@
-"""Shared-browser keeper: runs Chrome until it has been idle for ``IDLE_SECONDS``.
-
-Standard library only.  The keeper outlives the commands that start it and runs
-under the base interpreter rather than the tool's environment: on Windows, a
-running interpreter from that environment would lock it against upgrades.
-
-Usage: python -I keeper.py <state-dir> <json-encoded Chrome argv>
-"""
 
 from __future__ import annotations
 
@@ -29,7 +21,6 @@ POLL_SECONDS = 5
 
 @contextmanager
 def lock(path: Path, timeout: float) -> Iterator[None]:
-    """Exclusive inter-process lock on ``path``, shared with the CLI."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+b") as handle:
         deadline = time.monotonic() + timeout
@@ -60,7 +51,6 @@ def lock(path: Path, timeout: float) -> Iterator[None]:
 
 
 def endpoint(state: Path) -> str | None:
-    """The live browser's DevTools WebSocket URL, or None when nothing answers."""
     try:
         port = (state / "profile" / "DevToolsActivePort").read_text(encoding="utf-8").split()[0]
         with urllib.request.urlopen(f"http://127.0.0.1:{int(port)}/json/version", timeout=1) as response:
@@ -77,7 +67,6 @@ def _idle(state: Path) -> bool:
 
 
 def _close(url: str) -> None:
-    """Send one ``Browser.close`` command over a minimal WebSocket handshake."""
     parts = urlsplit(url)
     try:
         with socket.create_connection((parts.hostname, parts.port), timeout=5) as connection:
@@ -104,8 +93,6 @@ def _close(url: str) -> None:
 
 
 def serve(state: Path, chrome: list[str]) -> None:
-    # The launched executable may hand off to a separate browser process and exit,
-    # as Chrome does on Windows, so the keeper follows the DevTools endpoint instead.
     subprocess.Popen(chrome, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     deadline = time.monotonic() + START_TIMEOUT
     while endpoint(state) is None:

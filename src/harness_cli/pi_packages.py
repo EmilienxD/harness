@@ -1,4 +1,3 @@
-"""Complete local npm packages installed and removed by Pi's native CLI."""
 
 from __future__ import annotations
 
@@ -73,7 +72,6 @@ def run(operation: str, package_source: str, scope_root: Path, is_user: bool) ->
 
 
 def support_files(archive: Path, directory: Path) -> list[ExpandedFile]:
-    """Reuse the selected installed dependency version, including its bundled helpers."""
     files = []
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar.getmembers():
@@ -93,7 +91,6 @@ def support_files(archive: Path, directory: Path) -> list[ExpandedFile]:
 def payloads(
     tool: Tool, files: list[ExpandedFile], directory: Path, dependencies: Sequence[ExpandedFile] = (),
 ) -> list[ExpandedFile]:
-    """Stage a self-contained package while retaining workspace files outside npm storage."""
     bundled: dict[str, ExpandedFile] = {}
     for file in [*dependencies, *files]:
         if file.root == "workspace" and file.starter and file.dest.startswith(".harness/guards/"):

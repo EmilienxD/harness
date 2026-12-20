@@ -26,7 +26,6 @@ export async function runPiEnvironmentContextJourney(scope: "project" | "user") 
     const repeat = await runFixtureInstaller(workspace, "install", ["environment-context"], { scope });
     assert.equal((repeat.results as { status: string }[])[0]?.status, "unchanged");
 
-    // Observe final section metadata at agent_start, independent of extension loading order.
     const probe = join(workspace.projectRoot, ".pi/extensions/zz-environment-probe/index.ts");
     await mkdir(dirname(probe), { recursive: true });
     await copyFile(join(await findHarnessRoot(), "tests/e2e/tools/pi-environment-context/probe.ts.txt"), probe);
@@ -47,13 +46,11 @@ export async function runPiEnvironmentContextJourney(scope: "project" | "user") 
       return data.sessionTimestamp;
     };
 
-    // Initially not a Git repository: JSON uses the actual installed extension.
     const json = await fixture.runJson({ prompt: marker });
     assert.equal(json.status, "success");
     checkProbe(json.events, true);
     assert.equal(await readFile(join(workspace.projectRoot, "receipt.txt"), "utf8"), "verified\n");
 
-    // Real local Git with enough untracked files to truncate; no GitHub remote needed.
     await promisify(execFile)("git", ["init", "--quiet", workspace.projectRoot], { env: workspace.env });
     for (let i = 0; i < 20; i++) await writeFile(join(workspace.projectRoot, `new-${i}.txt`), "fixture\n");
     const rpc = fixture.rpc();
@@ -72,7 +69,6 @@ export async function runPiEnvironmentContextJourney(scope: "project" | "user") 
     await assert.rejects(access(extension));
     await access(probe);
     const remaining = JSON.parse(await readFile(settings, "utf8"));
-    // Receipt removal omits an empty packages list; both forms mean no packages.
     assert.deepEqual(remaining.packages ?? [], originalSettings.packages ?? []);
     delete remaining.packages;
     delete originalSettings.packages;

@@ -51,10 +51,8 @@ test("an issue blocked by work this run will also do joins the plan behind it", 
 
 test("an issue blocked by work outside the plan is excluded, and so is anything it strands", () => {
   const plan = planRun([
-    // #36 is unclassified, so this run cannot address it.
     candidate({ number: 36, labels: [], createdAt: "2026-01-01T00:00:00.000Z" }),
     candidate({ number: 37, openBlockedByNumbers: [36], createdAt: "2026-01-02T00:00:00.000Z" }),
-    // Blocked only by #37, which the line above has just excluded.
     candidate({ number: 38, openBlockedByNumbers: [37], createdAt: "2026-01-03T00:00:00.000Z" }),
     candidate({ number: 39, createdAt: "2026-01-04T00:00:00.000Z" }),
   ]);
@@ -73,8 +71,6 @@ test("a planned issue carries the difficulty its label rates it at, and nothing 
     candidate({ number: 12, labels: ["[AI]-hitl", "[AI]-expert-difficulty"], createdAt: "2026-01-03T00:00:00.000Z" }),
   ]);
   assert.deepEqual(plan.issues.map((entry) => entry.difficulty), ["routine", undefined, "expert"]);
-  // A difficulty label alone classifies nothing: it rates work the disposition
-  // labels admit, and never admits work on its own.
   assert.deepEqual(planRun([candidate({ number: 13, labels: ["[AI]-expert-difficulty"] })]).issues, []);
 });
 
@@ -89,8 +85,6 @@ test("[AI]-chrome marks one planned issue without admitting work", () => {
 });
 
 test("the plan is ordered by creation date, not by number, with ties on the lower number", () => {
-  // The newer issue holds the lower number; filed later, numbered first is
-  // impossible on GitHub, but a transferred issue reproduces exactly this.
   const plan = planRun([
     candidate({ number: 12, createdAt: "2026-03-01T00:00:00.000Z" }),
     candidate({ number: 91, createdAt: "2026-01-01T00:00:00.000Z" }),
@@ -108,8 +102,6 @@ test("dependency order wins over age while unrelated ready work stays oldest fir
     candidate({ number: 40, createdAt: "2026-01-04T00:00:00.000Z", dependencyNumbers: [10] }),
   ]);
 
-  // #10 is oldest but waits for #30. Of the initially ready issues #20 is
-  // older than #30; once #30 releases #10, #10 goes before unrelated #40.
   assert.deepEqual(plan.issues.map((entry) => entry.number), [20, 30, 10, 40]);
   assert.deepEqual(plan.dependencyCycles, []);
 });
@@ -121,8 +113,6 @@ test("dependency cycles are detected, broken locally, and ordered deterministica
     candidate({ number: 30, createdAt: "2026-01-03T00:00:00.000Z" }),
   ]);
 
-  // The external edge to #30 survives cycle breaking. Only #10 <-> #20 is
-  // relaxed, then age is the tie-breaker inside that component.
   assert.deepEqual(plan.issues.map((entry) => entry.number), [30, 10, 20]);
   assert.deepEqual(plan.dependencyCycles, [[10, 20]]);
 });
@@ -212,12 +202,10 @@ test("a run succeeds only once its own pull request carries what landed", () => 
   let current = record();
   current = withProgress(current, 34, { state: "done", result: "landed", prNumber: 56, issueClosed: true });
   current = withProgress(current, 35, { state: "done", result: "no-changes" });
-  // Work landed on the session branch and nothing points at it yet.
   assert.equal(runSucceeded(current, false), false);
 
   const opened = { ...current, runPullRequest: 60 };
   assert.equal(runSucceeded(opened, false), true);
-  // With automatic merge frozen on, an unmerged pull request is not success.
   const merging = { ...opened, settings: { ...opened.settings, mergeRunPullRequest: true } };
   assert.equal(runSucceeded(merging, false), false);
   assert.equal(runSucceeded(merging, true), true);

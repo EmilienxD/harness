@@ -21,12 +21,6 @@ type ShortcutDefinition = {
   key: string | "Letter";
 };
 
-/**
- * The board's complete shortcut plan. Change bindings and help copy here; handlers
- * and visible shortcut hints consume the same definitions. Every shortcut is a single
- * unmodified key, so browser and system combinations stay untouched. Options only run
- * A–D plus "None of these", so letters from F onwards are free for other shortcuts.
- */
 export const SHORTCUTS: Record<ShortcutId, ShortcutDefinition> = {
   help: { scope: "Global", description: "Show keyboard shortcuts", key: "h" },
   toggleSessions: { scope: "Global", description: "Toggle session list", key: "m" },
@@ -73,7 +67,6 @@ function shortcutTitle(label: string, id: ShortcutId): string {
   return `${label} (${shortcutLabel(id)})`;
 }
 
-// A fine, hovering primary pointer is the closest signal of a keyboard; phones and tablets fail it.
 const KEYBOARD_DEVICE = "(hover: hover) and (pointer: fine)";
 
 function watchKeyboardDevice(onChange: () => void): () => void {
@@ -83,13 +76,11 @@ function watchKeyboardDevice(onChange: () => void): () => void {
 }
 
 export type Shortcuts = {
-  /** Whether handlers run and hints show. The server renders without them. */
   enabled: boolean;
   aria: (id: ShortcutId, letter?: string) => string | undefined;
   title: (label: string, id: ShortcutId) => string;
 };
 
-/** Shortcut availability and hints; a device without a keyboard gets neither handlers nor hints. */
 export function useShortcuts(): Shortcuts {
   const enabled = useSyncExternalStore(
     watchKeyboardDevice,
@@ -112,10 +103,6 @@ export function matchesShortcut(event: KeyboardEvent | React.KeyboardEvent, id: 
   return key === "Letter" ? shortcutLetter(event) !== null : event.key.toLocaleLowerCase() === key.toLocaleLowerCase();
 }
 
-/**
- * Letter typed by the key. Unmodified keys report the layout's character, so AZERTY and
- * QWERTY users both press the key printed with the option's letter.
- */
 export function shortcutLetter(event: KeyboardEvent | React.KeyboardEvent): string | null {
   return /^[a-z]$/iu.test(event.key) ? event.key.toLocaleLowerCase() : null;
 }
@@ -129,10 +116,6 @@ function isTextEntry(target: EventTarget | null): target is HTMLElement {
   return target instanceof HTMLElement && Boolean(target.closest(TEXT_ENTRY));
 }
 
-/**
- * Whether board shortcuts must stay out of this event. Every shortcut is off while typing,
- * and Enter keeps activating a focused button instead of reviewing the prompt.
- */
 export function ignoresShortcuts(event: KeyboardEvent): boolean {
   if (
     document.querySelector(".diagram-shell.is-fullscreen") ||
@@ -143,7 +126,6 @@ export function ignoresShortcuts(event: KeyboardEvent): boolean {
   return event.key === "Enter" && event.target instanceof Element && Boolean(event.target.closest(ACTIVATES_ON_ENTER));
 }
 
-/** Escape inside a text field only leaves it, handing the keyboard back to the shortcuts. */
 export function leaveTextEntry(event: KeyboardEvent): void {
   if (event.target instanceof Element && event.target.closest("[data-diagram-shortcuts]")) return;
   if (event.isComposing || !matchesShortcut(event, "closeOverlay") || !isTextEntry(event.target)) return;

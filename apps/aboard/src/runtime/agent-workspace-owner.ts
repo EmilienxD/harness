@@ -14,7 +14,6 @@ export interface WorkspaceOwnerLease { release(): Promise<void> }
 
 export interface OrdinaryWorkspaceOwnerLease extends WorkspaceOwnerLease { readonly ownerId: string }
 
-/** Folder windows share VS Code workspace storage. Lease personal owner slots instead of sharing runtime state. */
 export async function acquireOrdinaryWorkspaceOwner(storageRoot: string, projectRoot: string): Promise<OrdinaryWorkspaceOwnerLease> {
   const projectKey = createHash("sha256").update(normalizeProjectPath(projectRoot)).digest("hex");
   const directory = join(storageRoot, "ordinary-workspace-owners", projectKey);
@@ -37,14 +36,12 @@ export async function acquireOrdinaryWorkspaceOwner(storageRoot: string, project
     const lease = await acquireWorkspaceOwner(storageRoot, candidate.ownerId);
     if (lease !== undefined) return remember(candidate.ownerId, lease);
   }
-  // Claim before publishing the slot so another activation cannot adopt it first.
   const ownerId = randomUUID();
   const lease = await acquireWorkspaceOwner(storageRoot, ownerId);
   if (lease === undefined) throw new Error("Could not allocate an agent workspace owner");
   return remember(ownerId, lease);
 }
 
-/** The same managed workspace can be opened twice. The second window must not adopt its owner or replay its handoff. */
 export async function acquireWorkspaceOwner(storageRoot: string, ownerId: string): Promise<WorkspaceOwnerLease | undefined> {
   const directory = ownerRuntimeDirectory(storageRoot, ownerId);
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -63,7 +60,6 @@ export async function acquireWorkspaceOwner(storageRoot: string, ownerId: string
   };
   let acquired = await claim();
   if (!acquired) {
-    // Serializing abandoned-lock repair prevents two recovering windows from deleting one another's fresh claim.
     const repair = `${path}.repair`;
     try { await mkdir(repair); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "EEXIST") return undefined; throw error; }
@@ -97,7 +93,6 @@ export interface WorkspaceHandoff {
   readonly workspaceFile: string;
 }
 
-/** Only extension-managed files can designate an owner or trigger a startup request. */
 export class AgentWorkspaceFiles {
   readonly #root: string;
   public constructor(storageRoot: string) { this.#root = resolve(storageRoot, "agent-workspaces"); }
@@ -154,7 +149,6 @@ function requestFingerprint(binding: unknown): string {
 
 export type WorkspaceRequestState = { readonly state: "completed"; readonly result: unknown } | { readonly state: "uncertain" };
 
-/** Claims are durable before terminal/layout side effects. A lost acknowledgment is never permission to launch again. */
 export class WorkspaceRequestJournal {
   readonly #pending = new Map<string, { readonly promise: Promise<unknown>; readonly fingerprint: string }>();
   public constructor(private readonly directory: string) {}
@@ -173,7 +167,6 @@ export class WorkspaceRequestJournal {
       return { state: "uncertain" };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      // Corrupt claims must never authorize a duplicate side effect.
       return { state: "uncertain" };
     }
   }

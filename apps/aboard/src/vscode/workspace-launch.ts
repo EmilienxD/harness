@@ -4,7 +4,6 @@ import { WorkspaceStartup } from "../runtime/workspace-startup.js";
 import { presentWorkspaceBatchResult, validateWorkspaceLaunchPlan } from "../platform/workspace-launcher.js";
 import type { LauncherRequest } from "./launch-panel.js";
 
-/** Each request creates a new window; existing windows are never launch targets. */
 export class NewWorkspaceLauncher {
   #busy = false;
   constructor(private readonly options: {
@@ -26,7 +25,6 @@ export class NewWorkspaceLauncher {
         const startup = new WorkspaceStartup(this.options.storageRoot, handoff);
         try { await commands.executeCommand("vscode.openFolder", Uri.file(handoff.workspaceFile), { forceNewWindow: true, noRecentEntry: true }); }
         catch (error) {
-          // Reserve an unopened request so a delayed activation cannot replay it.
           await startup.wait({ activationTimeoutMs: 0 }).catch(() => undefined);
           throw error;
         }

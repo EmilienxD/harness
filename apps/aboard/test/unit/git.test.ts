@@ -120,8 +120,6 @@ test("createBranch, add, and commit leave the branch carrying the issue's commit
   assert.match(sha, /^[0-9a-f]{7,}$/);
   assert.equal(isWorkingTreeClean(await client.status()), true);
 
-  // Ancestry, not the commit message, is what tells aboard the branch carries
-  // work its base does not.
   assert.deepEqual(await client.aheadBehind("issue/34-add-retry-backoff", "main"), { ahead: 1, behind: 0 });
   assert.equal(await client.isAncestor("main", "issue/34-add-retry-backoff"), true);
   await client.checkout("main");
@@ -178,8 +176,6 @@ test("remote branch existence is a separate question from being pushed", async (
   assert.equal(await client.remoteBranchExists("main"), true);
   assert.equal(await client.isPushed("main"), true);
 
-  // A local commit the remote has not seen: still there, no longer in sync. A
-  // pull request base cares about the first, the commit phase about the second.
   await writeFile(join(root, "NOTES.md"), "moved on\n");
   await client.add();
   await client.commit("Move on", "");
@@ -227,9 +223,7 @@ test("a conflicting mergeFromRemote reports false and puts the tree back", async
 
   await client.checkout("issue/34-add-retry-backoff");
   assert.equal(await client.mergeFromRemote("main"), false);
-  // Aborted, not abandoned half-merged: no conflict markers, nothing staged.
   assert.equal(isWorkingTreeClean(await client.status()), true);
-  // Trimmed: `core.autocrlf` rewrites the line ending on checkout under Windows.
   assert.equal((await readFile(join(root, "README.md"), "utf8")).trim(), "branch");
 });
 
@@ -248,9 +242,7 @@ test("summarizing source files separates code from everything a project is merel
     "README.md", "LICENSE", "package.json", ".gitignore", "docs/design.md", "data/rows.csv",
     "src/a.ts", "src/b.ts", "src/c.tsx", "scripts/run.py", "Makefile", "src/no-extension.",
   ]);
-  // A README, a licence, and a manifest describe a project without being one.
   assert.equal(summary.sourceFileCount, 4);
-  // Most files first, so the label reads as the project's language.
   assert.deepEqual(summary.languages, ["ts", "py", "tsx"]);
   assert.deepEqual(summarizeSourceFiles(["README.md"]), { sourceFileCount: 0, languages: [] });
 });
@@ -259,7 +251,6 @@ test("the codebase survey sees uncommitted work, ignores gitignored trees, and c
   const root = await repository();
   const client = new ProcessGitClient(root);
 
-  // A README and one commit: the repository exists, the project does not.
   const bare = await client.codebase();
   assert.equal(bare.sourceFileCount, 0);
   assert.equal(bare.commitCount, 1);
@@ -267,7 +258,6 @@ test("the codebase survey sees uncommitted work, ignores gitignored trees, and c
   await writeFile(join(root, ".gitignore"), "vendor/\n");
   await mkdir(join(root, "vendor"), { recursive: true });
   await writeFile(join(root, "vendor/huge.ts"), "export const vendored = 1;\n");
-  // Never committed, which is exactly what a project's first hours look like.
   await writeFile(join(root, "app.ts"), "export const a = 1;\n");
 
   const survey = await client.codebase();
@@ -291,11 +281,7 @@ test("the git boundary creates, lists, and removes a checkout beside the reposit
   await client.addWorktree(checkout, "run/test", "main");
   const listed = await client.worktrees();
   assert.equal(listed.length, 2, JSON.stringify(listed));
-  // Git prints its own spelling of the path, so a caller compares resolved
-  // paths rather than strings; what matters here is the branch it reports.
   assert.equal(listed.some((worktree) => worktree.branch === "run/test"), true, JSON.stringify(listed));
-  // The branch is real and the checkout works on its own: a client bound there
-  // sees it as the current branch while the repository stays on main.
   assert.equal(await client.branchExists("run/test"), true);
   assert.equal(await new ProcessGitClient(checkout).currentBranch(), "run/test");
   assert.equal(await client.currentBranch(), "main");
@@ -338,8 +324,6 @@ test("full SHAs answer for local and remote refs, and for neither when absent", 
   const client = new ProcessGitClient(root);
 
   const head = await client.branchSha("main");
-  // Full rather than abbreviated: recovery compares against a value recorded
-  // hours earlier, and an abbreviation that was unambiguous then need not stay so.
   assert.match(head ?? "", /^[0-9a-f]{40}$/);
   assert.equal(head, await client.headSha(false));
   assert.notEqual(head, await client.headSha());
@@ -347,7 +331,6 @@ test("full SHAs answer for local and remote refs, and for neither when absent", 
   assert.equal(await client.branchSha("issue/nothing"), undefined);
   assert.equal(await client.remoteBranchSha("main"), undefined, "nothing has been pushed anywhere");
 
-  // A bare remote makes `origin/main` real without a network.
   const remote = await mkdtemp(join(tmpdir(), "aboard-git-remote-"));
   await run("git", ["init", "--bare", "--initial-branch", "main"], { cwd: remote, windowsHide: true });
   await git("remote", "add", "origin", remote);
@@ -383,7 +366,6 @@ test("a commit is recognisable again by its exact parent, message, and tree", as
   await writeFile(join(root, "src.ts"), "export const a = 1;\n");
   await client.add();
   const treeSha = await client.stagedTreeSha();
-  // A subject with the punctuation an issue title routinely carries.
   await client.commit("Add retry backoff: 2x, with jitter", "Addresses #34.");
 
   const details = await client.commitDetails("main");
@@ -407,14 +389,10 @@ test("branch deletion is refused unless the ref still points where the run left 
   const recorded = await client.branchSha("issue/34-one");
   await git("checkout", "main");
 
-  // A ref that moved is no longer a branch this run can prove it created.
   assert.equal(await client.deleteBranchAt("issue/34-one", "0".repeat(40)), false);
   assert.equal(await client.branchExists("issue/34-one"), true);
-  // Absent entirely is the same answer, not a crash.
   assert.equal(await client.deleteBranchAt("issue/never-existed", "0".repeat(40)), false);
 
-  // The SHA check, not git's merge heuristic, is what makes this safe: the
-  // branch is unmerged, and deleting it is exactly what the user asked for.
   assert.equal(await client.deleteBranchAt("issue/34-one", recorded!), true);
   assert.equal(await client.branchExists("issue/34-one"), false);
 });
@@ -463,7 +441,6 @@ test("existingBranches answers local and remote membership in one read", async (
   assert.deepEqual([...found.local].sort(), ["issue/34-local-only", "issue/35-both"]);
   assert.deepEqual([...found.remote].sort(), ["issue/35-both", "issue/36-remote-only"]);
 
-  // An empty ask never reaches git.
   assert.deepEqual(await client.existingBranches([]), { local: new Set(), remote: new Set() });
 });
 
@@ -493,7 +470,6 @@ test("the caching git client coalesces fetches and lets a fresh read through", a
 
 test("the caching git client shares one in-flight fetch across overlapping callers", async () => {
   let fetches = 0;
-  // The fetch the test controls; reassigned each time the inner client is hit.
   let settle: () => void = () => undefined;
   const inner = {
     fetch: () => {
@@ -503,7 +479,6 @@ test("the caching git client shares one in-flight fetch across overlapping calle
   } as unknown as GitClient;
   const client = new CachingGitClient(inner, 5_000);
 
-  // Three callers before the first fetch settles: they join one remote read.
   const joined = Promise.all([client.fetch(), client.fetch(), client.fetch()]);
   assert.equal(fetches, 1, "overlapping fetches start one remote read");
   settle();

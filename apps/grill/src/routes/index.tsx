@@ -100,11 +100,9 @@ function requestedSession(): string | null {
   return new URLSearchParams(window.location.search).get("session");
 }
 
-/** A two-second in-place checkmark, shared by every action that confirms without a message. */
 function useConfirmation(): [boolean, () => void] {
   const [confirmed, setConfirmed] = useState(false);
   const timer = useRef<number>(undefined);
-  // The timer has to outlive re-renders, so only unmounting cancels it.
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const confirm = useCallback(() => {
     setConfirmed(true);
@@ -114,7 +112,6 @@ function useConfirmation(): [boolean, () => void] {
   return [confirmed, confirm];
 }
 
-/** Resolves once the answer relay confirms receipt by the bound provider session. */
 async function awaitDelivery(id: string): Promise<void> {
   const deadline = Date.now() + 45_000;
   for (;;) {
@@ -130,10 +127,8 @@ async function awaitDelivery(id: string): Promise<void> {
   }
 }
 
-/** Start the clipboard write during the user gesture, including on Safari. */
 function copyText(text: string): Promise<void> {
   const copy = navigator.clipboard.writeText(text);
-  // Browser clipboard errors are long and technical, such as Safari's NotAllowedError.
   return copy.catch(() => {
     throw new Error("Copy failed. Try again.");
   });
@@ -178,7 +173,6 @@ function SessionIdBadge({ sessionId, onError }: { sessionId: string; onError: (m
   );
 }
 
-/** A labelled icon stands alone for its provider; an unlabelled one decorates a title that already names it. */
 function ProviderIcon({ provider, labelled = false }: { provider: string; labelled?: boolean }) {
   const known = PROVIDERS[provider];
   if (!known) return labelled ? <span className="provider-tag">{provider}</span> : null;
@@ -316,7 +310,6 @@ function GrillBoard() {
   const [railOpen, setRailOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState("");
-  // Each question card reports its own save progress; the page shows them as one badge.
   const [saveStates, setSaveStates] = useState<ReadonlyMap<string, SaveState>>(new Map());
   const shortcuts = useShortcuts();
   const cache = useRef(new Map<string, Round>());
@@ -324,9 +317,7 @@ function GrillBoard() {
   const activeRound = useRef<HTMLDivElement>(null);
   const roundElements = useRef(new Map<string, HTMLDivElement>());
   const scrolledActiveRound = useRef<{ session: string; roundId: string | null } | null>(null);
-  // Answer saves bump the generation when they start and finish, so polls can detect answers read before them.
   const writes = useRef({ pending: 0, generation: 0 });
-  // Identity changes immediately on navigation, before an old request can publish its result.
   const selection = useRef({ key: selected });
   const loadingSelection = useRef<typeof selection.current | null>(null);
   const loadedSelection = useRef<typeof selection.current | null>(null);
@@ -388,14 +379,12 @@ function GrillBoard() {
       if (!isCurrent()) return false;
       const generation = writes.current.generation;
       const loaded: Round[] = [];
-      // Superseded rounds are frozen, so only refetch the round that can still change.
       for (const summary of next.rounds) {
         const cached = cache.current.get(summary.id);
         if (cached && summary.status === "superseded" && cached.status === "superseded") {
           loaded.push(cached);
           continue;
         }
-        // Authored content is immutable even while answers and delivery state change.
         const { round } = await api<{ round: Round }>(`rounds/${summary.id}`, {
           headers: cached ? { "X-Grill-Content": "cached" } : {},
         });
@@ -405,7 +394,6 @@ function GrillBoard() {
         loaded.push(merged);
       }
       if (!isCurrent()) return false;
-      // Publish the detail and its questions together, only for the current selection.
       setDetail(next);
       const overlapped = writes.current.pending > 0 || writes.current.generation !== generation;
       setRounds((rounds) =>
@@ -442,7 +430,6 @@ function GrillBoard() {
         if (!live || document.hidden) return;
         const previous = revision.current;
         const changed = !previous || next.content !== previous.content || next.presence !== previous.presence;
-        // A failed navigation must retry even when the database has not changed.
         if (changed || (selection.current.key && loadedSelection.current !== selection.current)) {
           const listed = !changed || (await loadSessions());
           if (!live || document.hidden) return;
@@ -462,7 +449,6 @@ function GrillBoard() {
         failures += 1;
       } finally {
         checking = false;
-        // One constant-size database response per two seconds; no reads while hidden.
         if (live && !document.hidden)
           timer = window.setTimeout(() => void poll(), Math.min(30_000, 2_000 * 2 ** failures));
       }
@@ -563,8 +549,6 @@ function GrillBoard() {
       }
       const scroll = matchesShortcut(event, "scrollUp") ? -1 : matchesShortcut(event, "scrollDown") ? 1 : 0;
       if (scroll) {
-        // The board scrolls inside the page element, so native arrow keys either miss it or
-        // move a focused radio group; the page scrolls whatever holds focus instead.
         event.preventDefault();
         page.current?.scrollBy({ top: scroll * ARROW_SCROLL_STEP, behavior: "instant" });
         return;
@@ -631,7 +615,6 @@ function GrillBoard() {
             method: "DELETE",
           },
         );
-        // A list fetched before the delete must not restore the deleted session afterward.
         sessionListRequest.current += 1;
         const remaining = sessionList.current.filter((item) => item.id !== session.id);
         sessionList.current = remaining;
@@ -691,7 +674,6 @@ function GrillBoard() {
     });
   }, []);
 
-  // The board's error banner is not on screen yet, so a failed first load reports here instead.
   if (authorized === null)
     return (
       <div className="center" role={error ? "alert" : undefined}>
@@ -718,7 +700,6 @@ function GrillBoard() {
   const activeSessions = sessions.filter((session) => !session.finished_at);
   const finishedSessions = sessions.filter((session) => Boolean(session.finished_at));
   const orderedRounds = [...rounds].sort((left, right) => left.number - right.number);
-  // One divider marks where frozen history ends and the current round begins.
   const currentRoundStart = orderedRounds.findIndex((item) => item.status === "active");
   return (
     <>
@@ -1051,7 +1032,6 @@ function DeleteSessionModal({
   );
 }
 
-/** A confirmation card: Cancel takes focus, Escape cancels, and a failed confirm keeps the card open with its error. */
 function ConfirmModal({
   title,
   cancelLabel,
@@ -1062,7 +1042,6 @@ function ConfirmModal({
   children,
 }: {
   title: string;
-  /** Names what the scrim cancels, for assistive technology. */
   cancelLabel: string;
   confirmLabel?: string;
   tone?: "danger" | "neutral";
@@ -1149,7 +1128,6 @@ function CodeGate({ failure, onSuccess }: { failure: string; onSuccess: () => Pr
     setMessage("");
     try {
       await api("access", { method: "POST", body: JSON.stringify({ code }) });
-      // The code was right even if the board then fails to load, so the digits stay for another try.
       await onSuccess();
     } catch (cause) {
       const failure = cause as ApiError;
@@ -1194,7 +1172,6 @@ function CodeGate({ failure, onSuccess }: { failure: string; onSuccess: () => Pr
           <div className={`gate__digits ${failed ? "is-error" : ""}`} onPaste={paste}>
             {digits.map((digit, index) => (
               <input
-                // The four fields are positional, so their index is their identity.
                 key={index}
                 ref={(element) => {
                   inputs.current[index] = element;
@@ -1224,19 +1201,15 @@ function CodeGate({ failure, onSuccess }: { failure: string; onSuccess: () => Pr
   );
 }
 
-/** Idle time after the last keystroke before a note saves, and how long continuous typing may defer it. */
 const NOTE_SAVE_DELAY = 800;
-// Matches the browser's own arrow-key scroll distance.
 const ARROW_SCROLL_STEP = 40;
 const NOTE_SAVE_MAX_WAIT = 4_000;
 
 type Draft = { selection: string; note: string };
 
-/** The draft as the server stores it, so local edits and server echoes compare equal. */
 function storedDraft(draft: Draft, noneLetter: string): Draft {
   const note = draft.note.trim() ? draft.note : "";
   const option = draft.selection !== noneLetter ? draft.selection : "";
-  // An empty answer is deleted, and a note without an option is stored as "None of these".
   if (!option && !note) return { selection: "", note: "" };
   return { selection: option || noneLetter, note };
 }
@@ -1265,7 +1238,6 @@ function Questionnaire({
   const [diagramFailure, setDiagramFailure] = useState("");
   const flushers = useRef(new Map<string, () => Promise<boolean>>());
   const diagramStore = useMemo(() => new DiagramSceneStore(round.id, api), [round.id]);
-  // Notes shares the same draft lifecycle, but stays outside the published questions.
   const questions = useMemo(
     () => [
       ...round.payload.questions,
@@ -1280,7 +1252,6 @@ function Questionnaire({
 
   const answerFor = (id: string) => round.answers.find((answer) => answer.question_id === id);
   const answeredCount = round.answers.filter((answer) => answer.state === "queued").length;
-  // An active round's newest edit may still be saving, so its review stays available and saves first.
   const canReview = !readOnly || answeredCount > 0;
 
   const registerFlush = useCallback((id: string, flush: () => Promise<boolean>) => {
@@ -1293,7 +1264,6 @@ function Questionnaire({
   const reviewPrompt = useCallback(async () => {
     setReviewing(true);
     try {
-      // The server compiles the preview, so every pending edit must land before it is requested.
       const saved = await Promise.all(questions.map((question) => flushers.current.get(question.id)?.() ?? true));
       const failed = saved.indexOf(false);
       if (failed >= 0) {
@@ -1323,7 +1293,6 @@ function Questionnaire({
     }
   }, [onReview, questions, diagramStore, readOnly, round.payload.questions]);
 
-  // A new question starts reading from the top of the round, as on page load.
   const showQuestion = useCallback(
     (index: number) => {
       setActive(index);
@@ -1451,7 +1420,6 @@ function QuestionCard({
   onReview: () => Promise<void>;
 }) {
   const isNotes = question.id === NOTES_ID;
-  // "None of these" takes the letter after the last option; it is stored as no selected option.
   const noneLetter = String.fromCharCode(
     Math.max(64, ...question.options.map((option) => option.letter.toUpperCase().charCodeAt(0))) + 1,
   );
@@ -1467,17 +1435,14 @@ function QuestionCard({
   const shortcuts = useShortcuts();
   const noteField = useRef<HTMLTextAreaElement>(null);
   const options = useRef<HTMLDivElement>(null);
-  // Timers, page-hide listeners, and unmounting read these refs so they always save the newest edit.
   const latest = useRef<Draft>({ selection: serverSelection, note: serverNote });
   const synced = useRef(draftKey(latest.current));
   const inFlight = useRef(false);
   const queue = useRef(Promise.resolve(true));
   const timer = useRef<number>(undefined);
   const typingTimer = useRef<number>(undefined);
-  // A save made mid-typing stays silent, so the pause after it still owes a confirmation.
   const unconfirmed = useRef(false);
 
-  // A note without an option is answered as "None of these", so that radio shows it.
   const shownSelection = storedDraft({ selection, note }, noneLetter).selection || selection;
   const saveState = readOnly || failure ? null : saving ? "saving" : saved ? "saved" : null;
   const saveKey = `${round.id}:${question.id}`;
@@ -1487,7 +1452,6 @@ function QuestionCard({
     return () => onSaveState(saveKey, null);
   }, [onSaveState, saveKey, saveState]);
 
-  // Another device's change replaces the fields only when this card has nothing unsaved of its own.
   useEffect(() => {
     const key = draftKey({ selection: serverSelection, note: serverNote });
     if (key === synced.current || inFlight.current || draftKey(latest.current) !== synced.current) return;
@@ -1542,11 +1506,9 @@ function QuestionCard({
 
   const flush = useCallback(
     (keepalive = false, quiet = false) => {
-      // A quiet save leaves the pending pause in place, so its confirmation still arrives.
       if (!quiet) window.clearTimeout(timer.current);
       window.clearTimeout(typingTimer.current);
       typingTimer.current = undefined;
-      // Saves run one at a time, so a slow response can never land after a newer edit.
       const run = queue.current.then(() => sendLatest(keepalive, quiet));
       queue.current = run;
       return run;
@@ -1565,7 +1527,6 @@ function QuestionCard({
       }
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), delay);
-      // Continuous typing still saves every few seconds, silently, instead of waiting for a pause.
       typingTimer.current ??= window.setTimeout(() => void flush(false, true), NOTE_SAVE_MAX_WAIT);
     },
     [flush, noneLetter],
@@ -1578,14 +1539,12 @@ function QuestionCard({
 
   useEffect(() => registerFlush(question.id, flush), [flush, question.id, registerFlush]);
 
-  // Leaving the question saves at once instead of waiting out the typing delay.
   useEffect(() => {
     if (hidden) void flush();
   }, [flush, hidden]);
 
   useEffect(() => {
     if (readOnly) return;
-    // keepalive lets the final save outlive a closing tab or a switch to another session.
     const hide = () => {
       if (document.visibilityState === "hidden") void flush(true);
     };
@@ -1696,7 +1655,7 @@ function QuestionCard({
             />
           </div>
           <div className="question__foot">
-            {/* Progress shows in the page's save badge; only a failure, which needs this card's Retry, stays here. */}
+            {}
             {!readOnly && failure ? (
               <span className="save-status is-error" role="alert">
                 {failure}
@@ -1735,7 +1694,6 @@ function QuestionCard({
 
 let highlighter: Promise<HLJSApi> | undefined;
 
-/** highlight.js loads only once an explanation shows code, with shells the common bundle lacks. */
 function loadHighlighter(): Promise<HLJSApi> {
   highlighter ??= Promise.all([
     import("highlight.js/lib/common"),
@@ -1749,21 +1707,18 @@ function loadHighlighter(): Promise<HLJSApi> {
   return highlighter;
 }
 
-// Below this relevance, a guessed language is usually wrong, such as an ASCII tree read as CSS.
 const MIN_AUTO_RELEVANCE = 3;
 const highlightedText = new WeakMap<Element, string>();
 
 function highlightCode(hljs: HLJSApi, root: HTMLElement) {
   for (const block of root.querySelectorAll<HTMLElement>("pre > code")) {
     const text = block.textContent ?? "";
-    // Unchanged output is skipped, and markup the agent wrote itself is kept.
     if (highlightedText.get(block) === text || block.children.length) continue;
     const classes = `${block.className} ${block.parentElement?.className ?? ""}`;
     if (/\bnohighlight\b/u.test(classes)) continue;
     const language = /\blang(?:uage)?-([\w+#-]+)/u.exec(classes)?.[1];
     let html: string;
     if (language) {
-      // A named language highlight.js does not know, such as "text", stays plain.
       if (!hljs.getLanguage(language)) continue;
       html = hljs.highlight(text, { language, ignoreIllegals: true }).value;
     } else {
@@ -1777,7 +1732,6 @@ function highlightCode(hljs: HLJSApi, root: HTMLElement) {
   }
 }
 
-// Agents often omit .table-wrap, so every table gets its own horizontal scroller on narrow screens.
 function wrapTables(root: HTMLElement) {
   for (const table of root.querySelectorAll("table")) {
     if (table.parentElement?.classList.contains("table-wrap")) continue;
@@ -1802,8 +1756,6 @@ function Explanation({
   const [targets, setTargets] = useState<DiagramTarget[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  // React 19 rewrites innerHTML whenever this object's identity changes, which would reset open
-  // <details>, dropdowns, and init_js listeners on every poll; only new HTML may replace the DOM.
   const html = useMemo(() => ({ __html: question.explanation_html }), [question.explanation_html]);
   useEffect(() => {
     const element = root.current;
@@ -1832,7 +1784,6 @@ function Explanation({
           ];
           if (!sources.some((source) => source?.startsWith("/api/v1/assets/")) || Date.now() - lastRetry < 30_000)
             return;
-          // An old tab may hold an expired Storage redirect. Reload the stable authenticated asset URL.
           lastRetry = Date.now();
           const position = video.currentTime;
           const resume = !video.paused;
@@ -1855,7 +1806,6 @@ function Explanation({
         void loadHighlighter().then((hljs) => live && highlightCode(hljs, element));
     };
     refresh();
-    // New HTML and init_js can replace or add tables and code samples later, so those are handled too.
     const observer = new MutationObserver(refresh);
     observer.observe(element, { childList: true, subtree: true, characterData: true });
     return () => {
@@ -1919,7 +1869,6 @@ function PromptModal({
   const [message, setMessage] = useState("");
   const shortcuts = useShortcuts();
   const readOnly = round.status !== "active";
-  // Only a confirmed delivery counts: retrying after a failed send needs no warning.
   const alreadySent = round.prompt_snapshots.some((item) =>
     item.grill_deliveries.some((delivery) => delivery.status === "submitted-to-terminal"),
   );
@@ -1941,7 +1890,6 @@ function PromptModal({
       if (reason === "copy") {
         try {
           const recorded = readOnly ? Promise.resolve({ prompt }) : record();
-          // Start clipboard permission within the gesture; Safari awaits the snapshot Blob.
           if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
             await navigator.clipboard.write([
               new ClipboardItem({
@@ -1980,7 +1928,6 @@ function PromptModal({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      // This listener registers before the warning's, so it must stand down or Escape would close both.
       if (ignoresShortcuts(event) || confirmingResend) return;
       if (matchesShortcut(event, "closeOverlay")) {
         event.preventDefault();
@@ -2081,7 +2028,6 @@ function PromptModal({
           tone="neutral"
           onCancel={() => setConfirmingResend(false)}
           onConfirm={async () => {
-            // The send reports its own progress on the button, so the warning closes first.
             setConfirmingResend(false);
             void snapshot("aboard");
           }}

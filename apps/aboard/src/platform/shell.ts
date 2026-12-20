@@ -4,8 +4,6 @@ export const SHELL_KINDS = ["powershell", "git-bash", "cmd"] as const;
 export type ShellKind = (typeof SHELL_KINDS)[number];
 
 const ARGUMENT_HAZARDS: Readonly<Record<ShellKind, RegExp>> = {
-  // PowerShell's outer single-quoted argument safely carries double quotes;
-  // Codex hook overrides need those quotes inside their TOML value.
   powershell: /[\r\n]/,
   "git-bash": /[\r\n]/,
   cmd: /[\r\n"%!^&|<>]/,
@@ -20,7 +18,6 @@ export class ShellQuotingError extends Error {
   }
 }
 
-/** True when `value` can be passed as a single command-line argument. */
 export function canQuoteArgument(shell: ShellKind, value: string): boolean {
   return !ARGUMENT_HAZARDS[shell].test(value);
 }
@@ -62,7 +59,6 @@ export function buildCommandLine(
   args: readonly string[],
 ): string {
   const quoted = [...command, ...args].map((value) => quoteArgument(shell, value));
-  // PowerShell needs the call operator to run a quoted path.
   const parts = shell === "powershell" ? ["&", ...quoted] : quoted;
   return parts.join(" ");
 }

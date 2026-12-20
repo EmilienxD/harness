@@ -9,7 +9,6 @@ export function toolLabel(tool: ToolInfo, active: Set<string>): string {
   return `${tool.name} (${callableLater ? "differed" : "not active"})`;
 }
 
-/** Apply the current Pi theme at render time; persisted reports remain plain text. */
 export function colorizeReport(text: string, theme: Pick<Theme, "fg" | "bold">): string {
   const inline = (line: string) => line.replace(/`([^`\n]+)`/g,
     (_match, code: string) => theme.fg("mdCode", code));

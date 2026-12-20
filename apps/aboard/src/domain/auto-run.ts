@@ -16,7 +16,6 @@ export type AutoRunPhase = (typeof AUTO_RUN_PHASES)[number];
 
 export type IssueDisposition = "afk" | "hitl";
 
-/** Branches in this namespace are automation artifacts, never run targets. */
 export const RUN_OWNED_BRANCH_PREFIXES = ["issue/", "abd/"] as const;
 
 export function isAboardBranch(branch: string): boolean {
@@ -35,11 +34,6 @@ export function unpublishedTargetWarning(base: string, count: number): string {
 export const MERGE_STRATEGIES = ["squash", "merge", "rebase"] as const;
 export type MergeStrategy = (typeof MERGE_STRATEGIES)[number];
 
-/**
- * Relation levels preloaded around each requested issue. `0` is the requested
- * issues alone; `1` adds their direct parents, sub-issues, and references; each
- * further level continues the traversal by one more hop.
- */
 export const DEFAULT_ISSUE_CONTEXT_DEPTH = 1;
 export const MAX_ISSUE_CONTEXT_DEPTH = 10;
 
@@ -49,7 +43,6 @@ export type AutoRunBranchMode = (typeof AUTO_RUN_BRANCH_MODES)[number];
 export interface WorktreeSettings {
   readonly enabled: boolean;
   readonly root: string;
-  /** Keep the checkout after a run that would otherwise remove it. */
   readonly keep: boolean;
   readonly setupTimeoutSeconds: number;
 }
@@ -60,11 +53,8 @@ export type DiscardBehavior = (typeof DISCARD_BEHAVIORS)[number];
 export interface AutoRunSettings {
   readonly branchMode?: AutoRunBranchMode;
   readonly review: boolean;
-  /** Whether a read-only explore worker prepares fresh context for each fresh address. */
   readonly exploreBeforeAddress: boolean;
-  /** How many relation levels of issue context are preloaded around each issue. */
   readonly issueContextDepth: number;
-  /** Persistent user-authored note added to every auto-run agent prompt. */
   readonly permanentPrompt: string;
   readonly discardBehavior: DiscardBehavior;
   readonly mergeStrategy: MergeStrategy;
@@ -77,7 +67,6 @@ export interface PlannedIssue {
   readonly title: string;
   readonly disposition: IssueDisposition;
   readonly branch: string;
-  /** Whether the issue carries `[AI]-chrome`. */
   readonly chrome?: true;
   readonly difficulty?: IssueDifficulty;
 }
@@ -98,28 +87,18 @@ export type AutoRunDryRunResult =
       readonly inspected: true;
       readonly ready: boolean;
       readonly blockers: readonly string[];
-      /** Important facts the user should review which do not prevent a start. */
       readonly warnings: readonly string[];
-      /**
-       * Why the plan is empty, when it is. An empty queue is the ordinary state
-       * of a project with nothing labelled, not a problem to fix, so it is kept
-       * apart from the blockers that actually prevent a start.
-       */
       readonly emptyReason: string | undefined;
       readonly reviewMode: boolean;
       readonly exploresBeforeAddress: boolean;
       readonly branchMode?: AutoRunBranchMode;
-      /** Persistent configured note that would be added to every auto agent. */
       readonly permanentPrompt?: string;
-      /** User-authored guidance that would be appended to every auto agent. */
       readonly additionalGuideline?: string;
       readonly isolatedWorkspace: boolean;
       readonly keepsWorkspace: boolean;
       readonly sessionBranch: "abd/<date>";
       readonly sessionBase: string;
-      /** Full local target tip inspected for this forecast. */
       readonly targetHeadSha: string;
-      /** Commits on the local target which origin does not yet contain. */
       readonly unpublishedTargetCommits: number;
       readonly mergesItsOwnPullRequest: boolean;
       readonly issues: readonly PlannedIssue[];
@@ -127,21 +106,17 @@ export type AutoRunDryRunResult =
       readonly dependencyCycles: readonly (readonly number[])[];
     };
 
-/** Everything the engine observed about the repository for the current issue. */
 export interface RepositoryFacts {
   readonly currentBranch: string | undefined;
   readonly branchExists: boolean;
   readonly workingTreeDirty: boolean;
-  /** Paths reported dirty, used to name them in a refusal or a notification. */
   readonly dirtyPaths: readonly string[];
   readonly hasCommit: boolean;
   readonly awaitingCommit?: boolean;
-  /** A HITL implementation checkpoint is exposed and its review still needs to run or continue. */
   readonly hitlReviewPending?: boolean;
   readonly implementationSha?: string;
   readonly commitPushed: boolean;
   readonly pullRequest: PullRequestFacts | undefined;
-  /** Whether a review has already run against the open pull request. */
   readonly reviewed: boolean;
   readonly issueClosed: boolean;
 }
@@ -244,11 +219,6 @@ export function branchName(issueNumber: number, title: string): string {
   return `issue/${issueNumber}-${slugify(title)}`;
 }
 
-/**
- * The run branch is named like a person's dated work branch, so nothing a
- * worker sees marks the checkout as an automated loop. A second run on the
- * same local day takes `-2`, then `-3`, and so on.
- */
 export function sessionBranchName(date: Date, sequence = 1): string {
   const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
   return `abd/${day}${sequence > 1 ? `-${sequence}` : ""}`;
@@ -265,13 +235,10 @@ export function slugify(title: string): string {
   if (normalized.length <= SLUG_MAX_CHARS) return normalized;
   const cut = normalized.slice(0, SLUG_MAX_CHARS + 1);
   const boundary = cut.lastIndexOf("-");
-  // Without a boundary the first word alone already exceeds the budget; a hard
-  // cut is then the only option that keeps the name bounded.
   const truncated = boundary > 0 ? cut.slice(0, boundary) : normalized.slice(0, SLUG_MAX_CHARS);
   return truncated.replace(/-+$/u, "") || "issue";
 }
 
-/** Commit subjects stay bounded so `git log --oneline` remains readable. */
 export const COMMIT_SUBJECT_MAX_CHARS = 72;
 
 export function commitSubject(title: string): string {
@@ -279,25 +246,14 @@ export function commitSubject(title: string): string {
   return trimmed.length <= COMMIT_SUBJECT_MAX_CHARS ? trimmed : `${trimmed.slice(0, COMMIT_SUBJECT_MAX_CHARS - 1).trimEnd()}…`;
 }
 
-/** The two commit-signaling Harness worker skills, named as the user invokes them. */
 export type WorkerRole = "address-this" | "review-this";
 
-/**
- * What the run's checkout looked like immediately after a worker exited. It is
- * repository state only: no part of the worker's final response is inspected,
- * so a worker needs no machine-readable completion markup.
- */
 export interface WorkerRepositoryState {
-  /** The tip aboard recorded before launching the worker. */
   readonly startingSha: string;
   readonly headSha: string;
-  /** Paths still dirty: staged, unstaged, or untracked alike. */
   readonly dirtyPaths: readonly string[];
-  /** Whether the starting commit is still reachable from `headSha`. */
   readonly descendsFromStart: boolean;
-  /** Commits reachable from `headSha` but not from `startingSha`. */
   readonly newCommitCount: number;
-  /** Whether the sole descendant commit changes the tree at the acceptance boundary. */
   readonly commitIsNonEmpty?: boolean;
 }
 
@@ -305,7 +261,6 @@ export type WorkerOutcome =
   | { readonly kind: "committed"; readonly sha: string }
   | { readonly kind: "rejected"; readonly reason: string; readonly recoverable?: true };
 
-/** User acceptance is exactly one non-empty clean commit on the recorded checkout. */
 export function classifyHitlCommit(
   state: WorkerRepositoryState,
   currentBranch: string | undefined,
@@ -326,10 +281,7 @@ export function classifyHitlCommit(
   return { kind: "committed", sha: state.headSha };
 }
 
-/** Decides a worker's success from process-independent repository state alone. */
 export function classifyWorkerResult(role: WorkerRole, state: WorkerRepositoryState): WorkerOutcome {
-  // A commit followed by more uncommitted edits is unsuccessful, so the dirty
-  // check comes first and applies whether or not a commit was also created.
   if (state.dirtyPaths.length > 0) {
     return {
       kind: "rejected",
@@ -356,7 +308,6 @@ export function pullRequestBody(summary: string, issueNumber: number): string {
   return bounded.length === 0 ? `Closes #${issueNumber}` : `${bounded}\n\nCloses #${issueNumber}`;
 }
 
-/** One issue whose pull request merged into the session branch. */
 export interface LandedIssue {
   readonly number: number;
   readonly title: string;
@@ -424,20 +375,16 @@ export function explorationCommentBody(input: {
   return issueCommentBody(body) ?? body;
 }
 
-/** A candidate issue as GitHub reports it, before selection filters it. */
 export interface CandidateIssue {
   readonly number: number;
   readonly title: string;
   readonly labels: readonly string[];
   readonly state: "open" | "closed";
   readonly openBlockedByNumbers: readonly number[];
-  /** Native blockers, sub-issues, and issue-body references used for ordering. */
   readonly dependencyNumbers: readonly number[];
-  /** Creation time, which breaks ties between dependency-ready issues. */
   readonly createdAt: string;
 }
 
-/** Notification lines. Kept terse on purpose; they are read in bulk. */
 export const autoRunMessage = {
   started: (afk: number, hitl: number, review: boolean): string =>
     `auto-run: started; ${afk + hitl} issue${afk + hitl === 1 ? "" : "s"} queued (${afk} afk, ${hitl} hitl), review ${review ? "on" : "off"}.`,
@@ -461,8 +408,6 @@ export const autoRunMessage = {
   baseNotOnRemote: (base: string): string =>
     `auto-run: ${base} is not on origin, so the run cannot open its pull request against it. Push ${base} before the run ends, or open the pull request yourself afterwards.`,
   merged: (issue: number, branch: string): string => `auto-run: issue #${issue} merged into ${branch}.`,
-  // Said out loud because it is aboard's own doing, and because a reader who
-  // knows GitHub's rule would otherwise wonder what closed the issue.
   closed: (issue: number): string =>
     `auto-run: issue #${issue} closed by aboard; a merge outside the default branch does not close its issue.`,
   notClosed: (issue: number, reason: string): string =>

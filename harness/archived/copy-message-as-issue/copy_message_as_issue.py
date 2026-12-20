@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Publish the latest completed assistant response as a GitHub issue."""
 from __future__ import annotations
 
 import hashlib
@@ -69,7 +68,6 @@ def _remove_empty_cache_directory(payload: dict) -> None:
 
 
 def sweep(payload: dict, now: float | None = None) -> None:
-    """Remove abandoned response caches after a bounded retention period."""
     cutoff = (time.time() if now is None else now) - CACHE_MAX_AGE_SECONDS
     try:
         directories = [
@@ -103,7 +101,6 @@ def sweep(payload: dict, now: float | None = None) -> None:
 
 
 def invalidate(payload: dict) -> None:
-    """Prevent a failed, interrupted, or new turn from exposing a stale response."""
     cache_path(payload).unlink(missing_ok=True)
     _remove_empty_cache_directory(payload)
 
@@ -125,7 +122,6 @@ def capture(payload: dict) -> None:
 
 
 def session_title(transcript_path: str, session_id: str) -> str:
-    """Read Claude's optional generated title without inferring one from prose."""
     title = ""
     try:
         with Path(transcript_path).open(encoding="utf-8", errors="replace") as stream:

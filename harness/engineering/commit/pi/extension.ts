@@ -9,9 +9,6 @@ const helper = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), "
 const mutations = new Set(["write", "edit", "bash", "powershell"]);
 const shells = new Set(["bash", "powershell"]);
 
-// Pi 1.2's native write/edit resolveToCwd semantics (utils/paths.ts). Native
-// definitions resolve both tools identically; canonical links are refused by
-// Python rather than accidentally attributing their destination.
 function nativePath(input: string, cwd: string): string {
   let value = input.replace(/[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, " ").replace(/^@/, "");
   if (process.platform === "win32") value = value.replace(/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i,
@@ -37,7 +34,6 @@ export default function (pi: any) {
   pi.on("session_start", reset);
   pi.on("session_tree", (_event: any, ctx: any) => {
     reset();
-    // Persist the selected leaf even when navigation creates no model message.
     append(ctx, [{ kind: "branch" }]);
   });
   pi.on("session_shutdown", () => controller.abort());
@@ -53,7 +49,6 @@ export default function (pi: any) {
       for (const other of pending.values()) if (state.shell || other.shell || key(state.path) === key(other.path)) {
         state.overlap = true; other.overlap = true;
       }
-      // Reserve before awaiting the snapshot: nested/concurrent events may run.
       pending.set(event.toolCallId, state);
       const result = await requestPython({ version: 1, operation: "snapshot", cwd: ctx.cwd,
         tool: state.tool, path: state.path, command: state.command }, lifecycle, helper);
@@ -79,7 +74,6 @@ export default function (pi: any) {
       if (!lifecycle.aborted) { unavailable = true; append(ctx, [{ kind: "uncertain", reason: "Tool attribution incomplete" }], event); }
     } finally { pending.delete(event.toolCallId); }
   });
-  // Denials bypass tool_result. Native execution-end still carries their ID.
   pi.on("tool_execution_end", (event: any) => pending.delete(event.toolCallId));
 
   const commit = async (args: string, ctx: any) => {

@@ -92,7 +92,6 @@ function TableOfContents({ article }: { article: ShellArticle }) {
 export function DocumentationShell({ article, navigation, activeTab, children }: { article: ShellArticle; navigation: NavTabData[]; activeTab: string; children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const searchQuery = useSearchQuery();
-  // A shared search URL opens the panel; clearing its field keeps the panel open.
   if (searchQuery && !searchOpen) setSearchOpen(true);
   const isSearchOpen = searchOpen || Boolean(searchQuery);
   const changeSearchOpen = useCallback((next: boolean) => {

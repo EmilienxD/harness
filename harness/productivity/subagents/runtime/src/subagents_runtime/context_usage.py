@@ -1,9 +1,3 @@
-"""Read native transcript usage for optional loop report telemetry.
-
-These are last-request measurements, not counts of pending messages/tool results.
-Codex percentages reproduce the 12,000-token baseline used by its TUI (0.155–0.156).
-No tokenizer or network request is needed.
-"""
 
 from __future__ import annotations
 
@@ -16,9 +10,6 @@ from typing import Literal
 Provider = Literal["claude", "chatgpt"]
 CapacitySource = Literal["transcript", "model", "override"]
 
-# Confirmed capacities for the model IDs sampled in this project. Add explicit
-# entries as models are validated; extended/custom provider windows use overrides.
-# Checked 2026-09-30: platform.claude.com/docs/en/{models/overview,build-with-claude/context-windows}, code.claude.com/docs/en/model-config.
 CLAUDE_CONTEXT_WINDOWS = {
     "claude-fable-5-2": 1_000_000,
     "claude-fable-5": 1_000_000,
@@ -50,14 +41,12 @@ class ContextUsage:
 
     @property
     def raw_used_percentage(self) -> float | None:
-        """Simple token count / capacity, before provider display adjustments."""
         if self.context_window is None:
             return None
         return 100 * self.used_tokens / self.context_window
 
     @property
     def used_percentage(self) -> float | None:
-        """TUI-equivalent percentage; None when maximum capacity is unknown."""
         window = self.context_window
         if window is None:
             return None
@@ -66,7 +55,6 @@ class ContextUsage:
         if window <= 12000:
             return 100.0
         remaining = max(0, window - 12000 - max(0, self.used_tokens - 12000))
-        # Rust rounds nonnegative halves up; Python round uses ties-to-even.
         return 100.0 - math.floor(min(100.0, 100 * remaining / (window - 12000)) + 0.5)
 
     @property
@@ -81,13 +69,6 @@ def read_context_usage(
     *,
     context_window: int | None = None,
 ) -> ContextUsage | None:
-    """Read native JSONL, not CLI stdout (whose usage can be cumulative).
-
-    A missing file or usage returns None, including after compaction until a new
-    request is measured. A caller-supplied positive capacity overrides metadata.
-    An incomplete final JSONL line is ignored while a provider is writing it;
-    other file errors and invalid complete JSON lines propagate.
-    """
     if provider not in {"claude", "chatgpt"}:
         raise ValueError(f"unsupported provider {provider!r}")
     if context_window is not None and (
@@ -150,8 +131,6 @@ def read_context_usage(
 def _claude_usage(records: list[dict], context_window: int | None) -> ContextUsage | None:
     main = [record for record in records if not record.get("isSidechain")]
     by_id = {record["uuid"]: record for record in main if isinstance(record.get("uuid"), str)}
-    # Native transcripts have a linked UUID chain. Detached branches and subagent
-    # requests must not replace usage from the active conversation.
     leaf = next((record for record in reversed(main) if isinstance(record.get("uuid"), str)), None)
     chain = []
     seen = set()
@@ -167,8 +146,6 @@ def _claude_usage(records: list[dict], context_window: int | None) -> ContextUsa
         message = record.get("message")
         if record.get("type") != "assistant" or not isinstance(message, dict):
             continue
-        # Local errors/command replies can be persisted as assistant messages with
-        # zero usage. They did not measure a model request and must not reset it.
         if message.get("model") == "<synthetic>":
             continue
         usage = message.get("usage")

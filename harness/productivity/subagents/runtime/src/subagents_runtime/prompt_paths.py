@@ -1,4 +1,3 @@
-"""Adapt inbox file references for providers without Claude's @ expansion."""
 
 from __future__ import annotations
 
@@ -13,11 +12,6 @@ FILE_REFERENCE = re.compile(
 
 
 def normalize_file_references(prompt: str, cwd: Path) -> str:
-    """Remove file-reference markers and use the host's path separators.
-
-    Keep surrounding quotes, Markdown, punctuation, and unrelated @ text.
-    Extensionless references are paths when they exist in the child's directory.
-    """
     def substitute(match: re.Match[str]) -> str:
         reference = match.group("reference")
         quoted = reference[0] in "\"'`"

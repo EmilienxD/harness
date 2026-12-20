@@ -1,5 +1,3 @@
-// node tests/unit/turn_timer_host.mjs <installed Pi package directory>
-// Real loader and session event dispatch; no provider requests or terminal rendering.
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

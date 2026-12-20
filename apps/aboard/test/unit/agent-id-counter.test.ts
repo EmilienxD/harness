@@ -17,7 +17,7 @@ test("agent ids are strictly monotonic and never repeated", () => {
 });
 
 test("agent ids pass the launch filename-safety contract", () => {
-  const pattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/; // mirrors AGENT_ID_PATTERN in launch.ts
+  const pattern = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
   const counter = WorkspaceAgentIdCounter.load(tempRoot());
   for (let index = 0; index < 25; index += 1) assert.match(counter.next(), pattern);
 });
@@ -51,9 +51,7 @@ test("a corrupt counter file bootstraps from the fleet ceiling rather than faili
 test("the fleet ceiling wins over a stale counter lower than live numeric ids", () => {
   const root = tempRoot();
   const first = WorkspaceAgentIdCounter.load(root);
-  first.next(); // persists value: 1
-  // An earlier activation of the same workspace got further (ids 1..5) before
-  // its counter file was lost; reseeding must not reuse 2..5.
+  first.next();
   const reseeded = WorkspaceAgentIdCounter.load(root, () => ["5"]);
   assert.equal(reseeded.next(), "6");
 });

@@ -41,7 +41,6 @@ export async function runPiSharedSkillsJourney(scope: "project" | "user") {
           const bytes = await readFile(join(destination, file), "utf8");
           const sourceBytes = await readFile(join(source, file), "utf8");
           assert.equal(hash(bytes), hash(sourceBytes), "Installer changed shared payload bytes");
-          // Skill instructions are checked as file bytes above, not matched in model prompts.
           if (file !== "SKILL.md") reads.push({ path: join(destination, file), bytes });
         }
         if (packageName === "websearch") {

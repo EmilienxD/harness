@@ -1,4 +1,3 @@
-"""Policy operations and receipt ownership for the shipped Pi path guards."""
 import importlib.util
 from pathlib import Path
 

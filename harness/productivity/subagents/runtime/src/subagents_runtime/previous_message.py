@@ -1,4 +1,3 @@
-"""Read the preceding assistant response from a provider's native transcript."""
 
 from __future__ import annotations
 
@@ -7,7 +6,7 @@ from pathlib import Path
 
 
 class PreviousMessageError(ValueError):
-    """The previous assistant response cannot be safely recovered."""
+    pass
 
 
 def _text(content: object, kind: str) -> str:
@@ -48,7 +47,6 @@ def read_previous_message(transcript_path: object, provider: str) -> str:
 def _claude_message(records: list[dict]) -> str:
     main = [record for record in records if not record.get("isSidechain")]
     by_id = {record["uuid"]: record for record in main if isinstance(record.get("uuid"), str)}
-    # Follow the active conversation, excluding detached branches and native subagents.
     leaf = next((record for record in reversed(main) if isinstance(record.get("uuid"), str)), None)
     chain = []
     seen = set()

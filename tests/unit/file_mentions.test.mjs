@@ -61,7 +61,6 @@ for (const source of ["interactive", "rpc", "extension"]) {
     f.end(result, "assistant");
     assert.equal(f.notifications.length, 1);
     assert.equal(f.display(result, "assistant"), result.text);
-    // No session cache: a later input gets fresh bytes.
     await writeFile(join(f.cwd, "one.txt"), "changed");
     assert.equal(blocks(await f.input("@one.txt"), "file")[0].content, "changed");
   });

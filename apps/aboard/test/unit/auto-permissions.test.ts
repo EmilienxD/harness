@@ -14,8 +14,6 @@ test("auto-run denies mutating git and GitHub commands without denying their rea
   assert.equal(AUTO_RUN_RESTRICTIONS.denySubagents, true);
   assert.equal(AUTO_RUN_RESTRICTIONS.denyWeb, true);
 
-  // Staging and committing are the completion signal, and these broad rules
-  // would also remove the read-only evidence workers need.
   for (const rule of [
     "git add*", "git commit*", "git *", "gh *", "gh issue *", "gh pr *",
     "git status*", "git diff*", "git log*", "gh issue view*", "gh issue list*",
@@ -24,7 +22,5 @@ test("auto-run denies mutating git and GitHub commands without denying their rea
     assert.ok(!AUTO_RUN_RESTRICTIONS.deniedCommands.includes(rule), rule);
   }
 
-  // `git commit-graph` writes to the object store and is not the completion
-  // signal, so allowing `git commit` must not have allowed it too.
   assert.ok(AUTO_RUN_RESTRICTIONS.deniedCommands.includes("git commit-graph*"));
 });

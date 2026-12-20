@@ -66,14 +66,12 @@ test("the command token opens the command endpoint and nothing else", async (con
   for (const path of ["/commands", "/commands/abc/show"]) {
     assert.deepEqual(await request(bridge.port, path, bridge.commandToken), { status: 200, body: { path } });
   }
-  // A discoverable credential must not reach the agent surface: no launches, no
   for (const path of ["/terminals", "/unknown", "/hook", "/sessions", "/commandsandmore"]) {
     const refused = await request(bridge.port, path, bridge.commandToken);
     assert.equal(refused.status, 403, path);
     assert.deepEqual(refused.body, { ok: false, error: { code: "forbidden", message: "This credential does not authorize this endpoint" } });
   }
   assert.equal(calls, 2, "a refused request never reaches the handler");
-  // The full token keeps reaching everything, including the command endpoint.
   assert.equal((await request(bridge.port, "/commands", bridge.token)).status, 200);
   assert.equal((await request(bridge.port, "/terminals", bridge.token)).status, 200);
 });

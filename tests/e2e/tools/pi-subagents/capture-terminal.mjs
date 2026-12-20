@@ -1,5 +1,3 @@
-// Stand-in for a visible terminal: hand the supervisor's launch specification to the journey,
-// which opens the child as a real Pi RPC session instead of a TUI it cannot drive headlessly.
 import { copyFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 

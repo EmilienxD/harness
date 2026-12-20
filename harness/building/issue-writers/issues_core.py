@@ -107,13 +107,9 @@ if sys.platform == "win32":
 else:
     import fcntl
 
-# Beside the other per-project Harness configuration (.harness/guards/ and
-# friends), so a project grows one dot-folder rather than one per tool.
 DRAFTS_DIR = Path(".harness/issue-drafts")
 GH_DEADLINE: ContextVar[float | None] = ContextVar("issues_gh_deadline", default=None)
 
-# Everything this tool remembers between runs lives here, never in the user's
-# repository. Mirrors the convention in src/harness_cli/receipts.py.
 STATE_DIR_VARIABLE = "HARNESS_STATE_DIR"
 CLAUDE_SESSION_VARIABLE = "HARNESS_ISSUES_CLAUDE_SESSION_ID"
 SESSION_VARIABLES = {
@@ -122,57 +118,39 @@ SESSION_VARIABLES = {
     "pi": "PI_SESSION_ID",
 }
 
-# A draft mid-publish. The rename is the entire crash-recovery mechanism.
 PUBLISHING_SUFFIX = ".publishing"
 
-# Drafts idle this long are deleted.
 SESSION_MAX_AGE = 7 * 24 * 3600
 
-# Keeps a huge batch well under the 10,000-character cap on additionalContext.
 MAX_NOTICE_ENTRIES = 50
 
-# GitHub applies the same character limit to issue bodies and comments.
 GITHUB_BODY_LIMIT = 65_536
 CHUNK_TARGET = 60_000
 
 FENCE_PATTERN = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
-# Provider skill invocations may appear at the start of a prompt or after
-# whitespace in a longer user message.
 PROMPT_PATTERN = re.compile(r"(?<!\S)[$@/]publish-issues?(?=\s|$)")
 DRAFT_PATTERN = re.compile(
     r"(?<!\S)[$@/](draft-issue|draft-issues|to-spec-draft-issue)(?=\s|$)"
 )
 
-# An issues session id: a Claude Code session id (a UUID), or the UUID a
-# ChatGPT thread id is mapped onto by the adapter.
 _SESSION_ID = (
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
     r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )
 SESSION_ID_PATTERN = re.compile(rf"^{_SESSION_ID}$")
 
-# A reference to another draft issue, written as plain text
-# "6b1f0c2e-5a3d-4c19-9f7b-2e8a1d0c4f55/0" - in a body ("Blocked by") or under
-# "## Parent". {i} is the target draft's filename index. Matching the full UUID
-# keeps the pattern unambiguous without needing wrappers like "{...}".
 REF_PATTERN = re.compile(
     r"\b([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
     r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(\d+)\b"
 )
 
-# The "## Parent" section (any heading level) and the reference forms allowed
-# as its first non-empty line.
 HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+\S")
 PARENT_HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+parent\s*$", re.IGNORECASE)
 PARENT_NUMBER_PATTERN = re.compile(r"^#?(\d+)$")
 PARENT_URL_PATTERN = re.compile(r"^<?https?://\S+?/issues/(\d+)/?>?$", re.IGNORECASE)
 PARENT_NONE_PATTERN = re.compile(r"^(none|n/a)\.?$", re.IGNORECASE)
 
-# The draft filename convention produced by the drafting skills:
-# "{session-id}.issue-{i}.md". "." separates the two fields because it is the
-# one character a UUID cannot contain - "-" appears inside the id itself.
-# Groups are named: positional order would be an easy thing to get wrong.
 FILENAME_PATTERN = re.compile(
     rf"^(?P<session>{_SESSION_ID})\.issue-(?P<index>\d+)\.md$"
 )
@@ -184,14 +162,8 @@ PUBLISHING_PATTERN = re.compile(
 
 
 def draft_name(session_id: str, index: int | str) -> str:
-    """The filename one draft of a session takes."""
     return f"{session_id}.issue-{index}.md"
 
-# The label declaration line every drafting skill produces - specs included:
-# "> " followed by a comma-separated list of label tokens in any order. A token
-# is one or more whitespace-separated words, each word carrying an optional
-# ":suffix" (the "difficulty:*" / "mode:*" form), so multi-word extra labels
-# like "good first issue" parse.
 _LABEL_WORD = r"[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9-]*)?"
 _LABEL_TOKEN = rf"{_LABEL_WORD}(?:\s+{_LABEL_WORD})*"
 LABEL_LINE_PATTERN = re.compile(
@@ -199,11 +171,6 @@ LABEL_LINE_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
-# Canonical labels this workflow depends on: (color, description). They carry
-# an "[AI]-" prefix so they can't collide with a repo's own labels. They are
-# created immediately before the run's first remote mutation if missing;
-# existing labels are left alone, so the user's own styling is never
-# overwritten.
 CANONICAL_LABELS = {
     "[AI]-routine-difficulty": (
         "0E8A16",
@@ -238,8 +205,6 @@ CANONICAL_LABELS = {
     "[AI]-spec": ("7057FF", "A spec synthesized from conversation."),
 }
 
-# The declaration line uses the tokens below; the labels actually created and
-# applied are the names above. Any other token is applied as-is.
 LABEL_ALIASES = {
     "difficulty:routine": "[AI]-routine-difficulty",
     "difficulty:basic": "[AI]-basic-difficulty",
@@ -252,22 +217,15 @@ LABEL_ALIASES = {
 }
 
 
-# The out-of-repo store
 
 
 def store_dir() -> Path:
-    """Where the publish lock and pending notices live, never in the repo."""
     configured = os.environ.get(STATE_DIR_VARIABLE)
     root = Path(configured).expanduser() if configured else Path.home() / ".harness"
     return root / "issues"
 
 
 def _repo_id(root: Path) -> str:
-    """A stable, filename-safe identity for one working tree.
-
-    A digest rather than a sanitized path: the full path is too long for a
-    filename on Windows, and two different repositories must never collide.
-    """
     try:
         resolved = Path(root).resolve()
     except OSError:
@@ -276,19 +234,15 @@ def _repo_id(root: Path) -> str:
 
 
 def lock_path(root: Path) -> Path:
-    """One publish lock per repository. Sessions publish disjoint batches, but
-    label creation and the stale sweep are shared, so publishing serializes."""
     return store_dir() / f"{_repo_id(root)}.lock"
 
 
 def notice_path(root: Path, session_id: str) -> Path:
-    """One pending notice per session, so a session only ever reads its own."""
     return store_dir() / f"{_repo_id(root)}-{session_id}.notice.json"
 
 
 @contextlib.contextmanager
 def file_lock(path: Path):
-    """Try an OS file lock that is released even if the process is killed."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         lock = path.open("a+b", buffering=0)
@@ -320,7 +274,6 @@ def file_lock(path: Path):
 
 
 def run_gh(args, **kwargs):
-    """Optionally bound all GitHub calls by one invocation's monotonic deadline."""
     deadline = GH_DEADLINE.get()
     if deadline is not None:
         remaining = deadline - time.monotonic()
@@ -330,15 +283,11 @@ def run_gh(args, **kwargs):
     return subprocess.run(args, **kwargs)
 
 
-# Drafting context
 
 
 def next_draft_path(root: Path, session_id: str) -> Path:
-    """Prepare the draft store and return this session's next available path."""
     drafts = root / DRAFTS_DIR
     drafts.mkdir(parents=True, exist_ok=True)
-    # Beside the drafts, never at .harness/ level: the sibling directories hold
-    # guard policies and launcher configuration the user commits on purpose.
     ignore = drafts / ".gitignore"
     if not ignore.exists():
         ignore.write_text("*\n", encoding="utf-8", newline="\n")
@@ -356,7 +305,6 @@ def next_draft_path(root: Path, session_id: str) -> Path:
 
 
 def prepare_drafting_context(root: Path, session_id: str) -> str:
-    """Prepare the drafts directory and return the values skills must use."""
     template = next_draft_path(root, session_id).as_posix()
     marker = store_dir() / f"{_repo_id(root)}-{session_id}.drafting.json"
     marker.parent.mkdir(parents=True, exist_ok=True)
@@ -373,7 +321,6 @@ def fingerprint_path(root: Path, name: str) -> Path:
 
 
 def snapshot_drafts(root: Path, session_id: str) -> None:
-    """Remember completed drafts from this drafting turn, without reading transcripts."""
     marker = store_dir() / f"{_repo_id(root)}-{session_id}.drafting.json"
     try:
         first = FILENAME_PATTERN.fullmatch(json.loads(marker.read_text(encoding="utf-8"))["first"])
@@ -386,7 +333,7 @@ def snapshot_drafts(root: Path, session_id: str) -> None:
                     hashlib.sha256(path.read_bytes()).hexdigest(), encoding="utf-8"
                 )
     except (OSError, ValueError, KeyError, TypeError):
-        pass  # Missing fingerprints are reported as unknown, never as unmodified.
+        pass
 
 
 def draft_modification_status(path: Path) -> str:
@@ -399,18 +346,11 @@ def draft_modification_status(path: Path) -> str:
         return "unknown"
 
 
-# The pending notice, delivered on the next prompt
 
 
 def queue_notice(
     root: Path, session_id: str, created: list[dict], failed: int, problems: list[str] | None = None
 ) -> None:
-    """Stage what this run published for delivery on the next prompt.
-
-    Appends rather than overwrites: two publish runs in a row (the second
-    prompt is another /publish-issues, so nothing was flushed in between)
-    must both reach the agent.
-    """
     if not created and not failed:
         return
     path = notice_path(root, session_id)
@@ -441,7 +381,6 @@ def queue_notice(
 
 
 def _read_notice(path: Path) -> dict:
-    """Best-effort read. A damaged notice must never block a prompt."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -461,7 +400,6 @@ def _read_notice(path: Path) -> dict:
 
 
 def flush_notice(root: Path, session_id: str) -> str | None:
-    """Consume this session's pending notice, if any. Delivered exactly once."""
     path = notice_path(root, session_id)
     if not path.is_file():
         return None
@@ -477,7 +415,6 @@ def flush_notice(root: Path, session_id: str) -> str | None:
 
 
 def format_notice(created: list[dict], failed: int, omitted: int = 0, problems: list[str] | None = None) -> str:
-    """The text injected into the agent's context on the next prompt."""
     lines = ["Publication results from /publish-issues (no model turn):"]
     if created:
         lines.append("")
@@ -506,16 +443,9 @@ def format_notice(created: list[dict], failed: int, omitted: int = 0, problems: 
     return "\n".join(lines)
 
 
-# Automatic cleanup
 
 
 def sweep_stale(root: Path, now: float | None = None) -> None:
-    """Delete drafts and notices nothing has touched in a week.
-
-    Age-based and per-file, so it can never race with a drafting turn that is
-    midway through writing its files, and a draft's own mtime decides its fate
-    rather than a directory's.
-    """
     now = time.time() if now is None else now
     cutoff = now - SESSION_MAX_AGE
     drafts = root / DRAFTS_DIR
@@ -525,7 +455,7 @@ def sweep_stale(root: Path, now: float | None = None) -> None:
                 FILENAME_PATTERN.match(path.name)
                 or PUBLISHING_PATTERN.match(path.name)
             ):
-                continue  # never touch a file this tool did not write
+                continue
             try:
                 if path.stat().st_mtime <= cutoff:
                     path.unlink()
@@ -545,11 +475,9 @@ def sweep_stale(root: Path, now: float | None = None) -> None:
                 continue
 
 
-# Draft parsing - the format the SKILL.md files document
 
 
 def parse_issue_file(path: Path) -> tuple[str, str]:
-    """Split a draft file into (title, rest). Title = first '# ' header."""
     text = path.read_text(encoding="utf-8-sig")
     lines = text.splitlines()
     title = None
@@ -569,19 +497,12 @@ def parse_issue_file(path: Path) -> tuple[str, str]:
 
 
 def extract_labels(rest: str) -> tuple[list[str], str]:
-    """Pull the label declaration line out of the body.
-
-    Returns (labels, remaining_body). labels is empty if the line is missing or
-    malformed (e.g. a ">" quote, or a list carrying a token that can't be a
-    label) - the whole line is left in the body untouched rather than silently
-    applying a partial set of labels.
-    """
     lines = rest.splitlines()
     idx = 0
     while idx < len(lines) and not lines[idx].strip():
         idx += 1
     if idx < len(lines) and LABEL_LINE_PATTERN.match(lines[idx]):
-        content = lines[idx].strip()[1:]  # drop the leading ">"
+        content = lines[idx].strip()[1:]
         labels = []
         for token in content.split(","):
             name = LABEL_ALIASES.get(token.strip().lower(), token.strip())
@@ -594,13 +515,6 @@ def extract_labels(rest: str) -> tuple[list[str], str]:
 
 
 def parse_parent_ref(text: str) -> str | None:
-    """Recognize the reference forms allowed under "## Parent".
-
-    Returns a bare issue number for a direct reference ("#42", a URL), the
-    "{session-id}/{i}" token for a reference that still needs resolving, or
-    None for anything else - prose under that heading is a description, not
-    a link, and must be left alone.
-    """
     text = text.strip()
     match = PARENT_URL_PATTERN.match(text)
     if match:
@@ -615,13 +529,6 @@ def parse_parent_ref(text: str) -> str | None:
 
 
 def extract_parent(body: str) -> tuple[str | None, str]:
-    """Pull a parent reference out of the body's "## Parent" section.
-
-    The section is removed only when its first non-empty line is a reference
-    (or an explicit "none"), since that is the case where the information moves
-    into GitHub's own sub-issue link. A section holding prose - including the
-    template's own placeholder text - is left untouched and yields no parent.
-    """
     lines = body.splitlines()
     for idx, line in enumerate(lines):
         if not PARENT_HEADING_PATTERN.match(line):
@@ -648,12 +555,6 @@ def extract_parent(body: str) -> tuple[str | None, str]:
 
 
 def resolve_parent(ref: str, resolved: dict[str, str]) -> tuple[str | None, bool]:
-    """Turn a parent reference into an issue number.
-
-    Returns (number, retryable). A direct "#42" always resolves; a session
-    reference resolves once the issue it points at has been published, and is
-    retryable until then - the parent may simply be later in this same run.
-    """
     if ref.isdigit():
         return ref, False
     number = resolved.get(ref)
@@ -661,11 +562,6 @@ def resolve_parent(ref: str, resolved: dict[str, str]) -> tuple[str | None, bool
 
 
 def resolve_references(body: str, resolved: dict[str, str]) -> tuple[str, list[str]]:
-    """Replace plain-text session-id/{i} tokens with real issue numbers.
-
-    Returns the rewritten body and any tokens that could not be resolved
-    (e.g. a forward reference to a draft not yet published in this run).
-    """
     unresolved: list[str] = []
 
     def _sub(match: re.Match) -> str:
@@ -679,13 +575,11 @@ def resolve_references(body: str, resolved: dict[str, str]) -> tuple[str, list[s
 
 
 def _gather(drafts_dir: Path, session_id: str, pattern: re.Pattern) -> list[Path]:
-    """One session's files matching `pattern`, in stable index order."""
     ordered = []
     if not drafts_dir.is_dir():
         return []
     for path in drafts_dir.iterdir():
         match = pattern.match(path.name)
-        # Stray files, and every other session's drafts, are not ours to read.
         if not match or match["session"] != session_id:
             continue
         ordered.append((int(match["index"]), path))
@@ -694,22 +588,14 @@ def _gather(drafts_dir: Path, session_id: str, pattern: re.Pattern) -> list[Path
 
 
 def gather_draft_files(drafts_dir: Path, session_id: str) -> list[Path]:
-    """List a session's drafts, in stable, dependency-safe order."""
     return _gather(drafts_dir, session_id, FILENAME_PATTERN)
 
 
 def gather_interrupted_files(drafts_dir: Path, session_id: str) -> list[Path]:
-    """List drafts a crash left mid-publish, in the same stable order."""
     return _gather(drafts_dir, session_id, PUBLISHING_PATTERN)
 
 
 def rewrite_known_references(path: Path, resolved: dict[str, str]) -> None:
-    """Persist any known reference rewrites in a draft that remains pending.
-
-    This is what lets a rerun resolve a reference to an issue published in an
-    earlier run: the number is written into the draft that still needs it, so
-    no separate ledger has to survive between runs.
-    """
     if not resolved:
         return
 
@@ -735,11 +621,9 @@ def rewrite_known_references(path: Path, resolved: dict[str, str]) -> None:
                 )
 
 
-# Splitting a body that exceeds GitHub's limit
 
 
 def _fence_at(text: str, end: int) -> tuple[str, str] | None:
-    """Return (reopen line, closing delimiter) when *end* is inside a fence."""
     active: tuple[str, str] | None = None
     for line in text[:end].splitlines():
         match = FENCE_PATTERN.match(line)
@@ -754,7 +638,6 @@ def _fence_at(text: str, end: int) -> tuple[str, str] | None:
 
 
 def _split_position(text: str, limit: int) -> int:
-    """Choose a Markdown-friendly boundary no later than *limit*."""
     window = text[: limit + 1]
     paragraphs = [m.end() for m in re.finditer(r"\n[ \t]*\n", window)]
     lines = [m.end() for m in re.finditer(r"\n", window)]
@@ -785,7 +668,6 @@ def _split_position(text: str, limit: int) -> int:
 
 
 def chunk_markdown(body: str, limit: int) -> list[str]:
-    """Split Markdown deterministically, repairing fences only when necessary."""
     if len(body) <= limit:
         return [body]
     chunks: list[str] = []
@@ -796,7 +678,6 @@ def chunk_markdown(body: str, limit: int) -> list[str]:
         fence = _fence_at(remaining, cut)
         if fence:
             reopen, close = fence
-            # Leave room for the newline and closing delimiter added below.
             repair_cost = len(close) + 1
             if cut + repair_cost > limit:
                 cut = _split_position(remaining, limit - repair_cost)
@@ -814,7 +695,6 @@ def chunk_markdown(body: str, limit: int) -> list[str]:
             piece = remaining[:cut]
             remaining = remaining[cut:]
         if not piece or len(piece) > limit:
-            # Defensive progress guarantee for pathological delimiters/limits.
             piece, remaining = original[:limit], original[limit:]
         chunks.append(piece)
     chunks.append(remaining)
@@ -822,10 +702,8 @@ def chunk_markdown(body: str, limit: int) -> list[str]:
 
 
 def render_parts(body: str) -> list[str]:
-    """Render a body as one issue body plus any continuation comments."""
     if len(body) <= GITHUB_BODY_LIMIT:
         return [body]
-    # 512 comfortably covers the generated headings even for large counts.
     content_limit = CHUNK_TARGET - 512
     while True:
         chunks = chunk_markdown(body, content_limit)
@@ -850,17 +728,9 @@ def render_parts(body: str) -> list[str]:
             raise ValueError("generated continuation metadata exceeds payload target")
 
 
-# The gh boundary
 
 
 def ensure_labels(dry: bool, labels: list[str] | None = None) -> list[str]:
-    """Create missing labels, defaulting to the canonical set.
-
-    "gh label create" exits non-zero with an "already exists" error when the
-    label is present, so a plain create is create-only: an existing label's
-    color and description are left exactly as the user has them. Custom
-    labels get a neutral color and an empty description.
-    """
     if dry:
         return []
 
@@ -877,7 +747,7 @@ def ensure_labels(dry: bool, labels: list[str] | None = None) -> list[str]:
             text=True,
         )
         if result.returncode != 0 and "already exists" in (result.stderr or result.stdout):
-            continue  # already there - leave it untouched
+            continue
         if result.returncode != 0:
             warnings.append(
                 f"  WARN  could not ensure label '{name}': "
@@ -890,12 +760,6 @@ _parent_flag_supported: bool | None = None
 
 
 def parent_flag_supported() -> bool:
-    """Whether this gh can create a sub-issue in one call.
-
-    `gh issue create --parent` landed relatively recently; on an older gh the
-    same link is made afterwards with `gh issue edit --parent`. Probed once
-    per run, and only when a draft actually declares a parent.
-    """
     global _parent_flag_supported
     if _parent_flag_supported is None:
         try:
@@ -911,7 +775,6 @@ def parent_flag_supported() -> bool:
 
 
 def _run_with_body_file(args: list[str], body: str) -> subprocess.CompletedProcess:
-    """Run gh with a UTF-8 temporary body file whose newlines stay LF on Windows."""
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".md", delete=False, encoding="utf-8", newline="\n"
     ) as tmp:
@@ -928,7 +791,6 @@ def _run_with_body_file(args: list[str], body: str) -> subprocess.CompletedProce
 def gh_create_issue(
     title: str, body: str, labels: list[str], parent: str | None = None
 ) -> tuple[bool, str]:
-    """Create one issue with gh. Body always goes through --body-file."""
     args = ["gh", "issue", "create", "--title", title]
     for label in labels:
         args += ["--label", label]
@@ -955,7 +817,6 @@ def gh_comment_issue(issue_url: str, body: str) -> tuple[bool, str]:
 
 
 def gh_link_parent(child: str, parent: str) -> tuple[bool, str]:
-    """Attach an existing issue to a parent (the older-gh fallback path)."""
     result = run_gh(
         ["gh", "issue", "edit", child, "--parent", parent],
         capture_output=True,
@@ -967,11 +828,6 @@ def gh_link_parent(child: str, parent: str) -> tuple[bool, str]:
 
 
 def gh_find_issues_by_title(title: str) -> tuple[bool, list[dict] | str]:
-    """Find issues whose title matches exactly. The crash-recovery query.
-
-    Runs only for a draft a crash left in the ".publishing" state, so it costs
-    nothing on the happy path.
-    """
     result = run_gh(
         [
             "gh", "issue", "list", "--search", f"{title} in:title",
@@ -997,19 +853,12 @@ def gh_find_issues_by_title(title: str) -> tuple[bool, list[dict] | str]:
     ]
 
 
-# Publishing
 
 
 def recover_interrupted(
     drafts_dir: Path, session_id: str, resolved: dict[str, str], report: list[str],
     created: list[dict] | None = None,
 ) -> int:
-    """Resolve drafts a crash left mid-publish. Returns the failure count.
-
-    A ".publishing" file means `gh issue create` may or may not have run. One
-    title search settles it: if the issue exists the draft has done its job and
-    is discarded, otherwise it goes back to being an ordinary draft.
-    """
     failures = 0
     for path in gather_interrupted_files(drafts_dir, session_id):
         match = PUBLISHING_PATTERN.match(path.name)
@@ -1061,12 +910,6 @@ def recover_interrupted(
 def publish_one(
     title: str, body: str, labels: list[str], parent: str | None, path: Path
 ) -> tuple[bool, dict | None, str]:
-    """Create one issue, renaming the draft across the unsafe window.
-
-    The rename is the crash record: between it and the unlink, a dead process
-    leaves a ".publishing" file that the next run resolves with a title search
-    instead of blindly creating a duplicate.
-    """
     parts = render_parts(body)
     modification_status = draft_modification_status(path)
     publishing = path.with_name(path.name + PUBLISHING_SUFFIX)
@@ -1094,7 +937,6 @@ def publish_one(
         "draft": f"{DRAFTS_DIR.as_posix()}/{path.name}",
         "modification_status": modification_status,
     }
-    # The issue exists, so the draft has done its job either way.
     with contextlib.suppress(OSError):
         publishing.unlink()
         fingerprint_path(path.parent.parent.parent, path.name).unlink(missing_ok=True)
@@ -1112,7 +954,6 @@ def publish_one(
 
 
 def _preview_reference(text: str) -> str:
-    """Give simulated issue numbers a local draft identity in the preview."""
     return re.sub(r"#?NEW-(\d+)", r"draft \1", text)
 
 
@@ -1124,15 +965,6 @@ def publish_batch(
     created: list[dict] | None = None,
     mutation_prelude=None,
 ) -> tuple[int, int]:
-    """Publish (or dry-run) every draft belonging to one session.
-
-    `created` collects one record per published issue, for the notice
-    delivered to the agent on the next prompt.
-
-    Returns (published_count, failed_count) for this batch.
-    """
-    # Entries published here are added as the run proceeds, so later drafts in
-    # this batch can resolve references to earlier ones.
     resolved: dict[str, str] = {}
     recovery_failures = (
         0 if dry else recover_interrupted(drafts_dir, session_id, resolved, report, created)
@@ -1147,12 +979,6 @@ def publish_batch(
         report.append("Publication order below; draft N refers to the .issue-N.md filename index.")
     report.append("")
 
-    # Worklist retry: a file with an unresolved reference goes back on the
-    # queue instead of being skipped permanently, so ordering mistakes (e.g. a
-    # diamond dependency numbered out of order) self-heal within this run.
-    # Bounded to len(files) passes - a true cycle or a reference to something
-    # outside the batch will still be unresolved after that many attempts and
-    # gets reported as a real failure.
     pending = files
     published = 0
     failed_entries: list[str] = []
@@ -1173,7 +999,7 @@ def publish_batch(
                 failed_entries.append(
                     f"  SKIP  {DRAFTS_DIR.as_posix()}/{path.name} - missing or malformed label line"
                 )
-                made_progress = True  # not retryable, don't requeue
+                made_progress = True
                 continue
 
             body_keeping_parent = body_with_refs
@@ -1182,7 +1008,6 @@ def publish_batch(
             if parent_ref:
                 parent_number, retryable = resolve_parent(parent_ref, resolved)
                 if parent_number is None and retryable:
-                    # The parent may simply be published later in this run.
                     if not dry:
                         rewrite_known_references(path, resolved)
                     still_pending.append(path)
@@ -1214,15 +1039,11 @@ def publish_batch(
                 if part_count > 1:
                     report.append(f"   Body: {part_count} parts ({part_count - 1} continuation comment(s))")
                 report.append("")
-                # Fabricate a placeholder so later dry-run references in this
-                # batch resolve too, for a fuller preview.
                 resolved[key] = f"NEW-{index}"
                 published += 1
                 made_progress = True
                 continue
 
-            # On a gh without `--parent`, the reference stays in the posted body
-            # as a fallback, since the follow-up link can still fail.
             keep_parent_in_body = bool(parent_number) and not parent_flag_supported()
             if keep_parent_in_body:
                 body, _ = resolve_references(body_keeping_parent, resolved)
@@ -1253,7 +1074,6 @@ def publish_batch(
             else:
                 failed_entries.append(f"  FAIL  {DRAFTS_DIR.as_posix()}/{path.name}: {error}")
                 if record is not None and created is not None:
-                    # The issue exists, so the agent must still learn its number.
                     created.append(record)
             made_progress = True
 
@@ -1261,8 +1081,6 @@ def publish_batch(
         if not made_progress:
             break
 
-    # Anything still pending after the retry loop is a genuine problem: either
-    # a reference outside this batch, or a real dependency cycle.
     for path in pending:
         if not dry:
             rewrite_known_references(path, resolved)
@@ -1283,7 +1101,6 @@ def publish_batch(
 def publish_issues(
     dry: bool, session_id: str, root: Path | None = None, *, defer_notice: bool = True
 ) -> str:
-    """Publish this session's drafts; defer notices only for user command runs."""
     root = Path.cwd() if root is None else root
     drafts_dir = root / DRAFTS_DIR
     if not drafts_dir.is_dir():
@@ -1366,11 +1183,6 @@ def _run_publish(
 
 
 def run_publish_command(prompt: str, session_id: str, root: Path | None = None) -> str:
-    """Parse and execute the hook's user-facing publish interface.
-
-    The whole surface is "/publish-issues" and "/publish-issues --dry".
-    Cleanup is automatic, so there is no cleanup command to learn.
-    """
     invocation = PROMPT_PATTERN.search(prompt)
     if invocation is None:
         return "Invalid publish command: invocation not found"
@@ -1393,7 +1205,6 @@ def run_publish_command(prompt: str, session_id: str, root: Path | None = None) 
 
 
 def provider_session_id(provider: str, native_id: str) -> str:
-    """Use the same draft identity for native hooks and agent shell commands."""
     if not native_id or native_id.strip() != native_id:
         raise ValueError("Missing or malformed native issues session identity")
     if provider == "claude":
@@ -1406,7 +1217,6 @@ def provider_session_id(provider: str, native_id: str) -> str:
 
 
 def session_from_environment() -> str:
-    """Never select a draft batch from caller arguments, PIDs or directory scans."""
     identities = [
         (provider, os.environ[variable])
         for provider, variable in SESSION_VARIABLES.items()
@@ -1422,7 +1232,6 @@ def session_from_environment() -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Agent entry point: return results directly, without a next-prompt notice."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry", action="store_true", help="Preview locally without publishing")
     options = parser.parse_args(argv)

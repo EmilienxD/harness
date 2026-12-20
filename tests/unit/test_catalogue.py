@@ -263,7 +263,6 @@ def test_catalogue_offers_pi_and_keeps_the_default_claude_chatgpt_flow(monkeypat
 
 
 class ConflictMenuUI:
-    """Answer every prompt affirmatively and record the review screens."""
 
     answer = True
 
@@ -1005,7 +1004,6 @@ def test_removing_selection_preserves_kept_packages_and_their_old_dependencies(t
     CatalogueInstaller(available, target, store).reconcile({kept.name, removed.name})
     available[kept.name] = replace(kept, version="2.0.0", dependencies=())
     (kept.root / "payload").write_text("new kept")
-    # User edits to a package being kept must not prevent unrelated removal.
     (target.install_root / "kept.txt").write_text("user edit")
     installer = CatalogueInstaller(available, target, store)
     installer.update_packages = set()

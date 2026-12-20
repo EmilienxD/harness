@@ -181,8 +181,6 @@ test("a blocked forecast explains why the run cannot start", () => {
   assert.equal(item.icon, "warning");
   assert.match(item.tooltip, /Cannot start: the working tree is not clean/);
   assert.equal(item.collapsible, false);
-  // Its own menu identity: the Start `when` clauses match only an exact
-  // "forecast", so a card that already knows it cannot start hides the action.
   assert.equal(item.contextValue, "aboard.autoRun.forecastBlocked");
   assert.equal(autoRunCardMenuState(card({ forecast: forecast(result) })), "forecastBlocked");
 });
@@ -209,13 +207,10 @@ test("an empty queue is not a blocker: the forecast reads as nothing to run", ()
   });
   const { item } = rootItem({ forecast: forecast(result) });
   assert.equal(item.description, "nothing to run");
-  // A neutral state, not a warning: there is simply nothing for a run to do.
   assert.equal(item.icon, "tasklist");
   assert.match(item.tooltip, /Nothing to run: no open issue is labelled \[AI\]-afk or \[AI\]-hitl/);
   assert.doesNotMatch(item.tooltip, /Cannot start/);
   assert.equal(item.collapsible, false);
-  // Its own menu identity: Start's exact "forecast" match hides the action,
-  // just as it does for a genuinely blocked forecast.
   assert.equal(item.contextValue, "aboard.autoRun.forecastEmpty");
   assert.equal(autoRunCardMenuState(card({ forecast: forecast(result) })), "forecastEmpty");
 });
@@ -243,8 +238,6 @@ test("the forecast tooltip counts unclassified issues instead of listing them", 
   ];
   const { item } = rootItem({ forecast: forecast(preview({ skipped })) });
   assert.match(item.tooltip, /3 unclassified issues skipped/);
-  // Unclassified issues are the ordinary state of most projects; the tooltip
-  // must not enumerate them one line each.
   assert.doesNotMatch(item.tooltip, /#1\b/);
   assert.match(item.tooltip, /Skipped: #36 \(blocked by open #41, which this run cannot address\)/);
 });
@@ -339,7 +332,6 @@ test("marking a forecast stale preserves it until an explicit refresh", async ()
 });
 
 test("an unresolved record suppresses Start, whatever state it is in", () => {
-  // Two runs competing for the same branches is the failure this prevents.
   for (const eligibility of [undefined, { state: "checking" }, { state: "resumable" }, { state: "broken", reason: "x" }] as const) {
     assert.notEqual(card({ persisted: record(), eligibility }).kind, "idle");
   }
@@ -389,7 +381,6 @@ test("a resumable run names how it ended and how far it got", () => {
   const interrupted = rootItem({ persisted: record({ outcome: { kind: "interrupted" } }), eligibility: { state: "resumable" } });
   assert.equal(interrupted.item.icon, "warning");
 
-  // A record with no outcome is one whose host disappeared under it.
   const lost = rootItem({ persisted: record(), eligibility: { state: "resumable" } });
   assert.match(lost.item.description, /^interrupted/);
   assert.equal(lost.item.icon, "warning");
@@ -446,8 +437,6 @@ test("the whole frozen plan renders in its immutable order, whatever its progres
     "aboard.autoRun.issue.current",
     "aboard.autoRun.issue.pending",
   ]);
-  // Clicking any row asks to focus its handoff worker. The command is a no-op when
-  // that issue has no live session, including while it is still pending.
   assert.deepEqual(rows[0]?.command, { command: "aboard.autoRun.focusWorker", title: "Focus Handoff Session", arguments: [34] });
   assert.deepEqual(rows[2]?.command, { command: "aboard.autoRun.focusWorker", title: "Focus Handoff Session", arguments: [36] });
 });
@@ -459,12 +448,9 @@ test("a row with a live review handoff focuses it on click instead of opening th
     liveHandoff: (number) => number === 35 ? { type: "review", agentId: "review-35", title: "Review checkout recovery" } : undefined,
   });
   const rows = model.children(root).map((node) => model.item(node));
-  // The current issue has a live review: click focuses the terminal.
   assert.deepEqual(rows[1]?.command, { command: "aboard.autoRun.focusWorker", title: "Focus Handoff Session", arguments: [35] });
   assert.equal(rows[1]?.contextValue, "aboard.autoRun.issue.current.handoff");
   assert.match(rows[1]?.tooltip ?? "", /Handoff session: Review checkout recovery/);
-  // Done and pending rows use the same terminal-only command; without a live
-  // handoff the command quietly does nothing.
   assert.deepEqual(rows[0]?.command, { command: "aboard.autoRun.focusWorker", title: "Focus Handoff Session", arguments: [34] });
   assert.deepEqual(rows[2]?.command, { command: "aboard.autoRun.focusWorker", title: "Focus Handoff Session", arguments: [36] });
 });
@@ -492,7 +478,6 @@ test("a row shows the latest observed title while the plan keeps the one it froz
   });
   const rows = model.children(root);
   assert.equal(model.item(rows[0]!).label, "#34 Add retry backoff, with jitter");
-  // The frozen title is what branches and commits are named from, untouched.
   assert.equal(rows[0]!.kind === "issue" ? rows[0]!.issue.branch : "", "issue/34-add-retry-backoff");
   assert.equal(rows[0]!.kind === "issue" ? rows[0]!.issue.title : "", "Add retry backoff");
 });

@@ -38,7 +38,6 @@ export type GitStatus =
 
 function summarizeStatus(cwd: string): Promise<GitStatus> {
   return new Promise((resolve) => {
-    // Stream all NUL-delimited records for accurate totals without retaining a large listing.
     const child = spawn("git", ["--no-optional-locks", "status", "--porcelain=v1", "--branch", "-z", "--untracked-files=all"], {
       cwd, windowsHide: true, env: gitEnv(), stdio: ["ignore", "pipe", "ignore"],
     });
@@ -79,7 +78,6 @@ function summarizeStatus(cwd: string): Promise<GitStatus> {
         }
         if (files.length < STATUS_LINES) files.push(`${status} ${JSON.stringify(record.slice(3)).slice(0, STATUS_CHARS)}`);
       }
-      // Protect memory against malformed output; real path records are much smaller.
       if (pending.length > 128 * 1024) { invalid = true; child.kill(); }
     });
     child.on("error", () => { clearTimeout(timer); resolve({ kind: "unavailable" }); });
@@ -127,7 +125,6 @@ export default function (pi: ExtensionAPI) {
   let timezone = "";
 
   pi.on("session_start", (_event, ctx) => {
-    // The session header survives resume and reload: never advance the snapshot clock.
     sessionStart = ctx.sessionManager.getHeader()?.timestamp ?? new Date().toISOString();
     timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   });

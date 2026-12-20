@@ -1,4 +1,3 @@
-/** Workspace consent for running all enabled ChatGPT hooks during Aboard launches and resumes. */
 export class ChatGptHookTrust {
   #pending: Promise<boolean> | undefined;
   public constructor(private readonly host: {

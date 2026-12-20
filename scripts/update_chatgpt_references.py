@@ -1,4 +1,3 @@
-"""Refresh the mirrored official ChatGPT developer references."""
 
 from update_references import main
 

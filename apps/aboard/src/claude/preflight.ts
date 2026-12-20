@@ -28,13 +28,10 @@ export class ClaudeCommandProbe {
     if (cached !== undefined) return cached;
     const pending = this.#probe(tokens, context);
     this.#results.set(key, pending);
-    // A probe that fails to run must not poison the cache forever: a user who
-    // installs Claude and retries should get a fresh answer.
     void pending.then((result) => { if (!result.ok) this.#results.delete(key); });
     return pending;
   }
 
-  /** Throwing wrapper for launch paths, which report failures as launch errors. */
   public async require(command?: readonly string[], context?: Parameters<CommandRunner>[3]): Promise<void> {
     const result = await this.verify(command, context);
     if (!result.ok) throw new ClaudePreflightError(result.reason);

@@ -1,4 +1,3 @@
-"""web-toolkit fetch behavior through its CLI against a local HTTP server."""
 
 import os
 import subprocess
@@ -24,7 +23,6 @@ ARTICLE = """<!doctype html><html><head><title>Release notes</title></head><body
 <p>Applications that relied on polling intervals should move that logic into stream handlers.</p>
 </article></main></body></html>"""
 
-# Markup patterns from real documentation sites (Starlight, Tailwind, Stack Overflow, rustdoc, GitHub).
 DOCS = """<!doctype html><html><head><title>Updater</title></head><body>
 <header><nav><a href="/">Home</a> <a href="/blog">Blog</a> <a href="/pricing">Pricing</a></nav></header>
 <main><article><h1>Updater</h1>
@@ -132,7 +130,6 @@ def web(*args, tmp_path):
         **os.environ,
         "PYTHONPATH": str(RUNTIME),
         "HARNESS_STATE_DIR": str(tmp_path / "state"),
-        # No browser: these pages must be served by plain HTTP alone.
         "WEB_TOOLKIT_BROWSER": str(tmp_path / "missing-browser"),
     }
     result = subprocess.run(
@@ -162,15 +159,10 @@ def test_html_becomes_markdown_with_page_relative_links(server, tmp_path):
 def test_highlighted_code_blocks_keep_their_lines_and_language():
     body = html_to_markdown(DOCS, "https://docs.example/updater/").text
 
-    # Expressive Code: per-line divs inside a <figure>, line-number gutter, copy button.
     assert "```sh\npnpm tauri signer generate -w ~/.tauri/myapp.key\n```" in body
-    # Shiki: per-line spans without newline characters between them.
     assert "```\nnpm create vite@latest my-project\ncd my-project\n```" in body
-    # A copy button inside the <pre>.
     assert "```py\n>>> for i in mylist:\n...    print(i)\n```" in body
-    # A run link beside the block, which a short placeholder would lose to link-density pruning.
     assert "```\nlet mut vec = Vec::new();\nvec.push(1);\n```" in body
-    # A block inside a list item still starts on its own line.
     assert "environment: \n```\nexport KEY=$(cat ~/.tauri/myapp.key)\n```" in body
     assert "Copy" not in body
 
@@ -206,7 +198,6 @@ def test_long_pages_print_their_start_and_save_the_full_text_with_an_outline(ser
     shown, _, outline = body.partition("\n\n[Truncated")
     assert saved.startswith(shown)
     assert "## Section 12" not in shown
-    # Each outline entry names a later heading at its line in the saved file.
     entries = [line.strip().split(": ", 1) for line in outline.splitlines()[1:]]
     assert entries and entries[-1][1] == "## Section 12"
     assert all(lines[int(number) - 1] == heading for number, heading in entries)
@@ -307,7 +298,6 @@ def test_google_opaque_result_links_resolve_through_their_redirect(server, monke
     from web_toolkit import download
 
     redirect_target = download.redirect_target
-    # Google's /goto tokens carry no destination; the redirect is served locally here.
     monkeypatch.setattr(download, "redirect_target", lambda url: redirect_target(url.replace("https://www.google.com", server)))
     search._follow.cache_clear()
 

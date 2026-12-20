@@ -1,17 +1,3 @@
-"""Tests for the issue-writers drafting and publishing pipeline.
-
-The tool has one job: the agent writes Markdown drafts into
-`.harness/issue-drafts/<session-id>.issue-<i>.md`, and `/publish-issues` turns
-them into real GitHub issues. Drafts are flat files rather than per-session
-folders, so no session owns a container another session could remove.
-Everything the tool remembers between runs lives either in the drafts
-themselves or outside the repository, so a working tree only ever holds drafts
-and a `.gitignore`.
-
-Tests here exercise the public seams: the publish command surface, the
-drafting context handed to skills, the draft format the SKILL.md files
-document, the argv handed to `gh`, and the hook as a process.
-"""
 import json
 import os
 import subprocess
@@ -37,14 +23,12 @@ OTHER_SID = "11111111-2222-4333-8444-555555555555"
 
 @pytest.fixture(autouse=True)
 def isolated_store(tmp_path, monkeypatch):
-    """Keep every test's lock and notice inside its own tmp_path."""
     monkeypatch.setenv(hook.STATE_DIR_VARIABLE, str(tmp_path / "state"))
     for variable in hook.SESSION_VARIABLES.values():
         monkeypatch.delenv(variable, raising=False)
 
 
 def _draft(root: Path, name: str, text: str, session: str = SID) -> Path:
-    """Write one draft. `name` is the "issue-{i}.md" half of the filename."""
     drafts = root / ".harness" / "issue-drafts"
     drafts.mkdir(parents=True, exist_ok=True)
     path = drafts / f"{session}.{name}"
@@ -53,7 +37,6 @@ def _draft(root: Path, name: str, text: str, session: str = SID) -> Path:
 
 
 def _capture_creates(monkeypatch, urls):
-    """Record what reaches gh_create_issue and hand back canned URLs."""
     calls = []
 
     def fake_create(title, body, labels, parent=None):
@@ -69,7 +52,6 @@ def _capture_creates(monkeypatch, urls):
     return calls
 
 
-# The out-of-repo store
 
 
 @pytest.mark.parametrize("provider", ["claude", "chatgpt", "pi"])
@@ -95,7 +77,6 @@ def test_publication_reports_draft_modification_status(tmp_path, monkeypatch, pr
         original_mtime = path.stat().st_mtime
         path.write_text("# Example\n\n> spec\n\nUser edited body", encoding="utf-8")
         os.utime(path, (original_mtime, original_mtime))
-    # An unrelated later turn must not reset the original fingerprint.
     hook.snapshot_drafts(tmp_path, session)
     _capture_creates(monkeypatch, ["https://github.com/acme/demo/issues/41"])
     status = "modified" if edited else "unmodified"
@@ -130,9 +111,7 @@ def test_lock_and_notice_live_outside_the_repository(tmp_path, monkeypatch):
     assert lock.suffix == ".lock"
     assert notice.name.endswith(".notice.json")
     assert SID in notice.name
-    # Two sessions in one repository never share a notice.
     assert hook.notice_path(tmp_path, OTHER_SID) != notice
-    # Two repositories never share a lock.
     assert hook.lock_path(tmp_path / "elsewhere") != lock
 
 
@@ -156,7 +135,6 @@ def test_successful_publish_leaves_only_drafts_and_gitignore_in_the_repo(
     assert {path.name for path in drafts.iterdir()} == {".gitignore"}
 
 
-# Crash recovery: the draft's own filename is the only record
 
 
 def test_draft_is_renamed_across_the_create_and_removed_on_success(
@@ -167,8 +145,6 @@ def test_draft_is_renamed_across_the_create_and_removed_on_success(
     seen = {}
 
     def fake_create(title, body, labels, parent=None):
-        # Mid-create the draft must already be claimed, so a crash here is
-        # distinguishable from a draft that never started publishing.
         seen["claimed"] = (draft.parent / (draft.name + hook.PUBLISHING_SUFFIX)).exists()
         seen["original"] = draft.exists()
         return True, "https://github.com/x/y/issues/42"
@@ -277,11 +253,9 @@ def test_recovered_number_resolves_references_from_other_drafts(
     assert "#42" in created[0]["body"]
 
 
-# The draft format the SKILL.md files document
 
 
 def _labels(body: str):
-    """extract_labels over a full draft body (title already stripped)."""
     return hook.extract_labels(body)
 
 
@@ -328,8 +302,6 @@ def test_chrome_line_maps_to_canonical_label():
 
 
 def test_spec_with_extra_labels():
-    # A spec declares labels like any other issue: "spec" is one token on
-    # the list, everything else rides alongside it.
     labels, body = _labels("> spec, security\n\n## Problem\n")
     assert labels == ["[AI]-spec", "security"]
     assert body == "## Problem"
@@ -355,12 +327,10 @@ def test_blank_lines_before_label_line_are_skipped():
 
 
 def test_malformed_lines_yield_no_labels_and_keep_body():
-    # A ">" line that isn't a clean label list is left in the body, so it
-    # gets skipped instead of being published with silently-partial labels.
     for bad in [
-        "> ci, mode:",            # second token isn't a label
-        "> mode:hitl, ",          # trailing comma / empty token
-        "> # comment",            # header-ish
+        "> ci, mode:",
+        "> mode:hitl, ",
+        "> # comment",
     ]:
         labels, body = _labels(f"{bad}\n\nrest\n")
         assert labels == [], bad
@@ -368,7 +338,6 @@ def test_malformed_lines_yield_no_labels_and_keep_body():
 
 
 def test_unknown_difficulty_value_is_treated_as_extra_label():
-    # "difficulty:extreme" isn't an alias; publication creates it verbatim.
     labels, _ = _labels("> difficulty:advanced, difficulty:extreme\n\nbody")
     assert labels == ["[AI]-advanced-difficulty", "difficulty:extreme"]
 
@@ -390,7 +359,6 @@ def test_ensure_labels_creates_missing_and_leaves_existing_alone(tmp_path, monke
     def fake_run(args, **kwargs):
         calls.append(args)
         name = args[3]
-        # One label already exists in the repo.
         if name == "[AI]-spec":
             return type(
                 "R", (), {"returncode": 1, "stderr": "label already exists", "stdout": ""}
@@ -502,9 +470,6 @@ def test_label_creation_failure_keeps_draft_and_rerun_retries(tmp_path, monkeypa
 
 
 def test_references_are_plain_text_and_resolve_to_bare_numbers():
-    # In-file references are "session-id/{i}" as plain text - no backticks,
-    # no braces - and resolve to a bare "#n", because GitHub only autolinks
-    # issue numbers that aren't inside inline code.
     body = f"Blocked by {SID}/0\nSee also {SID}/0 and {SID}/1"
     resolved, unresolved = hook.resolve_references(body, {f"{SID}/0": "42"})
     assert "Blocked by #42" in resolved
@@ -529,13 +494,11 @@ def test_parent_section_accepts_every_reference_form():
     ]:
         ref, body = hook.extract_parent(f"## Parent\n\n{text}\n\n## What\n\nx")
         assert ref == expected, text
-        # Consumed: GitHub renders the parent itself, so it leaves the body.
         assert "## Parent" not in body, text
         assert body == "## What\n\nx", text
 
 
 def test_parent_prose_is_left_exactly_as_written():
-    # The template's own placeholder must not be mistaken for a link.
     original = (
         "## Parent\n\nA reference to the parent issue on the issue tracker.\n\n"
         "## What\n\nx"
@@ -563,7 +526,6 @@ def test_no_parent_section_changes_nothing():
 def test_resolve_parent_direct_and_session_references():
     assert hook.resolve_parent("42", {}) == ("42", False)
     assert hook.resolve_parent(f"{SID}/0", {f"{SID}/0": "7"}) == ("7", False)
-    # Not yet published: retryable, because it may come later in this run.
     assert hook.resolve_parent(f"{SID}/0", {}) == (None, True)
 
 
@@ -589,7 +551,7 @@ def test_parent_flag_is_detected_once_from_gh_help(monkeypatch):
     _fake_gh(monkeypatch, calls, help_text="  --parent number  Add as a sub-issue")
     assert hook.parent_flag_supported() is True
     assert hook.parent_flag_supported() is True
-    assert len(calls) == 1  # probed once per run, not once per issue
+    assert len(calls) == 1
 
     monkeypatch.setattr(hook, "_parent_flag_supported", None)
     calls.clear()
@@ -608,7 +570,6 @@ def test_gh_create_issue_uses_body_file_and_passes_parent(monkeypatch):
     args = calls[0]
     assert args[:3] == ["gh", "issue", "create"]
     assert "--parent" in args and args[args.index("--parent") + 1] == "42"
-    # The body never goes on the command line - that is the Windows fix.
     assert "--body-file" in args and "--body" not in args
     assert "body" not in args
 
@@ -632,7 +593,6 @@ def test_chunker_prefers_paragraph_then_line_boundaries():
 
 
 def _rendered_content(part: str) -> str:
-    """Strip the generated heading a rendered part carries."""
     return part.split("\n\n", 1)[1]
 
 
@@ -661,7 +621,6 @@ def test_comment_body_file_uses_lf_newlines(monkeypatch):
     assert payload == b"a\nb\n"
 
 
-# The pending notice: the only way a hook-run publish reaches the agent
 
 
 @pytest.mark.parametrize("outcome", ["success", "partial", "failure"])
@@ -868,7 +827,6 @@ def test_preview_shows_publication_order_relations_and_invalid_drafts_without_mu
     assert not hook.notice_path(tmp_path, SID).exists()
 
 
-# Automatic cleanup: no command to learn
 
 
 def test_idle_drafts_are_swept_after_a_week(tmp_path):
@@ -879,8 +837,6 @@ def test_idle_drafts_are_swept_after_a_week(tmp_path):
 
     hook.sweep_stale(tmp_path)
 
-    # Each draft's own mtime decides its fate, so a session that is still
-    # drafting cannot be swept along with an abandoned neighbour.
     assert not stale.exists()
     assert fresh.exists()
 
@@ -909,7 +865,6 @@ def test_sweep_never_deletes_a_file_the_tool_did_not_write(tmp_path):
     assert stray.exists()
 
 
-# The command surface is exactly /publish-issues and --dry
 
 
 @pytest.mark.parametrize(
@@ -945,7 +900,6 @@ def test_dry_run_reports_each_draft_and_touches_nothing(tmp_path, monkeypatch):
     assert not hook.notice_path(tmp_path, SID).exists()
 
 
-# Oversized bodies still publish as issue + continuation comments
 
 
 def _oversized_body() -> str:
@@ -990,11 +944,9 @@ def test_failed_continuation_reports_the_gap_and_still_names_the_issue(
 
     assert "continuation part 2 of" in result
     assert "https://github.com/x/y/issues/42 exists" in result
-    # The agent still has to learn the number of an issue that does exist.
     assert "#42" in hook.flush_notice(tmp_path, SID)
 
 
-# Ordering, references and parents across a whole batch
 
 
 def test_blocker_reference_resolves_within_one_run(tmp_path, monkeypatch):
@@ -1022,7 +974,6 @@ def test_out_of_order_dependency_self_heals_in_one_run(tmp_path, monkeypatch):
         monkeypatch,
         ["https://github.com/x/y/issues/42", "https://github.com/x/y/issues/43"],
     )
-    # issue-0 depends on issue-1: the wrong order for a single pass.
     _draft(
         tmp_path,
         "issue-0.md",
@@ -1038,11 +989,9 @@ def test_out_of_order_dependency_self_heals_in_one_run(tmp_path, monkeypatch):
 
 
 def test_failed_draft_keeps_resolved_numbers_for_the_next_run(tmp_path, monkeypatch):
-    """The drafts on disk are the only cross-run memory there is."""
     monkeypatch.chdir(tmp_path)
     _capture_creates(monkeypatch, ["https://github.com/x/y/issues/42"])
     _draft(tmp_path, "issue-0.md", "# Base\n\n> mode:afk\n\nbody\n")
-    # No label line, so this one can never publish and stays behind.
     broken = _draft(tmp_path, "issue-1.md", f"# Broken\n\nblocked by {SID}/0\n")
 
     hook.publish_issues(False, SID)
@@ -1088,8 +1037,6 @@ def test_old_gh_links_the_parent_after_creating_and_keeps_the_reference(
     hook.publish_issues(False, SID)
 
     assert links == [("43", "42")]
-    # The reference stays visible in the body, because the follow-up link is
-    # a second call that can still fail.
     assert "## Parent" in created[0]["body"]
     assert "#42" in created[0]["body"]
 
@@ -1144,7 +1091,6 @@ def test_a_second_publisher_is_turned_away_rather_than_racing(tmp_path, monkeypa
     assert "Another publish is already running" in result
 
 
-# Drafting context
 
 
 def test_draft_store_allocates_a_full_session_scoped_path(tmp_path):
@@ -1152,8 +1098,6 @@ def test_draft_store_allocates_a_full_session_scoped_path(tmp_path):
 
 
 def test_the_ignore_file_covers_drafts_without_ignoring_harness_config(tmp_path):
-    # .harness/ also holds guard policies and launcher config the user commits
-    # on purpose, so the "*" must never sit at the .harness/ level.
     hook.prepare_drafting_context(tmp_path, SID)
 
     assert (tmp_path / ".harness/issue-drafts/.gitignore").read_text() == "*\n"
@@ -1172,7 +1116,6 @@ def test_drafting_context_ignores_another_session_sharing_the_directory(tmp_path
 
     allocated = hook.next_draft_path(tmp_path, SID)
 
-    # Their index must not push ours along, and their draft must survive.
     assert allocated.name == f"{SID}.issue-0.md"
     assert other.exists()
 
@@ -1183,7 +1126,6 @@ def test_an_interrupted_draft_still_reserves_its_index(tmp_path):
     assert hook.next_draft_path(tmp_path, SID).name == f"{SID}.issue-1.md"
 
 
-# The hook as a process: stdin JSON in, exit code and streams out
 
 
 def _run_hook(payload: dict, tmp_path: Path) -> subprocess.CompletedProcess:
@@ -1204,8 +1146,6 @@ def test_publish_result_reaches_the_user_only_and_erases_the_prompt(tmp_path):
         tmp_path,
     )
 
-    # Exit code 2 is what erases the prompt and shows stderr to the user
-    # without ever putting it in the transcript.
     assert result.returncode == 2
     assert "No .harness/issue-drafts/" in result.stderr
     assert result.stdout == ""
@@ -1281,4 +1221,4 @@ def test_a_queued_notice_is_delivered_on_the_next_ordinary_prompt(tmp_path):
     )
 
     assert "#42" in json.loads(first.stdout)["hookSpecificOutput"]["additionalContext"]
-    assert second.stdout == ""  # delivered exactly once
+    assert second.stdout == ""

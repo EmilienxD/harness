@@ -1,4 +1,3 @@
-"""Preserve the user's TOML while trusting an initialized loop worktree."""
 
 from __future__ import annotations
 
@@ -16,8 +15,6 @@ def trust_worktree(cwd: Path) -> None:
     path = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))) / "config.toml"
     key = str(cwd.resolve())
     path.parent.mkdir(parents=True, exist_ok=True)
-    # Serialize launches using the same persistent runtime before updating the
-    # complete document. A child starts only after the replacement succeeds.
     with connect() as db:
         db.execute("BEGIN IMMEDIATE")
         try:

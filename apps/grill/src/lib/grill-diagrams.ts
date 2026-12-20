@@ -13,8 +13,6 @@ function text(node: Node): string {
     : children(node).map(text).join("");
 }
 
-// Parse HTML as the browser does; entities are decoded once, never via regular expressions.
-// IDs belong to the question, so moving a figure cannot move feedback to another diagram.
 export function extractAuthoredDiagrams(html: string): AuthoredDiagram[] {
   const diagrams: AuthoredDiagram[] = [];
   const ids = new Set<string>();

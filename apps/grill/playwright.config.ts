@@ -1,7 +1,6 @@
 import { execSync } from "node:child_process";
 import { defineConfig } from "@playwright/test";
 
-// Always bind acceptance tests to the local stack, regardless of deployment env files.
 const local = JSON.parse(execSync("npx supabase status -o json", { encoding: "utf8" }));
 if (!new URL(local.API_URL).hostname.match(/^(127\.0\.0\.1|localhost)$/)) {
   throw new Error("Browser tests require local Supabase");

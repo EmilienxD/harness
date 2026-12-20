@@ -48,7 +48,6 @@ for (const pinnedRuntimes of [false, true]) {
     assert.equal(result.deliveryMatchesRequest, true);
     assert.equal(result.childSessionSaved, true);
     assert.equal(result.requestFilesRemaining, 0);
-    // Parent activation, parent write, parent wait, child answer, parent integration.
     assert.equal(result.inferenceRequests, 5);
     assert.equal(result.unexpectedRequests, 0);
   });

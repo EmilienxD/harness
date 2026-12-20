@@ -1,4 +1,3 @@
-# Rebuilds, repackages, and reinstalls the aboard extension from the VSIX.
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot

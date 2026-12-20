@@ -1,4 +1,3 @@
-"""Resolve checkout runtimes and stage payloads that invoke them."""
 
 from __future__ import annotations
 
@@ -49,7 +48,6 @@ class PayloadOverrides:
 
 
 def extension_fingerprint(source: Path) -> str:
-    """Fingerprint build inputs, excluding generated output and dependencies."""
     digest = hashlib.sha256()
     inputs = [source / name for name in (
         "package.json", "package-lock.json", "tsconfig.json", "README.md", "LICENSE",

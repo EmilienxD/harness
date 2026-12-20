@@ -29,7 +29,6 @@ export default function (pi: ExtensionAPI): void {
     const messages = ctx.sessionManager.getBranch()
       .filter(entry => entry.type === "message")
       .map(entry => entry.message as Message);
-    // Streaming updates may precede persistence in the session manager.
     if (live?.role === "assistant") {
       const last = messages.at(-1);
       if (last?.role === "assistant" && last.timestamp === live.timestamp) messages.pop();

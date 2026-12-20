@@ -1,9 +1,3 @@
-/**
- * Some Auto Run contracts require a worker commit and every HITL handoff may
- * later be committed by the user in the same conversation, so `git add` and
- * `git commit` are deliberately absent here. Everything else that could move
- * history, reach a remote, or mutate GitHub stays denied; aboard owns those.
- */
 const AUTO_RUN_DENIED_COMMANDS: readonly string[] = [
   "git -*",
   "git am*",
@@ -88,8 +82,6 @@ const AUTO_RUN_DENIED_COMMANDS: readonly string[] = [
   "gh alias delete*",
   "gh alias import*",
   "gh alias set*",
-  // `gh api` defaults to GET but can issue arbitrary GraphQL mutations or use
-  // a mutating method, so the safe boundary is the high-level read commands.
   "gh api*",
   "gh agent-task create*",
   "gh auth login*",

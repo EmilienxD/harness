@@ -1,4 +1,3 @@
-"""Pinned npm host tools use the catalogue's existing ownership and rollback lifecycle."""
 
 import hashlib
 import json

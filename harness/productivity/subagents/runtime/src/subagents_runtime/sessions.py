@@ -1,4 +1,3 @@
-"""Standalone visible-terminal sessions and durable ask/reply relationships."""
 
 from __future__ import annotations
 
@@ -26,9 +25,7 @@ from subagents_runtime.storage import state_dir
 
 PROVIDERS = ("claude", "chatgpt", "pi")
 _DEFAULT_COMMANDS = {"claude": "claude", "chatgpt": "codex", "pi": "pi"}
-# Pi spells the lowest and highest Harness levels differently and clamps the rest per model.
 _PI_THINKING = {"none": "off", "ultra": "max"}
-# Providers whose CLI accepts a caller-chosen conversation ID for new sessions and forks.
 _ASSIGNED_IDENTITY = frozenset({"claude", "pi"})
 _CLAUDE_MODELS = frozenset({"haiku", "sonnet", "opus"})
 DIFFICULTIES = ("routine", "basic", "advanced", "expert")
@@ -39,7 +36,6 @@ _DIFFICULTY_PROFILES = {
 
 
 def loop_configuration(config: dict[str, Any]) -> dict[str, int | float]:
-    """Validated loop limits; omitted fields use the product defaults."""
     value = config.get("loop", {})
     if not isinstance(value, dict):
         raise SessionError("loop must be a JSON object")
@@ -70,7 +66,6 @@ def _config() -> dict[str, Any]:
 
 
 def launch_configuration(cwd: Path) -> dict[str, Any]:
-    """Resolve the project, global, then built-in launch configuration."""
     project = cwd.resolve() / ".harness" / "config.json"
     global_path = state_dir() / "config.json"
     for path in (project, global_path):
@@ -117,8 +112,6 @@ def launch_configuration(cwd: Path) -> dict[str, Any]:
 def _split_command(value: str) -> list[str]:
     if os.name != "nt":
         return shlex.split(value)
-    # posix=False preserves Windows path separators, but also preserves the
-    # quotes around a token. Popen expects the unquoted argv value.
     return [
         token[1:-1]
         if len(token) >= 2 and token[0] == token[-1] and token[0] in "\"'"
@@ -137,8 +130,6 @@ def _command(value: object, setting: str) -> list[str]:
         raise SessionError(
             f"{setting} must be a non-empty string or array of non-empty strings"
         )
-    # Arrays are argv, not a shell-ish representation. Preserve each token
-    # byte-for-byte after validation; spaces can be intentional inside one arg.
     return list(command)
 
 
@@ -163,7 +154,6 @@ def delegation_profile_arguments(
     model_override: str | None = None,
     effort_override: str | None = None,
 ) -> list[str]:
-    """Resolve one manual task without coupling it to another launch profile."""
     providers = config.get("providers", {})
     provider_config = providers.get(provider, {}) if isinstance(providers, dict) else {}
     delegations = provider_config.get("delegations", {})
@@ -179,7 +169,6 @@ def delegation_profile_arguments(
     elif provider == "claude" and task == "explore":
         model, effort = "haiku", "low"
     elif provider == "pi" and task == "explore":
-        # Pi has no universal cheap model; keep the user's native model selection.
         model, effort = None, "low"
     else:
         model = effort = None
@@ -257,7 +246,6 @@ def delegation_profile_arguments(
 
 
 def _harness_environment(environment: dict[str, str]) -> dict[str, str]:
-    """Values a separately launched terminal cannot safely be assumed to inherit."""
     return {
         key: value for key, value in environment.items() if key.startswith("HARNESS_")
     }
@@ -393,7 +381,6 @@ def bind_observed(
     provider: str,
     execution_mode: str = "interactive",
 ) -> str:
-    """Bind a runtime-assigned provider id to the stable Harness identity."""
     stable_id = os.environ.get("HARNESS_SESSION_ID")
     with _connect() as connection:
         bound = connection.execute(
@@ -472,11 +459,6 @@ def provider_arguments(
     fork_id: str | None = None,
     launch_options: list[str] | None = None,
 ) -> list[str]:
-    """Native provider arguments, with permissions supplied by native configuration.
-
-    A fork continues a copy of the conversation, which is the only way to carry a
-    transcript forward while its original session is still open somewhere else.
-    """
     arguments = []
     if provider == "claude":
         if mode not in {"interactive", "loop"}:
@@ -490,7 +472,6 @@ def provider_arguments(
     elif provider == "pi":
         if mode not in {"interactive", "loop"}:
             arguments.extend(["--mode", "json"])
-        # --session-id opens the exact session or creates it, so launch and resume share it.
         if fork:
             arguments.extend(["--fork", conversation])
             if fork_id:
@@ -516,12 +497,6 @@ def _pi_alias(model_id: str) -> bool:
 
 
 def resolve_pi_model(command: list[str], pattern: str, cwd: Path) -> str:
-    """Qualify a model pattern against Pi's authenticated models, as Pi's /model picker does.
-
-    Pi's --model flag searches its whole catalogue, including unauthenticated providers, so a
-    bare name such as "haiku" can select a provider the user never configured. The matching rules
-    mirror Pi's own: an exact provider/id or id first, then a substring preferring aliases.
-    """
     from subagents_runtime.processes import native_command
 
     try:
@@ -585,8 +560,6 @@ def launch_delegated(request, request_id: str, agent_number: int, cwd: Path) -> 
 
         validate(cwd, request.provider)
     child_id = select_backend(request, cwd).launch(request, request_id, agent_number, cwd)
-    # The integration acknowledges readiness asynchronously. Slow startup or
-    # compaction is not evidence that reply support is unavailable.
     return child_id
 
 
@@ -620,7 +593,6 @@ def resume(session_id: str, message: str | None = None) -> None:
     if not row[0]:
         raise SessionError("Provider conversation has not been bound; resume refused")
     if row[4]:
-        # The owning conversation's inbox decides between a plain resume and a fork.
         if not message or not message.strip():
             raise SessionError(
                 "Delegated continuations require a nonempty next message"

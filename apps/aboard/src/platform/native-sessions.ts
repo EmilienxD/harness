@@ -36,7 +36,6 @@ function messageText(message: unknown): string | undefined {
   const content = (message as { content?: unknown }).content;
   return typeof content === "string" ? content : Array.isArray(content) ? content.flatMap((block: { type?: string; text?: string }) => block?.type === "text" && typeof block.text === "string" ? [block.text] : []).join(" ") : undefined;
 }
-/** Display metadata only. Full conversation validation belongs to the selected resume. */
 async function claudeMetadata(path: string, cwd: string, at: string): Promise<NativeSession | undefined> {
   const file = await open(path, "r");
   try {
@@ -85,7 +84,6 @@ async function piMetadata(path: string, roots: readonly string[], fallback: stri
   } finally { lines.close(); input.destroy(); }
 }
 
-/** Fresh discovery, bounded reads, and incremental publication; never launches a per-row probe. */
 export async function discoverNativeSessions(options: {
   readonly cwd: string;
   readonly command: (platform: AgentPlatformId, cwd: string) => Promise<readonly string[] | undefined>;
