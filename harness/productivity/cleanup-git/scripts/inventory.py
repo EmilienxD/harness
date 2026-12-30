@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only Git cleanup facts for hooks and direct agent use."""
+"""Read-only Git cleanup inventory CLI bundled with the cleanup-git skill."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tomllib
 from urllib.parse import urlencode
+
+DEFAULT_PREVIEW_LIMIT = 5
 
 
 class FactError(RuntimeError):
@@ -341,16 +343,24 @@ def collect(cwd: Path | None = None) -> dict:
             "collection_policy": "Read-only local snapshot; remote refs were not fetched. Missing facts require investigation, never deletion."}
 
 
-def prepared_inventory(cwd: Path) -> str:
-    """Collect the shared prompt inventory without mutating Git or refreshing remote refs."""
-    facts = collect(cwd)
-    # Preserve every branch/worktree; keep per-item file previews bounded.
+def bound_inventory(facts: dict, preview_limit: int = DEFAULT_PREVIEW_LIMIT) -> dict:
+    """Keep every branch and worktree while bounding per-worktree file previews."""
+    bounded_worktrees = []
     for checkout in facts["worktrees"]:
+        copy = dict(checkout)
         for key in ("changes", "ignored"):
-            checkout[f"{key}_omitted"] = max(0, checkout[f"{key}_count"] - 5)
-            del checkout[key][5:]
-    facts["inventory_command"] = [sys.executable, str(Path(__file__).resolve())]
-    facts["inventory_cwd"] = str(cwd.resolve())
+            entries = list(checkout[key])
+            copy[f"{key}_omitted"] = max(0, checkout[f"{key}_count"] - preview_limit)
+            copy[key] = entries[:preview_limit]
+        bounded_worktrees.append(copy)
+    return {**facts, "worktrees": bounded_worktrees}
+
+
+def prepared_inventory(cwd: Path | None = None, preview_limit: int | None = DEFAULT_PREVIEW_LIMIT) -> str:
+    """Collect and render the read-only inventory without mutating Git or fetching remote refs."""
+    facts = collect(cwd)
+    if preview_limit is not None:
+        facts = bound_inventory(facts, preview_limit)
     return render_inventory(facts)
 
 
@@ -430,13 +440,18 @@ def render_inventory(facts: dict) -> str:
     return "# Git cleanup inventory\n" + "\n".join(fields(output, 0))
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     sys.stderr.reconfigure(encoding="utf-8", newline="\n")
+    args = sys.argv[1:] if argv is None else argv
     try:
-        if len(sys.argv) > 1:
-            raise FactError("This inventory script takes no arguments; run it from the repository.")
-        print(render_inventory(collect()))
+        if not args:
+            preview_limit: int | None = DEFAULT_PREVIEW_LIMIT
+        elif args == ["--all-files"]:
+            preview_limit = None
+        else:
+            raise FactError("Usage: inventory.py [--all-files]; run it from the target repository.")
+        print(prepared_inventory(Path.cwd(), preview_limit=preview_limit))
     except (ValueError, OSError, FactError, subprocess.TimeoutExpired) as error:
         print(render_inventory({"error": str(error)}), file=sys.stderr)
         raise SystemExit(1)

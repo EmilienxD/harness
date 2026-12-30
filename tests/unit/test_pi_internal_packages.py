@@ -13,7 +13,7 @@ from harness_cli.pi_packages import package_root
 ISSUES = {"issue-readers", "issue-writers"}
 TRANSPORT_ONLY = {
     "command-guard", "prefer-fewer-comments", "no-new-documents",
-    "cleanup-git", "grill-me-in-cloud", "enable-desktop-notification",
+    "grill-me-in-cloud", "enable-desktop-notification",
 }
 
 

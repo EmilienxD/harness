@@ -29,6 +29,7 @@ PI_SKILL_PACKAGES = (
     "setup-command-aliases",
     "setup-text-replacements",
     "caveman",
+    "cleanup-git",
     "setup-help",
 )
 
@@ -77,6 +78,7 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
     assert all(path.is_file() for path in installed_paths)
     assert not list((target.install_root / "skills").rglob("openai.yaml"))
     expected_support = {
+        "cleanup-git": {"inventory.py"},
         "tdd": {"tests.md", "mocking.md"},
         "prototype": {"LOGIC.md", "UI.md"},
         "writing-for-agents": {"SKILL-MECHANICS.md"},

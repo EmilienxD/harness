@@ -540,11 +540,7 @@ it asserts newly created files, denied effects and twelve inference requests. Th
 eight journeys; commands add zero inference requests. See the [document-guard implementation and source evidence](../../docs/user/tools/guards/no-new-documents.md#implementation-and-verification)
 for the event-guard choice and coverage boundary.
 
-`test:pi-cleanup-git` verifies project JSON and user RPC invocation through native skill expansion.
-Inventory collection performs only local Git and fake paginated GitHub reads. The scripted model
-waits for named approval, rechecks live state, preserves a branch with newly arrived commits, and
-removes only the approved merged branch/worktree. Unrelated input starts no inventory; unavailable
-skills/helpers stop before inference. These checks certify integration, not unscripted cleanup judgment.
+`test:pi-cleanup-git` verifies project JSON and user RPC invocation through native `/skill:cleanup-git` expansion with no Pi extension, no Pi-only `/cleanup-git` alias, and no `pi-transport` dependency. The agent runs the installed `scripts/inventory.py` through Pi's native shell tool to collect read-only local Git and fake paginated GitHub facts without pre-inference injection. The scripted model waits for named approval, verifies approval-withheld preservation, rechecks live state, preserves a branch with newly arrived commits, and removes only the approved merged branch and linked worktree. Unrelated input triggers no inventory or GitHub reads, and receipt-driven uninstall removes the skill cleanly. These checks certify integration, not unscripted cleanup judgment.
 
 These journeys use real Pi 1.2.0 on Windows, isolated configuration/session directories and fake
 inference only. POSIX runtime acceptance and Pi TUI behavior need their own applicable checks.
