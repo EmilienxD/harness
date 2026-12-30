@@ -6,24 +6,38 @@ Install with `harness install audit`. See [installation and scope](../../getting
 
 ## When to use
 
-Use `audit` for a read-only assessment of a codebase or selected path. It supports general, security, architecture, quality, performance, reliability, testing, dependencies, and privacy reviews.
+Use `audit` for a read-only assessment of a codebase or selected scope. It supports general, security, architecture, quality, performance, reliability, testing, dependencies, and privacy lenses, as well as any custom focus you describe in plain language.
 
 ## Invocation
 
-Use `/audit [scope] [type] [agents=N] [focus]` in Claude Code or `$audit` with the same details in ChatGPT. An existing path limits scope. Otherwise it uses the current codebase. `agents=none` requests a solo audit, while `agents=N` requests exactly N explorers.
+Invoke the skill alone for a general audit of the current codebase, or add natural-language instructions for scope, focus, explorer preferences, or skipping file output—there is no flag grammar to memorize:
+
+| Agent | Bare invocation | With natural instructions |
+| --- | --- | --- |
+| Claude Code | `/audit` | `/audit focus on security in src/auth, work solo, don't save` |
+| ChatGPT | `$audit` | `$audit architecture review of apps/api using 2 explorers` |
+| Pi | `/skill:audit` | `/skill:audit check reliability and error handling in src/worker` |
+
+`audit` is developer-invoked only; agents do not trigger it automatically.
 
 ## What happens
 
-The agent first maps files, entry points, tests, and configuration within scope. It can partition larger scopes among non-overlapping explorer agents, then checks and ranks their findings. The report gives file-and-line evidence, impact, severity, confidence, remediation difficulty, and recommendations. It distinguishes evidenced problems from uncertain hypotheses.
+1. The agent captures the repository baseline (date, repo, branch or detached HEAD, commit SHA, and pre-audit dirty state) and surveys the requested scope cheaply.
+2. Based on complexity, independent areas, context pressure, and available delegation tools (or your explicit preference), it works solo or dispatches a few substantial explorer assignments.
+3. Explorers own distinct primary areas, may follow relevant dependencies across boundaries inside scope, and settle before the main agent synthesizes—the main agent waits rather than auditing concurrently and accounts for any failed or incomplete assignment.
+4. Findings are verified against the code, deduplicated, prioritized by practical impact, and saved by default as a self-contained Markdown report under `.harness/audits/` with a collision-safe filename. Each finding has a stable report-local ID (`AUD-001`, …), a Markdown checkbox (convenience only—live code outranks the report), exact location links, evidence, impact, severity, confidence, repair difficulty, recommendation, and confirmation/validation steps.
+5. The agent ensures `.harness/audits/` is ignored locally via `.git/info/exclude` (or the active worktree's `git rev-parse --git-path info/exclude`) and verifies `git check-ignore` before writing. Tracked `.gitignore`, source files, and pre-existing dirty edits stay untouched. If you ask not to save—or if safe Git-ignored saving cannot be confirmed—no files are written and the full report is returned in chat.
 
 ## Files and prerequisites
 
-Claude Code, ChatGPT, and Pi are supported. The skill installs no project configuration. It does not edit code unless you separately ask for fixes. Explorer agents depend on the provider's available delegation tools.
+Claude Code, ChatGPT, and Pi are supported. The skill installs no project configuration or hooks and makes no source edits or automatic issue/follow-up actions. Saved reports live under `.harness/audits/` and are locally Git-ignored. Explorer delegation depends on the provider's available delegation tools; on Pi, install [subagents](../productivity/subagents.md) when you want Harness persistent explorers.
 
-## Example
+## Examples
 
-`/audit src/auth security agents=none` requests a focused, solo security review of that path.
+- `/audit` — general audit of the current codebase, saved to `.harness/audits/YYYY-MM-DD-general.md`.
+- `/audit security review of src/auth, solo, chat only` — scoped solo security audit returned in chat with no filesystem changes.
+- `$audit check API and worker reliability using 3 explorers` — delegated reliability audit with cross-boundary verification and a saved Markdown report.
 
 ## Pi usage
 
-Use `/skill:audit [scope] [type] [agents=N] [focus]`. The read-only single-session workflow uses the shared skill. Explorer delegation requires available delegation tools. Install [subagents](../productivity/subagents.md) when using Harness persistent explorers. Discovery tests do not certify unscripted audit judgments.
+Use `/skill:audit [instructions]`. The shared skill runs in the current session and delegates when delegation tools (such as [subagents](../productivity/subagents.md)) are available, disclosing limitations otherwise. Scripted discovery tests certify installation and native invocation, not unscripted audit judgment.

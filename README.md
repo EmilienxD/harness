@@ -66,7 +66,7 @@ also take precedence. Harness builds complete local npm packages and calls `pi i
 `pi remove`; Pi manages their files and npm metadata. The cached `.tgz` is the installation
 source and contains the extension, skills and required helpers. No registry publication is needed.
 This layout assumes fresh Pi installations.
-Audit runs in the current session; Pi explorer delegation remains pending. UI prototypes
+Audit runs in the current session or delegates when provider delegation tools (such as `subagents`) are available, and saves independent findings under Git-ignored `.harness/audits/` by default. UI prototypes
 require available browser tools, Lavish requires `npx` and external browser review, GitHub
 lookup requires authenticated `gh`, and text replacements remain Windows-only.
 
@@ -104,7 +104,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`setup-git-worktree-maker`**: Creates or updates a repository-native command for making fully initialized Git worktrees. It derives the script, copied local files, setup sequence, command alias, and optional VS Code task from the project, validates the generated command without creating a worktree, and leaves execution to you.
 
-- **`audit`**: Performs a read-only general, security, architecture, quality, performance, reliability, testing, dependency, or privacy audit of a codebase or selected path. Findings include file-and-line evidence, severity, confidence, remediation difficulty, and a recommended order of work; larger scopes can be partitioned across explorer agents.
+- **`audit`**: Conversational read-only codebase audit supporting bare invocation (`/audit`, `$audit`, `/skill:audit`) or natural-language scope, focus (general, security, architecture, quality, performance, reliability, testing, dependencies, privacy, or custom), delegation preferences, and no-save requests. Saves self-contained findings with stable IDs, checkboxes, evidence, impact, recommendations, and validation steps under locally Git-ignored `.harness/audits/` without modifying tracked `.gitignore` or source files.
 
 - **`flush-out-useless-tests`**: Runs scoped tests first and audits only passing tests for useless assertions, duplicates, and weak contracts. Inspects up to 35 test files unless you request more, with no per-test limit. Reports scope and recommendations for approval before cleanup, then verifies the remaining audited tests and gives a brief summary. Use `/flush-out-useless-tests [path or module]` in Claude Code or `$flush-out-useless-tests [path or module]` in ChatGPT.
 

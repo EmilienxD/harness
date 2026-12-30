@@ -4,7 +4,7 @@ Install any package below from the Harness catalogue, or run `harness install <p
 
 | Package | Platforms | Purpose |
 | --- | --- | --- |
-| [`audit`](workflows/audit.md) | Claude Code, ChatGPT, Pi | Audits a codebase and reports evidence-backed findings |
+| [`audit`](workflows/audit.md) | Claude Code, ChatGPT, Pi | Audits a codebase and saves evidence-backed findings as Git-ignored Markdown |
 | [`breakdown-help-wanted-issue`](workflows/breakdown-help-wanted-issue.md) | Claude Code, ChatGPT, Pi | Explore a request and agree with the user on what to build |
 | [`flush-out-useless-tests`](workflows/flush-out-useless-tests.md) | Claude Code, ChatGPT, Pi | Audits passing tests in up to 35 test files and proposes cleanup for approval |
 | [`grill-me`](workflows/grill-me.md) | Claude Code, ChatGPT, Pi | Interviews you to stress-test a plan or design |
