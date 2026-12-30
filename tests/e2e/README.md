@@ -23,15 +23,12 @@ npm run e2e:pi
 npm run test:pi
 npm run test:pi-package-precedence
 npm run test:pi-shared-skills
-npm run test:path-guards
-npm run test:pi-path-guards
+npm run test:session-guards
 npm run test:pi-command-guard
 npm run test:pi-prefer-fewer-comments
 npm run test:pi-issues
 npm run test:pi-no-new-documents
 npm run test:pi-cleanup-git
-npm run test:pi-test-workflows
-npm run test:pi-commit
 npm run test:pi-desktop-notification
 npm run test:pi-subagents
 npm run test:pi-web-toolkit
@@ -363,18 +360,7 @@ existing disposable fixture rules from the `harness-e2e` skill. Supply any scope
 credentials explicitly for that journey; keep model-service credentials excluded. Do not reset
 shared remote state to prepare a local Pi smoke run.
 
-## Pi commits and desktop notifications
-
-`test:pi-commit` installs the actual `commit` package and exercises the native command through
-Pi headless JSON/RPC against the fake Responses API shared with Codex. Acceptance inspects real
-Git HEAD, commit paths/trailer and index contents, active-branch receipts and exact inference
-counts. It covers dry runs, command/skill aliases, successful native and shell changes, uncertain
-attribution, preexisting work, unrelated staging, reload/resume/tree/fork identity, merge refusal,
-literal filenames, failed shell effects and dependency removal. The separate authenticated loopback
-Gemini fixture verifies direct AI generation, failed-generation explicit-message recovery, and
-working-tree/index changes arriving during generation. All four project/user × JSON/RPC combinations run.
-Pi's event attribution conservatively refuses overlapping same-path/shell calls and unrecognized
-mutators; passing this fixture does not certify arbitrary extension I/O.
+## Pi desktop notifications
 
 `test:pi-desktop-notification` runs project/user installs with real Pi, the installed Python
 adapter and the shared OS notifier. Its recording executable replaces only the native desktop
@@ -388,8 +374,7 @@ A separate real-provider failure/abort journey verifies one explicit status noti
 Acceptance was run on Windows with Pi 1.2.0. Run `npm run e2e:pi-desktop-notification -- --native`
 for an explicit real-desktop smoke through the installed Pi package. The existing Windows notifier
 successfully submitted a toast without the recording backend, and the user confirmed visible
-delivery. POSIX desktop services and the interactive Pi TUI remain outside this headless gate. `--ai` requires its own explicitly
-requested Gemini service; command integration uses fake inference, never paid Pi inference.
+delivery. POSIX desktop services and the interactive Pi TUI remain outside this headless gate.
 
 ## Pi Web Toolkit
 
@@ -481,16 +466,7 @@ This certifies Windows headless integration, not the Pi TUI, POSIX, or Claude/Co
 Pi children through real CLIs. Unpublished runtime changes use checkout-source acceptance;
 advance the manifest's immutable source pin when releasing those changes.
 
-## Pi path guards
-
-`test:pi-path-guards` installs the real `on-read-reminder`, `on-edit-reminder`, and
-`on-edit-block` catalogue payloads with their coupled `pi-path-guards` and `pi-transport`
-dependencies. It exercises headless JSON/RPC and project/user installations through the fake
-Responses endpoint. Assertions
-cover original tool output, additive guidance, cooldown, failed calls, complete and partial reads,
-denied mutation effects, shell reads, nested native calls, reload/tree ancestry, exact bytes,
-inference counts, starter preservation, and removal of the last dependent's bridge. Test-only
-probe commands orchestrate lifecycle changes without inference; production guards decide policy.
+## Pi command guard
 
 `test:pi-command-guard` installs the real `command-guard` 2.2.1 payload with its coupled
 `pi-transport` dependency. It runs the installed Pi 1.2.0 JSON/RPC CLI at project and user scopes
@@ -511,7 +487,7 @@ comment/doc/header/density budgets, directives, ordered exemptions and project p
 cooldown, distinct outside-project files, failed edits, native `@` paths, multi-edit diffs and BOM/CRLF bytes. A bounded analysis
 failure preserves the mutation and adds a diagnostic. Receipts contain no file snapshots.
 
-The lifecycle journey exercises concurrent nested native writes alongside the actual edit guards,
+The lifecycle journey exercises concurrent nested native writes alongside `no-new-documents`,
 denied mutation effects, one comment receipt per file cooldown, reload, tree ancestry, exact saved
 session resume, zero-inference lifecycle commands and shared dependency removal. A sixth journey
 removes/restores the real helper, verifies successful writes and unspent cooldown across the outage,
@@ -522,32 +498,20 @@ user RPC and lifecycle journeys. Shell mutations and competing tool replacements
 
 ## Pi issue workflows
 
-`test:pi-issues` installs `issue-readers` and `issue-writers` with their coupled bridge at
-project and user scope. Real Pi 1.2.0 JSON/RPC sessions prepare issue context, implement and review
-fixture files, reject dirty addressing without inference, invoke the four writing skills and
-publish through the native command with no inference. Agent journeys also preview and publish through
-the installed script with the native shell, checking automatic identity, immediate results and no deferred notice.
-A local fake `gh` records read and publish effects; no GitHub credentials
-or external tracker mutations are involved. Checks include supplied draft paths, reload identity,
-foreign-session preservation, dry-run/invalid options, removed writer aliases, response-only specs
-without draft setup, progress notifications, draft-to-issue notice mappings and exclusion of visible
-publication reports from model context, exact inference counts, reader skills installed only inside
-their npm package and removal of the bridge after its last dependent. Python unit tests exercise complete
-context, relation deduplication, provider identity and notice isolation; the existing issue graph
-and publishing tests retain all-page retrieval and dependency/crash-recovery coverage.
+`test:pi-issues` installs `issue-readers` and `issue-writers` as standalone native skills (each with its bundled Python CLI, no hooks, no Pi extension, and no `pi-issue-workflows` dependency) at project and user scope. Real Pi JSON/RPC sessions verify native `/skill:address-this`, `/skill:review-this`, `/skill:to-spec`, `/skill:draft-issues`, and `/skill:publish-issues` discovery (with no extension command aliases and no pre-inference prompt injection), explicit agent execution of `scripts/issue_context.py` and `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`), no-write conversational `/skill:to-spec`, portable `.harness/issue-drafts/<batch>/` directories ignored via `.git/info/exclude`, verified native GitHub sub-issue and blocking dependency links, cross-conversation continuation, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and independent receipt-driven removal. A local fake `gh` records read, create, comment, parent, and blocker API calls; no GitHub credentials or external tracker mutations are involved. Python unit tests additionally exercise concurrent batches, cross-provider continuation, age beyond a week, legacy `2.3.14` flat-draft & `.publishing` migration/recovery, offline dry-run validation, Final Label Policy (opt-outs, custom labels, no `chrome` alias, malformed metadata), spec + three sequential children graph verification, injected timeouts after create/comment/parent/blocker links, concurrent publish/edit protection, `2.3.14 -> 3.0.0` upgrades with receipt-based removal of archived `pi-issue-workflows`, and clean uninstall across Claude Code, ChatGPT, and Pi.
 
 `npm run e2e:pi-issues:live` additionally exercises the exact private
 `EmilienxD/harness-e2e` repository with the real authenticated `gh` CLI, while retaining
 fake Responses inference and isolated real Pi JSON/RPC at project and user scope. It publishes
-a parent/child draft batch, verifies labels and rewritten references, adds a maintainer comment,
-and verifies both readers receive the live issue graph. Dry-run leaves GitHub untouched;
-publication and repeat publication make zero inference requests. The active GitHub account must
-be `EmilienxD`. A token is passed to the isolated child environment in memory only.
-The run closes only its UUID-tagged issues and restores any gateway label it added; it never
-resets the fixture, changes branches, or recreates the repository. Run this explicit live command
-when GitHub acceptance is needed; `npm test` retains credential-free local journeys.
+a parent/child draft batch through `scripts/issue_drafts.py`, verifies labels, native links, and
+rewritten references, adds a maintainer comment, and verifies both readers run their bundled
+`scripts/issue_context.py` to receive the live issue graph. Dry-run leaves GitHub untouched.
+The active GitHub account must be `EmilienxD`. A token is passed to the isolated child environment
+in memory only. The run closes only its UUID-tagged issues and restores any gateway label it added;
+it never resets the fixture, changes branches, or recreates the repository. Run this explicit live
+command when GitHub acceptance is needed; `npm test` retains credential-free local journeys.
 
-## Pi document drafts, Git cleanup and test workflows
+## Pi document drafts and Git cleanup
 
 `test:pi-no-new-documents` installs actual project/user catalogue payloads, then runs JSON/RPC
 with the fake Responses endpoint shared with Codex. It checks denied direct/shell/nested creations,
@@ -564,17 +528,7 @@ it asserts newly created files, denied effects and twelve inference requests. Th
 eight journeys; commands add zero inference requests. See the [document-guard implementation and source evidence](../../docs/user/tools/guards/no-new-documents.md#implementation-and-verification)
 for the event-guard choice and coverage boundary.
 
-`test:pi-cleanup-git` verifies project JSON and user RPC invocation through native skill expansion.
-Inventory collection performs only local Git and fake paginated GitHub reads. The scripted model
-waits for named approval, rechecks live state, preserves a branch with newly arrived commits, and
-removes only the approved merged branch/worktree. Unrelated input starts no inventory; unavailable
-skills/helpers stop before inference. These checks certify integration, not unscripted cleanup judgment.
-
-`test:pi-test-workflows` installs the shared skill and executes its bundled Python script
-with package managers offline and no installed helper CLI. Project JSON and user RPC run a passing acceptance check before explicit confirmation,
-then introduce a regression and prove failed acceptance leaves verification stale. Broken/invalid
-coverage, exact hashes, request counts, skill removal and absence of installed host CLIs are checked. Status
-and confirmation do not execute the acceptance steps themselves.
+`test:pi-cleanup-git` verifies project JSON and user RPC invocation through native `/skill:cleanup-git` expansion with no Pi extension, no Pi-only `/cleanup-git` alias, and no `pi-transport` dependency. The agent runs the installed `scripts/inventory.py` through Pi's native shell tool to collect read-only local Git and fake paginated GitHub facts without pre-inference injection. The scripted model waits for named approval, verifies approval-withheld preservation, rechecks live state, preserves a branch with newly arrived commits, and removes only the approved merged branch and linked worktree. Unrelated input triggers no inventory or GitHub reads, and receipt-driven uninstall removes the skill cleanly. These checks certify integration, not unscripted cleanup judgment.
 
 These journeys use real Pi 1.2.0 on Windows, isolated configuration/session directories and fake
 inference only. POSIX runtime acceptance and Pi TUI behavior need their own applicable checks.

@@ -1,6 +1,6 @@
 # Setup command aliases
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install setup-command-aliases`. See [installation and scope](../../getting-started.md).
 

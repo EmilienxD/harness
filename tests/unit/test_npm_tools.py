@@ -113,7 +113,7 @@ def test_manifest_rejects_mutable_or_non_registry_npm_sources(tmp_path, package,
         load_tool(tmp_path)
 
 
-@pytest.mark.parametrize("platform", list(Platform))
+@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI))
 @pytest.mark.parametrize("scope", ["project", "user"])
 def test_chrome_devtools_installs_shared_skill_and_receipt_driven_removal(tmp_path, monkeypatch, npm, platform, scope):
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))

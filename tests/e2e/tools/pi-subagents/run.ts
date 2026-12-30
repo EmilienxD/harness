@@ -140,7 +140,7 @@ export async function runPiSubagentsJourney(route: Route, options: {
     Object.assign(env, { UV_TOOL_DIR: join(fixture.root, "uv-tools"), UV_TOOL_BIN_DIR: bin, UV_PYTHON: python, UV_PYTHON_DOWNLOADS: "never", UV_NO_PROGRESS: "1" });
     const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
     env[pathKey] = `${bin}${delimiter}${env[pathKey] ?? ""}`;
-    const packages = ["subagents", ...(options.fullStack ? ["grill-me-in-cloud", "command-guard", "on-read-reminder", "on-edit-reminder", "no-new-documents", "prefer-fewer-comments", "mid-prompt-skills"] : [])];
+    const packages = ["subagents", ...(options.fullStack ? ["grill-me-in-cloud", "command-guard", "no-new-documents", "prefer-fewer-comments", "mid-prompt-skills"] : [])];
     await runFixtureInstaller(fixture.workspace, "install", packages, { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });
     if (options.alternateRoot) {
       await runFixtureInstaller({ ...fixture.workspace, projectRoot: unrelated }, "install", ["subagents"], { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });

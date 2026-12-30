@@ -1,5 +1,5 @@
 name = "handoff"
-version = "1.2.1"
+version = "1.3.0"
 description = "Compacts the conversation into a handoff doc for another agent"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/productivity/handoff/SKILL.md"
 
@@ -10,6 +10,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

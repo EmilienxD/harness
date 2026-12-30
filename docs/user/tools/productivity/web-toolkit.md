@@ -1,6 +1,6 @@
 # Web toolkit
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install web-toolkit`. See [Get started](../../getting-started.md) for provider and scope options.
 

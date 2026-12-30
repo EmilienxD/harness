@@ -1,6 +1,6 @@
 # Prefer Fewer Comments
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Encourage concise comments and docstrings in newly written code.
 
@@ -14,7 +14,7 @@ Use it when agent-generated explanations are cluttering otherwise readable code.
 harness install prefer-fewer-comments
 ```
 
-Add `--platform pi` for Pi or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent or run `/reload` in Pi. Approve Pi project resources when prompted.
+Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent (or start a new Antigravity session; in Pi run `/reload` and approve project resources when prompted).
 
 ## Use it
 
@@ -23,5 +23,7 @@ Review the installed comment-budget policy and adjust limits for your project. T
 ## Limits
 
 This is a guardrail for supported agent tool calls, not a security sandbox. Start the session in the project whose policies you want to use.
+
+On Antigravity (`agy`), the hook tracks native `write_file` and `edit_file` calls via `PreToolUse` before-snapshots correlated by `(conversationId, toolCall.id)` and `PostToolUse` diff checks, appending non-blocking advice via `overwriteResult` while preserving the original tool output. Shell writes through `run_command`, MCP tools, and other unsupported tools are outside native Antigravity coverage.
 
 See [Configuration](../../configuration.md#guard-policies) for scope and customization.

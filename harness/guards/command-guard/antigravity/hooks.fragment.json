@@ -1,0 +1,16 @@
+{
+  "harness-command-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} ${HOOKS_DIR}/command_guard_antigravity.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

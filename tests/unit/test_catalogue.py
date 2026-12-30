@@ -248,13 +248,14 @@ def test_catalogue_offers_pi_and_keeps_the_default_claude_chatgpt_flow(monkeypat
         ("outro", "Done!  Review installed packages before use."),
     ]
     provider_event = events[1]
-    assert provider_event[2] == ["Claude Code", "ChatGPT", "Pi"]
+    assert provider_event[2] == ["Claude Code", "ChatGPT", "Pi", "Antigravity"]
     package_event = events[3]
     assert package_event[2] == ["aboard"]
     assert [(option.label, option.detail) for option in cli._provider_options()] == [
         ("Claude Code", ""),
         ("ChatGPT", ""),
         ("Pi", ""),
+        ("Antigravity", ""),
     ]
     assert reconciled == {
         Platform.CLAUDE: {"aboard"},
@@ -1209,8 +1210,8 @@ def test_project_install_keeps_secret_ignores_inside_their_directories(tmp_path)
 
 
 @pytest.mark.parametrize("platform, directory", [(Platform.CLAUDE, ".claude"), (Platform.CHATGPT, ".codex")])
-def test_commit_install_ignores_local_config_without_editing_project_gitignore(tmp_path, platform, directory):
-    tool = discover()["commit"]
+def test_grill_me_in_cloud_install_ignores_local_config_without_editing_project_gitignore(tmp_path, platform, directory):
+    tool = discover()["grill-me-in-cloud"]
     project = tmp_path / "project"
     project.mkdir()
     (project / ".gitignore").write_text("user-rule\n")
@@ -1221,6 +1222,42 @@ def test_commit_install_ignores_local_config_without_editing_project_gitignore(t
     assert (project / ".gitignore").read_text() == "user-rule\n"
     assert "config.local.json" in (project / ".harness/.gitignore").read_text().splitlines()
     assert not (project / directory / ".gitignore").exists()
+
+
+def test_chatgpt_install_uses_native_hooks_and_skill_roots(tmp_path):
+    tool = discover()["enable-desktop-notification"]
+    target = Target.for_project(tmp_path, platform="chatgpt")
+    CatalogueInstaller({tool.name: tool}, target, ReceiptStore.load(tmp_path / "receipts.json")).reconcile({tool.name})
+
+    assert (tmp_path / ".codex/hooks/enable_desktop_notification_hook.py").is_file()
+    assert (tmp_path / ".agents/skills/enable-desktop-notification/SKILL.md").is_file()
+    assert (tmp_path / ".agents/skills/enable-desktop-notification/agents/openai.yaml").is_file()
+    assert not (tmp_path / ".claude").exists()
+
+    hooks = json.loads((tmp_path / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
+    assert set(hooks) == {"Stop", "UserPromptSubmit"}
+    for groups in hooks.values():
+        command = groups[0]["hooks"][0]["command"]
+        assert "enable_desktop_notification_hook.py" in command
+        assert "--chatgpt" in command
+        assert "${" not in command
+
+
+@pytest.mark.parametrize("platforms", ['"pi"', '[]', '["unknown"]'])
+def test_invalid_dependency_platform_filter_rejected(tmp_path, platforms):
+    (tmp_path / "payload").write_text("payload")
+    (tmp_path / "harness.toml").write_text(f'''name = "example"
+version = "1.0.0"
+description = "Example"
+dependencies = [{{name = "support", platforms = {platforms}}}]
+[platforms.pi]
+status = "supported"
+[[files]]
+src = "payload"
+dest = "payload"
+''')
+    with pytest.raises(ManifestError, match="dependency platforms"):
+        load_tool(tmp_path)
 
 
 def test_upgrade_moves_existing_secret_ignore_out_of_project_gitignore(tmp_path):
@@ -1427,14 +1464,18 @@ def test_every_catalogue_manifest_loads():
     assert {
         "address-this", "review-this", "harness-cli", "communication-hooks",
         "improve-codebase-architecture", "senior-advisor", "grill-me-in-lavish",
+        "prefer-edit-tool", "prefer-read-tool", "report-gotchas",
+        "on-edit-block", "on-edit-reminder", "on-read-reminder",
+        "test-workflows", "commit",
+        "path-guard-common", "pi-path-guards",
     }.isdisjoint(tools)
     expected_categories = {
         "planning": {
             "audit", "breakdown-help-wanted-issue", "grill-me", "grill-me-in-cloud", "lavish", "prototype",
             "read-all-adrs", "websearch", "writing-adrs",
         },
-        "engineering": {"commit", "resolving-merge-conflicts", "setup-git-worktree-maker"},
-        "building": {"flush-out-useless-tests", "issue-readers", "issue-writers", "tdd", "test-workflows"},
+        "engineering": {"resolving-merge-conflicts", "setup-git-worktree-maker"},
+        "building": {"flush-out-useless-tests", "issue-readers", "issue-writers", "tdd"},
         "shipping": {"setup-help"},
         "productivity": {
             "background-shell",
@@ -1456,12 +1497,12 @@ def test_every_catalogue_manifest_loads():
             "pi-subagents-toolkit",
         },
         "guards": {
-            "command-guard", "slash-command-guard", "exclude-unwanted-tools", "no-new-documents", "on-edit-block", "on-edit-reminder", "on-read-reminder",
+            "command-guard", "slash-command-guard", "exclude-unwanted-tools", "no-new-documents",
             "prefer-fewer-comments",
             "redirect-subagents", "usage-limit-wait",
         },
         "vscode": {"aboard", "auto"},
-        "internal": {"pi-transport", "pi-path-guards", "pi-issue-workflows", "path-guard-common"},
+        "internal": {"pi-transport"},
     }
     actual_categories = {}
     catalogue_root = next(parent for parent in tools["aboard"].root.parents if parent.name == "harness")
@@ -1469,6 +1510,9 @@ def test_every_catalogue_manifest_loads():
         category = tool.root.relative_to(catalogue_root).parts[0]
         actual_categories.setdefault(category, set()).add(name)
     assert actual_categories == expected_categories
+    assert sum(1 for tool in tools.values() if tool.selectable) == 54
+    for tool in tools.values():
+        resolve_dependencies([tool], tools)
 
 
 def test_vsix_is_verified_before_host_install(monkeypatch):
@@ -1720,14 +1764,14 @@ def test_review_lists_additions_before_removals_and_flags_removals(tmp_path):
         set(),
         [Target.for_project(tmp_path, Platform.CLAUDE), Target.for_project(tmp_path, Platform.CHATGPT)],
         {
-            Platform.CLAUDE: [Change("remove", "issue-writers"), Change("install", "commit")],
+            Platform.CLAUDE: [Change("remove", "issue-writers"), Change("install", "caveman")],
             Platform.CHATGPT: [Change("remove", "issue-writers")],
         },
     )
     marked = [line for line in lines if line.startswith("    +") or line.startswith("    -")]
 
     assert marked == [
-        "    + install (1)  commit",
+        "    + install (1)  caveman",
         "    - remove  (1)  issue-writers",
         "    - remove  (1)  issue-writers",
     ]

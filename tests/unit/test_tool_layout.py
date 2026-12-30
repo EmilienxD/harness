@@ -149,6 +149,7 @@ def test_first_party_tools_use_root_shared_shallow_platform_overlays():
                 expected = {
                     "claude": "claude/settings.fragment.json",
                     "chatgpt": "chatgpt/hooks.fragment.json",
+                    "antigravity": "antigravity/hooks.fragment.json",
                 }[platform]
                 assert normalized == expected, (
                     f"{tool.name}: {platform} fragment must be {expected}"

@@ -1,6 +1,8 @@
-"""Cleanup facts at the invocation hook boundary; Git runs against real repositories."""
+"""Cleanup inventory CLI, standalone skill packaging, upgrade from 1.2.7, and clean uninstall."""
+from __future__ import annotations
+
+from dataclasses import replace
 import importlib.util
-import io
 import json
 import os
 from pathlib import Path
@@ -12,12 +14,15 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+from harness_cli.cli import main as cli_main
 from harness_cli.installer import CatalogueInstaller, Target
-from harness_cli.manifest import load_tool
+from harness_cli.manifest import SupportStatus, discover, load_tool
+from harness_cli.pi_packages import package_root
+from harness_cli.platforms import Platform
 from harness_cli.receipts import ReceiptStore
 
-HOOK = Path(__file__).parents[2] / "harness/productivity/cleanup-git/cleanup_git_hook.py"
-SCRIPT = HOOK.with_name("cleanup_git.py")
+PACKAGE_DIR = Path(__file__).parents[2] / "harness/productivity/cleanup-git"
+SCRIPT = PACKAGE_DIR / "scripts/inventory.py"
 
 
 def inventory(root):
@@ -34,6 +39,71 @@ def load_script():
 def gh_available(monkeypatch):
     real_which = shutil.which
     monkeypatch.setattr(shutil, "which", lambda name: "gh" if name == "gh" else real_which(name))
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+
+
+def env_without_gh(tmp_path: Path) -> dict[str, str]:
+    """Build a subprocess environment with git available and gh excluded from PATH."""
+    git_exe = shutil.which("git")
+    assert git_exe is not None
+    kept_dirs = []
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        if not entry:
+            continue
+        directory = Path(entry)
+        if any((directory / name).is_file() for name in ("gh", "gh.exe", "gh.cmd", "gh.bat")):
+            continue
+        kept_dirs.append(entry)
+    git_dir = str(Path(git_exe).parent)
+    if git_dir not in kept_dirs:
+        kept_dirs.insert(0, git_dir)
+    env = dict(os.environ)
+    env["PATH"] = os.pathsep.join(kept_dirs)
+    env["CODEX_HOME"] = str(tmp_path / "empty-codex-home")
+    assert shutil.which("git", path=env["PATH"]) is not None
+    assert shutil.which("gh", path=env["PATH"]) is None
+    return env
+
+
+def parse_toon_table_row(output: str, table_prefix: str, row_index: int = 0) -> dict[str, str]:
+    header = next(line for line in output.splitlines() if line.startswith(table_prefix))
+    columns = header.split("{", 1)[1].removesuffix("}:").split(",")
+    rows = output.split(header + "\n", 1)[1].splitlines()
+    cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', rows[row_index].strip())
+    return {
+        col: json.loads(cell) if cell.startswith('"') else cell
+        for col, cell in zip(columns, cells, strict=True)
+    }
+
+
+def parse_toon_table(output: str, table_prefix: str) -> list[dict[str, str]]:
+    header = next(line for line in output.splitlines() if line.startswith(table_prefix))
+    count = int(header.split("[", 1)[1].split("]", 1)[0])
+    columns = header.split("{", 1)[1].removesuffix("}:").split(",")
+    rows = output.split(header + "\n", 1)[1].splitlines()[:count]
+    parsed = []
+    for row in rows:
+        cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', row.strip())
+        parsed.append({
+            col: json.loads(cell) if cell.startswith('"') else cell
+            for col, cell in zip(columns, cells, strict=True)
+        })
+    return parsed
+
+
+def _parse_frontmatter(path: Path) -> dict[str, str]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "---"
+    end = lines.index("---", 1)
+    fields: dict[str, str] = {}
+    for line in lines[1:end]:
+        if ":" in line and not line.startswith(" "):
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip().strip('"')
+    return fields
 
 
 def test_inventory_output_uses_titled_toon_tables_and_preserves_nested_facts():
@@ -83,21 +153,34 @@ def test_inventory_output_quotes_ambiguous_strings_and_escapes_file_names(value,
     )
 
 
-def test_script_emits_utf8_toon_with_complete_file_entries(tmp_path):
+def test_script_emits_utf8_toon_with_bounded_and_full_file_entries(tmp_path):
     root = tmp_path / "répo"
     root.mkdir()
     git(root, "init", "-b", "main")
     git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
     for index in range(8):
         (root / f"café-{index}.txt").write_text("new\n")
-    result = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True,
-                            env={**os.environ, "PYTHONIOENCODING": "ascii"})
-    assert result.returncode == 0, result.stderr
-    context = result.stdout.decode("utf-8")
-    assert context.startswith("# Git cleanup inventory\n")
-    assert "\r" not in context
-    assert "    changes[8]{path,status,modified_at}:" in context
-    assert all(f"café-{index}.txt,??," in context for index in range(8))
+    env = {**env_without_gh(tmp_path), "PYTHONIOENCODING": "ascii"}
+
+    bounded = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True, env=env)
+    assert bounded.returncode == 0, bounded.stderr
+    bounded_text = bounded.stdout.decode("utf-8")
+    assert bounded_text.startswith("# Git cleanup inventory\n")
+    assert "\r" not in bounded_text
+    assert "    changes[5]{path,status,modified_at}:" in bounded_text
+    assert all(f"café-{index}.txt,??," in bounded_text for index in range(5))
+    wt = parse_toon_table_row(bounded_text, "worktrees[1]{")
+    assert wt["clean"] == "false"
+    assert wt["changes_count"] == "8"
+    assert wt["changes_omitted"] == "3"
+
+    full = subprocess.run([sys.executable, str(SCRIPT), "--all-files"], cwd=root, capture_output=True, env=env)
+    assert full.returncode == 0, full.stderr
+    full_text = full.stdout.decode("utf-8")
+    assert full_text.startswith("# Git cleanup inventory\n")
+    assert "\r" not in full_text
+    assert "    changes[8]{path,status,modified_at}:" in full_text
+    assert all(f"café-{index}.txt,??," in full_text for index in range(8))
 
 
 def test_script_reports_local_merge_evidence_without_changing_refs(tmp_path):
@@ -220,35 +303,6 @@ def test_protected_and_dependent_branches_are_preserved_even_when_merged(tmp_pat
         assert branches[name]["reasons"]
     assert branches["parent"]["dependents"] == ["child"]
     assert branches["merged"]["decision"] == "eligible"
-
-
-def test_hook_injects_local_summary_and_a_direct_refresh_command(tmp_path):
-    root = tmp_path / "repo"
-    root.mkdir()
-    git(root, "init", "-b", "main")
-    git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
-    git(root, "branch", "merged")
-    result = subprocess.run([sys.executable, str(HOOK), "--chatgpt"],
-                            input=json.dumps({"prompt": "$cleanup-git", "cwd": str(root)}),
-                            capture_output=True, text=True, encoding="utf-8")
-    assert result.returncode == 0, result.stderr
-    output = json.loads(result.stdout)
-    context = output["hookSpecificOutput"]["additionalContext"]
-    assert context.startswith("# Git cleanup inventory\n")
-    assert "branches[2]{" in context
-    command_line = next(line for line in context.splitlines() if line.startswith("inventory_command[2]: "))
-    # Read only the primitive command cells, independently of the inventory renderer.
-    cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', command_line.split(": ", 1)[1])
-    refresh_command = [json.loads(cell) if cell.startswith('"') else cell for cell in cells]
-    assert refresh_command == [sys.executable, str(SCRIPT)]
-    cwd_line = next(line for line in context.splitlines() if line.startswith("inventory_cwd: "))
-    cwd = cwd_line.removeprefix("inventory_cwd: ")
-    cwd = json.loads(cwd) if cwd.startswith('"') else cwd
-    assert cwd == str(root.resolve())
-    refresh = subprocess.run(refresh_command, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
-    assert refresh.returncode == 0, refresh.stderr
-    assert refresh.stdout.startswith("# Git cleanup inventory\n")
-    assert f"target_oid: {git(root, 'rev-parse', 'main')}\n" in refresh.stdout
 
 
 def test_merged_pr_does_not_authorize_deleting_later_local_commits(tmp_path, monkeypatch):
@@ -386,80 +440,536 @@ def test_broken_worktree_cannot_borrow_its_parent_repository_clean_status(tmp_pa
     assert checkout["errors"]
 
 
-@pytest.mark.parametrize("platform", ["claude", "chatgpt"])
-def test_installed_hook_and_skill_script_run_and_uninstall_together(tmp_path, platform):
-    root = tmp_path / "repo"
-    root.mkdir()
-    git(root, "init", "-b", "main")
-    git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
-    tool = load_tool(HOOK.parent)
-    target = Target.for_project(root, platform)
-    installer = CatalogueInstaller({tool.name: tool}, target, ReceiptStore.load(tmp_path / "receipts.json"))
-    installer.reconcile({tool.name})
-    hook = target.destination_path("hooks", "cleanup_git_hook.py")
-    script = target.destination_path("skills", "cleanup-git/cleanup_git.py")
-    facts = subprocess.run([sys.executable, str(script)], cwd=root,
-                           capture_output=True, text=True, encoding="utf-8")
-    assert facts.returncode == 0, facts.stderr
-    output = subprocess.run([sys.executable, str(hook), f"--{platform}"],
-                            input=json.dumps({"prompt": "/cleanup-git", "cwd": str(root)}),
-                            capture_output=True, text=True, encoding="utf-8")
-    assert output.returncode == 0, output.stderr
-    context = json.loads(output.stdout)["hookSpecificOutput"]["additionalContext"]
-    target_line = f"target_oid: {git(root, 'rev-parse', 'main')}\n"
-    assert target_line in context
-    assert target_line in facts.stdout
-    assert context.startswith("# Git cleanup inventory\n")
-    assert facts.stdout.startswith("# Git cleanup inventory\n")
-    installer.reconcile(set())
-    assert not script.exists()
-    assert not hook.exists()
-    assert not target.destination_path("hooks", "cleanup_git.py").exists()
-
-
-def git(root, *args):
-    return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
-
-
-def test_large_untracked_inventories_stay_bounded_with_an_omitted_count(tmp_path, monkeypatch):
+def test_large_untracked_inventories_stay_bounded_with_an_omitted_count(tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     git(root, "init", "-b", "main")
     git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
     for index in range(80):
         (root / f"generated-{index}.txt").write_text("x\n")
-    monkeypatch.syspath_prepend(str(HOOK.parent))
-    spec = importlib.util.spec_from_file_location("cleanup_hook", HOOK)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    real_run = module.subprocess.run
-    monkeypatch.setattr(module.subprocess, "run", lambda args, **kwargs: real_run(args, **kwargs) if args[0] != "gh"
-                        else subprocess.CompletedProcess(args, 1, "", "offline"))
-    output = module.handle({"hook_event_name": "UserPromptSubmit", "prompt": "/cleanup-git", "cwd": str(root)})
-    context = output["hookSpecificOutput"]["additionalContext"]
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env_without_gh(tmp_path),
+    )
+    assert result.returncode == 0, result.stderr
+    context = result.stdout
     assert "    changes[5]{path,status,modified_at}:" in context
-    header = next(line for line in context.splitlines() if line.startswith("worktrees[1]{"))
-    columns = header.split("{", 1)[1].removesuffix("}:").split(",")
-    # Counts are numeric cells at the same positions as their table columns.
-    row = context.split(header + "\n", 1)[1].splitlines()[0]
-    cells = re.findall(r'"(?:\\.|[^"\\])*"|[^,]+', row.strip())
-    assert cells[columns.index("changes_count")] == "80"
-    assert cells[columns.index("changes_omitted")] == "75"
+    wt = parse_toon_table_row(context, "worktrees[1]{")
+    assert wt["clean"] == "false"
+    assert wt["changes_count"] == "80"
+    assert wt["changes_omitted"] == "75"
+    assert "removal_blockers[2]: current-worktree,local-changes" in context
 
 
-def test_hook_decodes_utf8_working_directory(tmp_path, monkeypatch, capsys):
-    monkeypatch.syspath_prepend(str(HOOK.parent))
-    spec = importlib.util.spec_from_file_location("cleanup_utf8_test", HOOK)
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
-    visited = []
-    monkeypatch.setattr(hook, "prepared_inventory", lambda cwd: visited.append(cwd) or "inventory")
-    cwd = tmp_path / "caf\u00e9-\u65e5\u672c\u8a9e-\U0001f600"
-    payload = {"version": 1, "cwd": str(cwd), "hook_event_name": "UserPromptSubmit", "prompt": "/cleanup-git"}
-    stream = io.TextIOWrapper(io.BytesIO(json.dumps(payload, ensure_ascii=False).encode("utf-8")),
-                              encoding="cp1252", errors="surrogateescape")
-    monkeypatch.setattr(sys, "stdin", stream)
-    hook.main()
-    result = json.loads(capsys.readouterr().out)
-    assert visited == [cwd]
-    assert result["hookSpecificOutput"]["additionalContext"] == "inventory"
+def test_cleanup_git_manifest_and_standalone_skill_directory(tmp_path):
+    tool = discover()["cleanup-git"]
+    assert tool.version == "2.1.0"
+    assert tool.requires == ("git",)
+    assert not tool.dependencies
+    assert not tool.actions
+    for platform in (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY):
+        support = tool.support_for(platform)
+        assert support.status is SupportStatus.SUPPORTED
+        assert tool.fragment_for(platform) == {}
+
+    expected_skill_files = [
+        ("skills", "cleanup-git/SKILL.md"),
+        ("skills", "cleanup-git/scripts/inventory.py"),
+    ]
+    assert [(f.root, f.dest) for f in tool.expand(Platform.CLAUDE, "project")] == expected_skill_files
+    assert [(f.root, f.dest) for f in tool.expand(Platform.PI, "project")] == expected_skill_files
+    assert [(f.root, f.dest) for f in tool.expand(Platform.ANTIGRAVITY, "project")] == expected_skill_files
+    assert [(f.root, f.dest) for f in tool.expand(Platform.CHATGPT, "project")] == [
+        *expected_skill_files,
+        ("skills", "cleanup-git/agents/openai.yaml"),
+    ]
+
+    for retired in (
+        "cleanup_git.py",
+        "cleanup_git_hook.py",
+        "cleanup_git_pi.py",
+        "claude",
+        "pi",
+        "chatgpt/hooks.fragment.json",
+    ):
+        assert not (PACKAGE_DIR / retired).exists(), f"retired path still present: {retired}"
+
+    frontmatter = _parse_frontmatter(PACKAGE_DIR / "SKILL.md")
+    assert frontmatter["name"] == "cleanup-git"
+    assert frontmatter["disable-model-invocation"] == "true"
+    openai_yaml = (PACKAGE_DIR / "chatgpt/openai.yaml").read_text(encoding="utf-8")
+    assert "allow_implicit_invocation: false" in openai_yaml
+
+    # Standalone skill directory (SKILL.md + scripts/inventory.py only) is self-sufficient for #40.
+    standalone = tmp_path / "standalone skills" / "cleanup-git"
+    (standalone / "scripts").mkdir(parents=True)
+    shutil.copy2(PACKAGE_DIR / "SKILL.md", standalone / "SKILL.md")
+    shutil.copy2(SCRIPT, standalone / "scripts/inventory.py")
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-b", "main")
+    git(repo, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
+    git(repo, "branch", "merged")
+    run = subprocess.run(
+        [sys.executable, str(standalone / "scripts/inventory.py")],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env_without_gh(tmp_path),
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.startswith("# Git cleanup inventory\n")
+    branches = {row["name"]: row for row in parse_toon_table(run.stdout, "branches[")}
+    assert branches["merged"]["decision"] == "eligible"
+    assert branches["main"]["decision"] == "preserve"
+
+
+@pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI])
+def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(tmp_path, platform):
+    workspace = tmp_path / "workspace with spaces"
+    root = workspace / "repo with spaces"
+    root.mkdir(parents=True)
+    git(root, "init", "-b", "main")
+    git(root, "config", "user.name", "Fixture")
+    git(root, "config", "user.email", "fixture@example.invalid")
+    (root / ".gitignore").write_text(".env\n.claude/\n.agents/\n.pi/\n")
+    (root / "tracked.txt").write_text("original\n", encoding="utf-8")
+    git(root, "add", ".")
+    git(root, "commit", "-m", "base")
+
+    # Rewritten-history (squash-merged) branch.
+    git(root, "switch", "-c", "squashed")
+    (root / "squash.txt").write_text("squashed content\n", encoding="utf-8")
+    git(root, "add", "squash.txt")
+    git(root, "commit", "-m", "squash feature")
+    git(root, "switch", "main")
+    git(root, "merge", "--squash", "squashed")
+    git(root, "commit", "-m", "apply squashed feature")
+
+    # Clean merged, protected, policy-protected, and divergent branches.
+    git(root, "branch", "merged-clean")
+    git(root, "branch", "release/1.0")
+    git(root, "branch", "policy-keep")
+    git(root, "config", "branch.policy-keep.deleteMerged", "false")
+    git(root, "switch", "-c", "divergent")
+    (root / "divergent.txt").write_text("ahead\n", encoding="utf-8")
+    git(root, "add", "divergent.txt")
+    git(root, "commit", "-m", "divergent commit")
+    git(root, "switch", "main")
+
+    # Linked worktree with spaces, lock, dirty tracked/untracked/ignored files, submodule, and ongoing operation.
+    sub_origin = tmp_path / "sub origin"
+    sub_origin.mkdir()
+    git(sub_origin, "init", "-b", "main")
+    git(sub_origin, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "sub")
+
+    linked = workspace / "linked wt with spaces"
+    git(root, "worktree", "add", "-b", "wt-branch", str(linked))
+    subprocess.run(
+        ["git", "-C", str(linked), "-c", "protocol.file.allow=always", "submodule", "add", str(sub_origin), "vendor/sub"],
+        check=True,
+        capture_output=True,
+    )
+    (linked / "tracked.txt").write_text("dirty edit\n", encoding="utf-8")
+    (linked / "untracked.txt").write_text("untracked\n", encoding="utf-8")
+    (linked / ".env").write_text("secret=1\n", encoding="utf-8")
+    git(root, "worktree", "lock", "--reason", "in active review", str(linked))
+    linked_git_dir = Path(git(linked, "rev-parse", "--absolute-git-dir"))
+    (linked_git_dir / "MERGE_HEAD").write_text(git(root, "rev-parse", "HEAD") + "\n", encoding="utf-8")
+
+    # Install cleanup-git into the repository with spaces.
+    tool = load_tool(PACKAGE_DIR)
+    target = Target.for_project(root, platform)
+    installer = CatalogueInstaller({tool.name: tool}, target, ReceiptStore.load(tmp_path / "receipts.json"))
+    installer.reconcile({tool.name})
+    installed_script = target.destination_path("skills", "cleanup-git/scripts/inventory.py")
+    assert installed_script.is_file()
+    assert not (target.install_root / "hooks").exists()
+
+    # Nested directory with spaces inside the repository.
+    nested = root / "nested dir" / "deep sub dir"
+    nested.mkdir(parents=True)
+
+    # Snapshot repository state before running inventory to assert zero mutation.
+    refs_before = git(root, "show-ref")
+    worktrees_before = git(root, "worktree", "list", "--porcelain")
+    main_status_before = git(root, "status", "--porcelain=v1", "--ignored=matching")
+    linked_status_before = git(linked, "status", "--porcelain=v1", "--ignored=matching")
+    tracked_bytes_before = (root / "tracked.txt").read_bytes()
+    linked_bytes_before = (linked / "tracked.txt").read_bytes()
+
+    env = env_without_gh(tmp_path)
+    first = subprocess.run(
+        [sys.executable, str(installed_script)],
+        cwd=nested,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert first.returncode == 0, first.stderr
+    assert first.stdout.startswith("# Git cleanup inventory\n")
+    assert "snapshot_consistent: true\n" in first.stdout
+    assert "github_status: unavailable\n" in first.stdout
+
+    # Verify zero mutations by inventory.
+    assert git(root, "show-ref") == refs_before
+    assert git(root, "worktree", "list", "--porcelain") == worktrees_before
+    assert git(root, "status", "--porcelain=v1", "--ignored=matching") == main_status_before
+    assert git(linked, "status", "--porcelain=v1", "--ignored=matching") == linked_status_before
+    assert (root / "tracked.txt").read_bytes() == tracked_bytes_before
+    assert (linked / "tracked.txt").read_bytes() == linked_bytes_before
+
+    branches = {row["name"]: row for row in parse_toon_table(first.stdout, "branches[")}
+    assert branches["merged-clean"]["decision"] == "eligible"
+    assert branches["merged-clean"]["merged_into_target"] == "true"
+    assert branches["divergent"]["decision"] == "unresolved"
+    assert branches["divergent"]["merged_into_target"] == "false"
+    assert branches["squashed"]["decision"] == "unresolved"
+    assert branches["squashed"]["merged_into_target"] == "false"
+    # Unavailable gh must never make squashed or divergent look merged.
+    assert branches["squashed"]["pr_status"] == "unavailable"
+    for protected_name in ("main", "release/1.0", "policy-keep", "wt-branch"):
+        assert branches[protected_name]["decision"] == "preserve"
+
+    worktrees = {row["branch"]: row for row in parse_toon_table(first.stdout, "worktrees[")}
+    assert worktrees["main"]["current"] == "true"
+    assert worktrees["wt-branch"]["locked"] == "true"
+    assert worktrees["wt-branch"]["clean"] == "false"
+    assert worktrees["wt-branch"]["has_submodules"] == "true"
+    assert "operations[1]: merge" in first.stdout
+    assert "locked,local-changes,ignored-files,operation-in-progress,submodules" in first.stdout
+
+    # Post-inventory change: new commit arrives on merged-clean; refreshed run must flip it out of eligible.
+    git(root, "switch", "merged-clean")
+    (root / "later.txt").write_text("arrived after scan\n", encoding="utf-8")
+    git(root, "add", "later.txt")
+    git(root, "commit", "-m", "post-inventory work")
+    git(root, "switch", "main")
+
+    refreshed = subprocess.run(
+        [sys.executable, str(installed_script)],
+        cwd=nested,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert refreshed.returncode == 0, refreshed.stderr
+    branches_after = {row["name"]: row for row in parse_toon_table(refreshed.stdout, "branches[")}
+    assert branches_after["merged-clean"]["head"] != branches["merged-clean"]["head"]
+    assert branches_after["merged-clean"]["merged_into_target"] == "false"
+    assert branches_after["merged-clean"]["decision"] == "unresolved"
+
+    # Clean uninstall removes script and skill directory.
+    installer.reconcile(set())
+    assert not installed_script.exists()
+    assert not target.destination_path("skills", "cleanup-git/SKILL.md").exists()
+
+
+def test_installed_script_missing_target_invalid_args_and_non_git_dir(tmp_path):
+    env = env_without_gh(tmp_path)
+
+    # Missing target (no origin/HEAD, main, or master).
+    repo = tmp_path / "no-target"
+    repo.mkdir()
+    git(repo, "init", "-b", "custom-topic")
+    git(repo, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
+    git(repo, "branch", "other-topic")
+    missing_target = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert missing_target.returncode == 0, missing_target.stderr
+    assert "target: null\n" in missing_target.stdout
+    assert "target_oid: null\n" in missing_target.stdout
+    branches = {row["name"]: row for row in parse_toon_table(missing_target.stdout, "branches[")}
+    assert branches["custom-topic"]["decision"] == "preserve"
+    assert branches["other-topic"]["decision"] == "unresolved"
+    assert "target-unresolved,merge-not-proven" in missing_target.stdout
+
+    # Unknown argument exits non-zero with structured TOON error.
+    bad_args = subprocess.run(
+        [sys.executable, str(SCRIPT), "--unknown"],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert bad_args.returncode == 1
+    assert bad_args.stderr.startswith("# Git cleanup inventory\nerror:")
+
+    # Outside any Git repository exits non-zero with structured TOON error.
+    non_git = tmp_path / "not-a-repo"
+    non_git.mkdir()
+    outside = subprocess.run(
+        [sys.executable, str(SCRIPT)],
+        cwd=non_git,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert outside.returncode == 1
+    assert outside.stderr.startswith("# Git cleanup inventory\nerror:")
+
+
+def _stage_previous_1_2_7(tmp_path: Path):
+    """Build a synthetic 1.2.7 cleanup-git package matching the pre-#37 layout."""
+    prev = tmp_path / "prev-cleanup-git-1.2.7"
+    (prev / "claude").mkdir(parents=True)
+    (prev / "chatgpt").mkdir(parents=True)
+    (prev / "pi").mkdir(parents=True)
+    (prev / "harness.toml").write_text(
+        'name = "cleanup-git"\n'
+        'version = "1.2.7"\n'
+        'description = "Explain every local branch and worktree before confirming cleanup"\n'
+        'requires = ["git"]\n'
+        'dependencies = [{ name = "pi-transport", version = ">=1.0.0,<2.0.0", lifecycle = "coupled", platforms = ["pi"] }]\n\n'
+        '[platforms.pi]\nstatus = "supported"\n\n'
+        '[platforms.claude]\nstatus = "supported"\nfragment = "claude/settings.fragment.json"\n\n'
+        '[platforms.chatgpt]\nstatus = "supported"\nfragment = "chatgpt/hooks.fragment.json"\n\n'
+        '[[files]]\nsrc = "SKILL.md"\ndest = "cleanup-git/SKILL.md"\nroot = "skills"\n\n'
+        '[[files]]\nsrc = "cleanup_git_hook.py"\ndest = "cleanup_git_hook.py"\nroot = "hooks"\nplatforms = ["claude", "chatgpt"]\nexecutable = true\n\n'
+        '[[files]]\nsrc = "cleanup_git_hook.py"\ndest = "cleanup_git_hook.py"\nroot = "support"\nplatforms = ["pi"]\nexecutable = true\n\n'
+        '[[files]]\nsrc = "cleanup_git.py"\ndest = "cleanup_git.py"\nroot = "hooks"\nplatforms = ["claude", "chatgpt"]\nexecutable = true\n\n'
+        '[[files]]\nsrc = "cleanup_git.py"\ndest = "cleanup_git.py"\nroot = "support"\nplatforms = ["pi"]\nexecutable = true\n\n'
+        '[[files]]\nsrc = "cleanup_git.py"\ndest = "cleanup-git/cleanup_git.py"\nroot = "skills"\nexecutable = true\n\n'
+        '[[files]]\nsrc = "chatgpt/openai.yaml"\ndest = "cleanup-git/agents/openai.yaml"\nroot = "skills"\nplatforms = ["chatgpt"]\n\n'
+        '[[files]]\nsrc = "pi/extension.ts"\ndest = ".harness-cleanup-git/index.ts"\nroot = "extensions"\nplatforms = ["pi"]\n\n'
+        '[[files]]\nsrc = "cleanup_git_pi.py"\ndest = "cleanup_git_pi.py"\nroot = "support"\nplatforms = ["pi"]\n',
+        encoding="utf-8",
+    )
+    (prev / "SKILL.md").write_text("---\nname: cleanup-git\ndescription: Previous 1.2.7.\ndisable-model-invocation: true\n---\n", encoding="utf-8")
+    (prev / "cleanup_git.py").write_text("# legacy 1.2.7 collector\n", encoding="utf-8")
+    (prev / "cleanup_git_hook.py").write_text("# legacy 1.2.7 hook\n", encoding="utf-8")
+    (prev / "cleanup_git_pi.py").write_text("# legacy 1.2.7 pi helper\n", encoding="utf-8")
+    (prev / "pi/extension.ts").write_text("export default function () {}\n", encoding="utf-8")
+    (prev / "chatgpt/openai.yaml").write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+    (prev / "claude/settings.fragment.json").write_text(
+        json.dumps({
+            "hooks": {
+                "UserPromptSubmit": [{
+                    "hooks": [{
+                        "type": "command",
+                        "command": "${PYTHON}",
+                        "args": ["${HOOKS_DIR}/cleanup_git_hook.py", "--claude"],
+                        "timeout": 600,
+                    }]
+                }]
+            }
+        }),
+        encoding="utf-8",
+    )
+    (prev / "chatgpt/hooks.fragment.json").write_text(
+        json.dumps({
+            "hooks": {
+                "UserPromptSubmit": [{
+                    "hooks": [{
+                        "type": "command",
+                        "command": '${PYTHON} "${HOOKS_DIR}/cleanup_git_hook.py" --chatgpt',
+                        "timeout": 600,
+                    }]
+                }]
+            }
+        }),
+        encoding="utf-8",
+    )
+    return load_tool(prev)
+
+
+def _seed_unrelated_state(project: Path, home: Path, pi_agent: Path, platform: Platform, scope: str) -> tuple[Path, str, Path, dict]:
+    if platform is Platform.CLAUDE:
+        base = (project / ".claude") if scope == "project" else (home / ".claude")
+        skill = base / "skills/personal/SKILL.md"
+        settings = base / "settings.json"
+        settings_obj = {
+            "env": {"KEEP_ME": "1"},
+            "hooks": {
+                "PreToolUse": [{
+                    "matcher": "Bash",
+                    "hooks": [{"type": "command", "command": "/user/personal-hook.sh"}],
+                }]
+            },
+        }
+    elif platform is Platform.CHATGPT:
+        skill_base = (project / ".agents") if scope == "project" else (home / ".agents")
+        cfg_base = (project / ".codex") if scope == "project" else (home / ".codex")
+        skill = skill_base / "skills/personal/SKILL.md"
+        settings = cfg_base / "hooks.json"
+        settings_obj = {
+            "hooks": {
+                "PreToolUse": [{
+                    "matcher": "Bash",
+                    "hooks": [{"type": "command", "command": "/user/personal-codex-hook.sh"}],
+                }]
+            },
+        }
+    else:
+        base = (project / ".pi") if scope == "project" else pi_agent
+        skill = base / "skills/personal/SKILL.md"
+        settings = base / "settings.json"
+        settings_obj = {"theme": "personal", "packages": ["./personal-pkg"]}
+
+    skill.parent.mkdir(parents=True, exist_ok=True)
+    skill_body = "---\nname: personal\ndescription: Personal skill.\n---\n"
+    skill.write_text(skill_body, encoding="utf-8")
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps(settings_obj), encoding="utf-8")
+    return skill, skill_body, settings, settings_obj
+
+
+@pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI])
+@pytest.mark.parametrize("scope", ["project", "user"])
+def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkeypatch, capsys, platform, scope):
+    project = tmp_path / "project"
+    project.mkdir()
+    git(project, "init", "-b", "main")
+    git(project, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
+    home = tmp_path / "home"
+    home.mkdir()
+    pi_agent = tmp_path / "pi-agent"
+    state = tmp_path / "state"
+    monkeypatch.setenv("HARNESS_STATE_DIR", str(state))
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(pi_agent))
+    monkeypatch.setattr("pathlib.Path.home", classmethod(lambda cls: home))
+
+    personal_skill, personal_body, settings_path, expected_settings = _seed_unrelated_state(
+        project, home, pi_agent, platform, scope
+    )
+
+    current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
+    previous_catalogue = dict(current_catalogue)
+    previous_catalogue["cleanup-git"] = replace(_stage_previous_1_2_7(tmp_path), requires=())
+
+    common = [
+        *(["--root", str(project)] if scope == "project" else []),
+        "--platform", platform.value,
+        "--scope", scope,
+        "--json",
+    ]
+
+    # 1. Install previous 1.2.7 version.
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
+    assert cli_main(["install", "cleanup-git", *common]) == 0
+    install_result = json.loads(capsys.readouterr().out)
+    assert install_result["ok"] is True
+
+    target = Target.for_user(platform) if scope == "user" else Target.for_project(project, platform)
+    if platform in (Platform.CLAUDE, Platform.CHATGPT):
+        assert target.destination_path("hooks", "cleanup_git_hook.py").is_file()
+        assert target.destination_path("hooks", "cleanup_git.py").is_file()
+        assert target.destination_path("skills", "cleanup-git/cleanup_git.py").is_file()
+        assert "cleanup_git_hook.py" in settings_path.read_text(encoding="utf-8")
+    else:
+        assert (package_root(target.install_root, "cleanup-git") / "extensions/.harness-cleanup-git/index.ts").is_file()
+        assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
+
+    # 2. Upgrade from 1.2.7 to 2.1.0.
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
+    assert cli_main(["upgrade", *common]) == 0
+    upgrade_result = json.loads(capsys.readouterr().out)
+    assert upgrade_result["ok"] is True
+    changes = upgrade_result["results"][0]["changes"]
+    assert {"action": "upgrade", "package": "cleanup-git", "reason": "1.2.7 -> 2.1.0"} in changes
+    if platform is Platform.PI:
+        assert any(c["action"] == "remove" and c["package"] == "pi-transport" for c in changes)
+
+    installed_skill = target.destination_path("skills", "cleanup-git/SKILL.md")
+    installed_script = target.destination_path("skills", "cleanup-git/scripts/inventory.py")
+    assert installed_skill.read_bytes() == (PACKAGE_DIR / "SKILL.md").read_bytes()
+    assert installed_script.read_bytes() == SCRIPT.read_bytes()
+
+    # Old hooks, fragments, duplicated scripts, Pi extension/package, and unreferenced pi-transport are gone.
+    assert not target.destination_path("skills", "cleanup-git/cleanup_git.py").exists()
+    if platform in (Platform.CLAUDE, Platform.CHATGPT):
+        assert not target.destination_path("hooks", "cleanup_git_hook.py").exists()
+        assert not target.destination_path("hooks", "cleanup_git.py").exists()
+        assert "cleanup_git_hook.py" not in settings_path.read_text(encoding="utf-8")
+    else:
+        assert not package_root(target.install_root, "cleanup-git").exists()
+        assert not package_root(target.install_root, "pi-transport").exists()
+        assert "harness-pi-cleanup-git" not in settings_path.read_text(encoding="utf-8")
+        assert "harness-pi-pi-transport" not in settings_path.read_text(encoding="utf-8")
+
+    # Unrelated settings and user skills survived untouched.
+    assert personal_skill.read_text(encoding="utf-8") == personal_body
+    assert json.loads(settings_path.read_text(encoding="utf-8")) == expected_settings
+
+    # Installed script works directly via subprocess after upgrade.
+    run = subprocess.run(
+        [sys.executable, str(installed_script)],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env_without_gh(tmp_path),
+    )
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.startswith("# Git cleanup inventory\n")
+
+    # 3. Clean uninstall removes cleanup-git completely and preserves unrelated state.
+    assert cli_main(["uninstall", "cleanup-git", *common]) == 0
+    uninstall_result = json.loads(capsys.readouterr().out)
+    assert uninstall_result["ok"] is True
+    assert uninstall_result["results"][0]["changes"] == [
+        {"action": "remove", "package": "cleanup-git", "reason": ""}
+    ]
+    assert not installed_skill.exists()
+    assert not installed_script.exists()
+    assert not installed_skill.parent.exists()
+    assert personal_skill.read_text(encoding="utf-8") == personal_body
+    assert json.loads(settings_path.read_text(encoding="utf-8")) == expected_settings
+
+
+def test_pi_upgrade_from_1_2_7_preserves_pi_transport_for_coinstalled_consumer(tmp_path, monkeypatch, capsys):
+    project = tmp_path / "project"
+    project.mkdir()
+    pi_agent = tmp_path / "pi-agent"
+    state = tmp_path / "state"
+    monkeypatch.setenv("HARNESS_STATE_DIR", str(state))
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(pi_agent))
+
+    current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
+    previous_catalogue = dict(current_catalogue)
+    previous_catalogue["cleanup-git"] = replace(_stage_previous_1_2_7(tmp_path), requires=())
+    common = ["--root", str(project), "--platform", "pi", "--scope", "project", "--json"]
+
+    # Install 1.2.7 cleanup-git alongside another pi-transport consumer (command-guard).
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
+    assert cli_main(["install", "cleanup-git", "command-guard", *common]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+
+    platform_root = project / ".pi"
+    assert (package_root(platform_root, "cleanup-git") / "extensions/.harness-cleanup-git/index.ts").is_file()
+    assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
+    assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
+
+    # Upgrade to 2.0.0: cleanup-git moves to standalone skill, while command-guard and pi-transport survive.
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
+    assert cli_main(["upgrade", *common]) == 0
+    upgrade_result = json.loads(capsys.readouterr().out)
+    assert upgrade_result["ok"] is True
+    assert not package_root(platform_root, "cleanup-git").exists()
+    assert (platform_root / "skills/cleanup-git/SKILL.md").is_file()
+    assert (platform_root / "skills/cleanup-git/scripts/inventory.py").is_file()
+    assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
+    assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
+
+    # Uninstall cleanup-git: command-guard and pi-transport still survive.
+    assert cli_main(["uninstall", "cleanup-git", *common]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    assert not (platform_root / "skills/cleanup-git").exists()
+    assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
+    assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()

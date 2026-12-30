@@ -1,0 +1,18 @@
+{
+  "harness-enable-desktop-notification": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "${PYTHON} ${HOOKS_DIR}/enable_desktop_notification_antigravity.py",
+        "timeout": 15
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "${PYTHON} ${HOOKS_DIR}/enable_desktop_notification_antigravity.py",
+        "timeout": 15
+      }
+    ]
+  }
+}

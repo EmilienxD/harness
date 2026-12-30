@@ -85,10 +85,10 @@ npm run check
 
 npm test
 
-npm run e2e:on-edit-block
+npm run e2e:command-guard
 ```
 
-`npm test` currently includes the real `on-edit-block` journey: it reads the target, observes one hook denial carrying the required guide, retries the edit, and verifies exact final bytes.
+`npm test` runs the real guard, skill, and failure journeys across Claude Code, Codex, and Pi (including `command-guard`, `no-new-documents`, and `session-guards`), verifying allowed actions, hook denials, retries, coexisting hooks, exact final bytes, and inference counts.
 
 **## Diagnosing failures**
 

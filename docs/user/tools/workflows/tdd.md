@@ -1,6 +1,6 @@
 # Test-driven development
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install tdd`. See [installation and scope](../../getting-started.md).
 

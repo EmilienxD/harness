@@ -1,5 +1,5 @@
 name = "grill-me-in-cloud"
-version = "3.0.0"
+version = "3.1.0"
 description = "Publishes visual design interviews to a persistent hosted board"
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
 requires = []
@@ -12,6 +12,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

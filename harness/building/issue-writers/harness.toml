@@ -1,53 +1,24 @@
 name = "issue-writers"
-version = "2.3.14"
-description = "Draft and publish GitHub issues"
+version = "3.1.0"
+description = "Draft specifications and GitHub issues as portable Markdown batches and publish them safely"
 requires = ["git", "gh"]
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
-
-dependencies = [{ name = "pi-issue-workflows", version = ">=1.0.4,<2.0.0", lifecycle = "coupled", platforms = ["pi"] }]
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/issue-writers.md"
 
 [platforms.pi]
 status = "supported"
 
 [platforms.claude]
 status = "supported"
-fragment = "claude/settings.fragment.json"
 
 [platforms.chatgpt]
 status = "supported"
-fragment = "chatgpt/hooks.fragment.json"
+
+[platforms.antigravity]
+status = "supported"
 
 [[files]]
-src = "issues_core.py"
-dest = "issues_core.py"
-root = "hooks"
-platforms = ["claude", "chatgpt"]
-executable = true
-
-[[files]]
-src = "issues_core.py"
-dest = "issues_core.py"
-root = "support"
-platforms = ["pi"]
-executable = true
-
-[[files]]
-src = "issue_writers_hook.py"
-dest = "issue_writers_hook.py"
-root = "hooks"
-platforms = ["claude", "chatgpt"]
-executable = true
-
-[[files]]
-src = "issue_writers_hook.py"
-dest = "issue_writers_hook.py"
-root = "support"
-platforms = ["pi"]
-executable = true
-
-[[files]]
-src = "draft-issue/SKILL.md"
-dest = "draft-issue/SKILL.md"
+src = "to-spec/SKILL.md"
+dest = "to-spec/SKILL.md"
 root = "skills"
 
 [[files]]
@@ -59,23 +30,46 @@ root = "skills"
 src = "publish-issues/SKILL.md"
 dest = "publish-issues/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
 
 [[files]]
-src = "to-spec/SKILL.md"
-dest = "to-spec/SKILL.md"
+src = "issues_core.py"
+dest = "to-spec/scripts/issues_core.py"
 root = "skills"
 
 [[files]]
-src = "to-spec-draft-issue/SKILL.md"
-dest = "to-spec-draft-issue/SKILL.md"
+src = "scripts/issue_drafts.py"
+dest = "to-spec/scripts/issue_drafts.py"
+root = "skills"
+executable = true
+
+[[files]]
+src = "issues_core.py"
+dest = "draft-issues/scripts/issues_core.py"
 root = "skills"
 
 [[files]]
-src = "draft-issue/chatgpt/openai.yaml"
-dest = "draft-issue/agents/openai.yaml"
+src = "scripts/issue_drafts.py"
+dest = "draft-issues/scripts/issue_drafts.py"
+root = "skills"
+executable = true
+
+[[files]]
+src = "issues_core.py"
+dest = "publish-issues/scripts/issues_core.py"
+root = "skills"
+
+[[files]]
+src = "scripts/issue_drafts.py"
+dest = "publish-issues/scripts/issue_drafts.py"
+root = "skills"
+executable = true
+
+[[files]]
+src = "to-spec/chatgpt/openai.yaml"
+dest = "to-spec/agents/openai.yaml"
 root = "skills"
 platforms = ["chatgpt"]
+
 [[files]]
 src = "draft-issues/chatgpt/openai.yaml"
 dest = "draft-issues/agents/openai.yaml"
@@ -87,45 +81,3 @@ src = "publish-issues/chatgpt/openai.yaml"
 dest = "publish-issues/agents/openai.yaml"
 root = "skills"
 platforms = ["chatgpt"]
-
-[[files]]
-src = "to-spec/chatgpt/openai.yaml"
-dest = "to-spec/agents/openai.yaml"
-root = "skills"
-platforms = ["chatgpt"]
-
-[[files]]
-src = "to-spec-draft-issue/chatgpt/openai.yaml"
-dest = "to-spec-draft-issue/agents/openai.yaml"
-root = "skills"
-platforms = ["chatgpt"]
-
-[[files]]
-src = "pi/extension.ts"
-dest = ".harness-issue-writers/index.ts"
-root = "extensions"
-platforms = ["pi"]
-
-[[files]]
-src = "issue_writers_pi.py"
-dest = "issue_writers_pi.py"
-root = "support"
-platforms = ["pi"]
-
-[[files]]
-src = "issues_core.py"
-dest = "draft-issue/scripts/publish_issues.py"
-root = "skills"
-executable = true
-
-[[files]]
-src = "issues_core.py"
-dest = "draft-issues/scripts/publish_issues.py"
-root = "skills"
-executable = true
-
-[[files]]
-src = "issues_core.py"
-dest = "to-spec-draft-issue/scripts/publish_issues.py"
-root = "skills"
-executable = true

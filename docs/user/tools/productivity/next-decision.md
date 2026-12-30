@@ -1,6 +1,6 @@
 # Next decision
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install next-decision`. See [installation and scope](../../getting-started.md).
 

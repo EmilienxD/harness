@@ -1,6 +1,6 @@
 # Set up a Git worktree maker
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install setup-git-worktree-maker`. See [installation and scope](../../getting-started.md).
 

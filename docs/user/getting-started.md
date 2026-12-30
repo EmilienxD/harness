@@ -1,6 +1,6 @@
 # Get started
 
-Harness lets you choose the tools you want for Claude Code, ChatGPT, and Pi. Install them for one project or make them available across all your projects.
+Harness lets you choose the tools you want for Claude Code, ChatGPT, Pi, and Antigravity. Install them for one project or make them available across all your projects.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ Use these options to control the installation:
 
 | Option | Purpose |
 | --- | --- |
-| `--platform claude`, `--platform chatgpt`, or `--platform pi` | Choose one agent |
+| `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform antigravity` | Choose one agent |
 | `--scope user` | Install across your projects |
 | `--root <path>` | Choose another project |
 | `--dry-run` | Preview changes without applying them |
@@ -49,6 +49,7 @@ Skill commands depend on your agent:
 | Claude Code | `/tool-name` |
 | ChatGPT | `$tool-name` |
 | Pi | `/skill:tool-name` |
+| Antigravity | `/tool-name` |
 
 Some tools provide shorter commands or work automatically. Follow their individual guides.
 

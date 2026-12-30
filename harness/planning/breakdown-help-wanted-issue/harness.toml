@@ -1,5 +1,5 @@
 name = "breakdown-help-wanted-issue"
-version = "1.5.1"
+version = "1.6.0"
 description = "Explore a request and agree with the user on what to build"
 requires = ["git", "gh"]
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
@@ -11,6 +11,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

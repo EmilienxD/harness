@@ -93,13 +93,13 @@ async function unfinishedShipJourney(platform: ShipPlatform, scenario: ShipScena
     // This is the real installer, persistent runtime and both provider payloads.
     // --local is the product's supported development install path, not a mock.
     await exec(python, ["-m", "harness_cli", "--local", harness, "install", "ship", "cleanup-git", "--root", project, "--json"], { cwd: harness, env, windowsHide: true, timeout: 300000, maxBuffer: 4 * 1024 * 1024 });
-    for (const name of ["ship", "test-workflows", "cleanup-git"]) {
+    for (const name of ["ship", "cleanup-git"]) {
       await readFile(join(project, ".claude", "skills", name, "SKILL.md"));
       await readFile(join(project, ".agents", "skills", name, "SKILL.md"));
     }
     const shipSkill = join(project, ".agents/skills/ship/SKILL.md");
-    const commands = Object.fromEntries(await Promise.all(["issue-context", "ship-stubs", "test-workflows"].map(async name => {
-      const cli = await skillCommand(name === "test-workflows" ? join(project, ".agents/skills/test-workflows/SKILL.md") : shipSkill, name);
+    const commands = Object.fromEntries(await Promise.all(["issue-context", "ship-stubs"].map(async name => {
+      const cli = await skillCommand(shipSkill, name);
       return [name, [cli.file, ...cli.args]];
     })));
     const bridge = join(harness, "tests", "e2e", "dist", "tools", "subagents", "cli-bridge.js");

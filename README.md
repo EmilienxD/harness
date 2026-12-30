@@ -4,7 +4,7 @@
 
 Harness is a catalogue and installer for small, independently selectable agent skills, hooks, command-line tools, and the optional Aboard VS Code extension. It supports Claude Code and ChatGPT without making you adopt an all-or-nothing workflow.
 
-Pi is an opt-in installation target. Each [tool guide](docs/user/index.md) lists its supported platforms, configuration, implementation decisions and verification limits.
+Pi and Antigravity are opt-in installation targets. Each [tool guide](docs/user/index.md) lists its supported platforms, configuration, implementation decisions and verification limits.
 
 The project is built around deliberate control. Most skills run only when you invoke them. Hooks act at narrow, visible lifecycle boundaries, with editable policies where configuration is needed. Aboard keeps delegated and automated work in visible terminals that you can inspect, stop, and resume.
 
@@ -16,7 +16,7 @@ Run the latest version of the ephemeral installer:
 uvx --from "git+https://github.com/EmilienxD/harness" harness
 ```
 
-The interactive catalogue asks for Claude Code, ChatGPT, and/or Pi, project or user scope, and the packages you want. Rerun it to add, upgrade, or remove selections. Existing selections start checked, dependencies are handled automatically, user-edited starter files are preserved, and the final plan is shown before anything changes. Removing a selection retains reusable dependencies as independent selections; dependencies declared as coupled components are removed when nothing else requires them. When a package would land on a file Harness does not own, the installer lists those files and asks whether to overwrite them or abandon the installation; approved files become Harness-owned and are removed again on uninstall. A machine-level product a package installs — a `uv` tool or a VS Code extension — gets the same treatment: if one is already present and no Harness receipt accounts for it, the installer names it and asks whether to take ownership, which replaces it with the pinned version and removes it again on uninstall.
+The interactive catalogue asks for Claude Code, ChatGPT, Pi, and/or Antigravity, project or user scope, and the packages you want. Rerun it to add, upgrade, or remove selections. Existing selections start checked, dependencies are handled automatically, user-edited starter files are preserved, and the final plan is shown before anything changes. Removing a selection retains reusable dependencies as independent selections; dependencies declared as coupled components are removed when nothing else requires them. When a package would land on a file Harness does not own, the installer lists those files and asks whether to overwrite them or abandon the installation; approved files become Harness-owned and are removed again on uninstall. A machine-level product a package installs — a `uv` tool or a VS Code extension — gets the same treatment: if one is already present and no Harness receipt accounts for it, the installer names it and asks whether to take ownership, which replaces it with the pinned version and removes it again on uninstall.
 
 When selected packages include skills for Claude Code, the catalogue asks whether to copy the skills or install them in `.agents/skills` and symlink each `.claude/skills/<name>` directory to its counterpart. Copy is the default for a new installation; later runs remember the chosen mode. In a clone or worktree without local receipts, Harness recognizes existing `.claude/skills/<name>` symlinks to the same checkout's `.agents/skills/<name>` and preserves that layout. These pre-existing links remain unowned and survive uninstall; unrelated links and symlinked parent directories are rejected. Differing unowned payload files still require overwrite approval. Non-interactive `install` and `upgrade` accept `--skill-mode copy|symlink` to choose or change it. Hooks and other platform-specific files still use their own provider directories.
 
@@ -34,7 +34,7 @@ For scripts and agents, use the non-interactive commands:
 
 ```bash
 # Add packages without changing other selections
-uvx --from "git+https://github.com/EmilienxD/harness" harness install commit issue-writers
+uvx --from "git+https://github.com/EmilienxD/harness" harness install audit issue-writers
 
 # Preview a ChatGPT-only install
 uvx --from "git+https://github.com/EmilienxD/harness" harness install command-guard \
@@ -44,17 +44,19 @@ uvx --from "git+https://github.com/EmilienxD/harness" harness install command-gu
 uvx --from "git+https://github.com/EmilienxD/harness" harness list
 uvx --from "git+https://github.com/EmilienxD/harness" harness info subagents
 uvx --from "git+https://github.com/EmilienxD/harness" harness upgrade
-uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall commit
+uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall audit
 ```
 
-Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` explicitly for Pi-supported packages. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
+Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` or `--platform antigravity` explicitly for those providers. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
+
+Antigravity (`agy`) supports 28 portable first-party skill packages plus native `command-guard`, `prefer-fewer-comments`, and `enable-desktop-notification` hooks via `--platform antigravity`: `audit`, `breakdown-help-wanted-issue`, `caveman`, `cleanup-git`, `command-guard`, `decisions`, `enable-desktop-notification`, `flush-out-useless-tests`, `grill-me`, `grill-me-in-cloud`, `handoff`, `handoff-grilling`, `issue-readers`, `issue-writers`, `next-decision`, `prefer-fewer-comments`, `prototype`, `read-all-adrs`, `resolving-merge-conflicts`, `setup-command-aliases`, `setup-git-worktree-maker`, `setup-help`, `setup-text-replacements`, `stop-overthinking`, `tdd`, `todo-hitl`, `web-toolkit`, `websearch`, `writing-adrs`, `writing-for-agents`, and `zoom-out`. Project skills install to `.agents/skills/` (shared safely with Codex through receipt-based co-ownership without installing Codex-only `agents/openai.yaml` metadata); personal skills install to `~/.gemini/config/skills/`. Native Antigravity hooks merge into `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) while sharing `.harness/guards/*.toml` policies. Invoke Antigravity skills with `/skill-name`.
 
 Pi-compatible shared packages are `tdd`, `resolving-merge-conflicts`,
 `setup-git-worktree-maker`, `audit`, `grill-me`, `grill-me-in-cloud`, `breakdown-help-wanted-issue`,
 `read-all-adrs`, `writing-adrs`, `writing-for-agents`, `zoom-out`, `prototype`,
 `lavish`, `handoff`, `handoff-grilling`, `todo-hitl`, `decisions`, `next-decision`,
 `stop-overthinking`, `setup-command-aliases`, and `setup-text-replacements`, plus
-`flush-out-useless-tests` and `test-workflows`. For example, run `uv run harness install tdd audit --platform pi`
+`flush-out-useless-tests`. For example, run `uv run harness install tdd audit --platform pi`
 from this checkout, then invoke `/skill:tdd` or `/skill:audit` in Pi. `todo-hitl` installs
 `/skill:mark-as-todo-hitl` and `/skill:address-todo-hitl`.
 Project skills live in `.pi/skills`; user skills live in `~/.pi/agent/skills`, or the agent
@@ -66,34 +68,22 @@ also take precedence. Harness builds complete local npm packages and calls `pi i
 `pi remove`; Pi manages their files and npm metadata. The cached `.tgz` is the installation
 source and contains the extension, skills and required helpers. No registry publication is needed.
 This layout assumes fresh Pi installations.
-Audit runs in the current session; Pi explorer delegation remains pending. UI prototypes
+Audit runs in the current session or delegates when provider delegation tools (such as `subagents`) are available, and saves independent findings under Git-ignored `.harness/audits/` by default. UI prototypes
 require available browser tools, Lavish requires `npx` and external browser review, GitHub
 lookup requires authenticated `gh`, and text replacements remain Windows-only.
 
 Install Pi issue workflows with `uv run harness install issue-readers issue-writers --platform pi`,
-then run `/reload` and approve the installed resources. Use `/skill:address-this 123` or
-`/skill:review-this 123` for prepared issue and checkout context. `/address-this` and
-`/review-this` are also accepted. Pi fetches every page of issue comments and relationships
-at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1); preparation failures stop before inference.
-Use `/skill:draft-issue`, `/skill:draft-issues`, `/skill:to-spec`, or
-`/skill:to-spec-draft-issue` for the shared writing workflows. `/publish-issues --dry`
-previews the current Pi session's drafts; `/publish-issues` publishes through the existing
-locked gateway without a model call. Pi draft identities are separate from Claude and ChatGPT.
-Both packages support project and user installation; issue-reader starter bodies remain user-owned.
-
-Install the Pi path guards with:
-
-```powershell
-uv run harness install on-read-reminder on-edit-reminder on-edit-block --platform pi
-```
-
-Run `/reload` in Pi, approve the project resources, and configure the corresponding
-`.harness/guards/*.toml` policies. The empty starters leave the guards inactive until rules
-are added. Extensions and their helpers live inside `.pi/npm/node_modules/harness-pi-<tool>/`.
-User installs use the effective Pi agent directory; editable policy starters stay outside npm
-packages under `<agent-dir>/harness/`.
-Pi guards require uv or Python 3.11+. They cover native reads/edits/writes, including nested
-calls, and recognized shell reads; shell mutations need separate controls.
+then run `/reload`. Both packages install standalone skills with no hooks, settings fragments, or
+Pi extensions. `issue-readers` installs `/skill:address-this` and `/skill:review-this` with a bundled
+`scripts/issue_context.py` script that fetches complete paginated issue context (comments, labels,
+relationships, blockers, mentioning PRs) at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1) and pins local
+review targets explicitly. `issue-writers` installs `/skill:to-spec`, `/skill:draft-issues`, and
+`/skill:publish-issues`, each with a bundled `scripts/issue_drafts.py` CLI (`start`, `list`,
+`publish --dry`, `publish`) that stores portable Markdown batches in locally Git-ignored
+`.harness/issue-drafts/<name>-<id>/` directories (via `.git/info/exclude`, never modifying tracked
+`.gitignore`), resumes across fresh conversations and providers without expiry, and creates verified
+native GitHub sub-issue and blocking links. Both packages support project and user installation;
+issue-reader starter bodies remain user-editable.
 
 `harness install prefer-fewer-comments --platform pi` adds advisory comment budgets to local
 native `write` and `edit`, including nested calls. Its default budgets are active immediately.
@@ -104,7 +94,7 @@ separate integration. See the [policy and Pi coverage](docs/user/tools/guards/pr
 
 ## Reference
 
-Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name` for its supported skills. Deterministic commands such as `/commit` are consumed by hooks or native Pi commands before a model call.
+Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name`; Antigravity uses `/skill-name` for its supported skills. Deterministic commands such as `/enable-desktop-notification` are consumed by hooks or native Pi commands before a model call.
 
 For Codex, deterministic command failures reject the prompt rather than falling back to a model call. Guard errors deny the proposed action. A post-tool failure is surfaced as tool feedback; it cannot undo an action that has already run. Optional notifications and reminders remain best effort.
 
@@ -112,19 +102,19 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 ### User-invoked skills
 
-- **`cleanup-git`**: Automatically inventories every local branch and worktree with a bundled read-only script that runs without arguments from the current directory. Supplies a titled **Git cleanup inventory** in compact TOON tables. Checks merge ancestry, protected branches, local and ignored files, locks, submodules, and ongoing Git operations; includes GitHub facts when `gh` is available. The skill contains the cleanup rules and proposes named actions for approval before deletion or worktree removal. On Pi, `/cleanup-git` and `/skill:cleanup-git` prepare the inventory before expanding the native skill.
+- **`cleanup-git`**: Manually invoked skill (`/cleanup-git` in Claude Code, `$cleanup-git` in ChatGPT, `/skill:cleanup-git` in Pi) with a bundled read-only `scripts/inventory.py` script beside `SKILL.md`. As its first step, the agent runs the script from the target checkout to collect a titled **Git cleanup inventory** in compact TOON tables with bounded file previews and explicit omitted counts. Checks merge ancestry, protected branches, local and ignored files, locks, submodules, ongoing Git operations, and snapshot consistency; includes GitHub facts when `gh` is available without assuming missing `gh` means merged. Proposes named linked-worktree removals and branch deletions separately for explicit approval, rechecks live state before each mutation, and installs with no hooks, settings fragments, or Pi extension.
 
 - **`resolving-merge-conflicts`**: Resolves an in-progress Git merge or rebase by tracing the intent behind each side, preserving both where possible, running the repository's checks, and finishing the operation. It never aborts the merge or invents unrelated behavior.
 
 - **`setup-git-worktree-maker`**: Creates or updates a repository-native command for making fully initialized Git worktrees. It derives the script, copied local files, setup sequence, command alias, and optional VS Code task from the project, validates the generated command without creating a worktree, and leaves execution to you.
 
-- **`audit`**: Performs a read-only general, security, architecture, quality, performance, reliability, testing, dependency, or privacy audit of a codebase or selected path. Findings include file-and-line evidence, severity, confidence, remediation difficulty, and a recommended order of work; larger scopes can be partitioned across explorer agents.
+- **`audit`**: Conversational read-only codebase audit supporting bare invocation (`/audit`, `$audit`, `/skill:audit`) or natural-language scope, focus (general, security, architecture, quality, performance, reliability, testing, dependencies, privacy, or custom), delegation preferences, and no-save requests. Saves self-contained findings with stable IDs, checkboxes, evidence, impact, recommendations, and validation steps under locally Git-ignored `.harness/audits/` without modifying tracked `.gitignore` or source files.
 
 - **`flush-out-useless-tests`**: Runs scoped tests first and audits only passing tests for useless assertions, duplicates, and weak contracts. Inspects up to 35 test files unless you request more, with no per-test limit. Reports scope and recommendations for approval before cleanup, then verifies the remaining audited tests and gives a brief summary. Use `/flush-out-useless-tests [path or module]` in Claude Code or `$flush-out-useless-tests [path or module]` in ChatGPT.
 
 - **`breakdown-help-wanted-issue`**: Explores a request against the codebase and helps you agree on what to build, with questions and concrete recommendations. With no argument, it fetches the oldest open `[AI]-help-wanted` GitHub issue.
 
-- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board using a portable skill and bundled Python CLI (`start`, `publish`, `wait`, `list`, `history`). Requires no hooks, daemon, Aboard relay, or Pi extension; works across Claude Code, ChatGPT, Pi (`/skill:grill-me-in-cloud`), and portable skill runtimes such as Antigravity (`.agents/skills/grill-me-in-cloud/`). Publishes local explanation images and video previews from outside the checkout, returns the round number, question count, and board link before waiting, and retrieves immutable reviewed submissions and pinned edited diagram PNGs. Drafts survive refreshes and stay private until you choose **Submit answers** (available even when the agent is offline) or **Copy**. Historical `provider:session` links remain readable.
+- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board using a portable skill and bundled Python CLI (`start`, `publish`, `wait`, `list`, `history`). Requires no hooks, daemon, Aboard relay, or Pi extension; supports Claude Code, ChatGPT, Pi (`/skill:grill-me-in-cloud`), and Antigravity (`/grill-me-in-cloud` via `--platform antigravity`). Publishes local explanation images and video previews from outside the checkout, returns the round number, question count, and board link before waiting, and retrieves immutable reviewed submissions and pinned edited diagram PNGs. Drafts survive refreshes and stay private until you choose **Submit answers** (available even when the agent is offline) or **Copy**. Historical `provider:session` links remain readable.
 
 - **`prototype`**: Builds a throwaway logic or UI prototype to answer one explicit design question. It follows user or project instructions; otherwise it requires a clean working tree, creates and switches to a new `proto/<prototype-name>` branch. It exercises only the decisive paths and reports what the result supports and where its evidence stops.
 
@@ -132,15 +122,11 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`websearch`**: Researches a question using relevant web and documentation sources, then returns a concise, cited synthesis. It maintains a user-editable index of trusted sources while leaving the rest of the workspace unchanged. Supports Claude Code, ChatGPT, and Pi; invoke `/skill:websearch <question>` on Pi. It uses Context7 for library documentation and the agent's default web search and page-fetching tools. Missing web tools are reported as a coverage gap. All providers share `.harness/websearch/INDEX.md` for project installs and `~/.harness/websearch/INDEX.md` for user installs. Research uses the project index when present, otherwise the home index.
 
-- **`issue-writers`**: Provides `draft-issue`, `draft-issues`, `to-spec`, and `to-spec-draft-issue`, followed by the explicit `publish-issues` step. Drafts remain editable local Markdown until you publish them; the publishing hook (or native Pi command) creates GitHub issues, resolves batch dependencies and parent links, and avoids another model call. Add `--dry` to preview what would be created without touching the tracker. Drafts are flat files in `.harness/issue-drafts/`; a published draft is deleted, an abandoned one is swept after a week of inactivity, and the publishing lock lives outside the repository, so there is no cleanup command to learn and nothing but drafts in your working tree.
+- **`issue-writers`**: Installs three standalone developer-invoked skills (`to-spec`, `draft-issues`, and `publish-issues`) across Claude Code, ChatGPT, and Pi with no hooks, settings fragments, or Pi extensions. Each skill bundles `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`) backed by `issues_core.py`. `to-spec` answers in chat by default or saves an editable spec draft on request; `draft-issues` handles one assignment or a connected plan with AFK-by-default labels, explicit opt-outs, and readable same-batch filenames (`01-spec.md`, `02-board.md`); `publish-issues` previews offline (`--dry`) or publishes on explicit consent, creating and verifying native GitHub sub-issues and blocking dependencies with body-limit splitting, per-batch locking, concurrent-edit protection, and non-title-only crash recovery. Batches live in `.harness/issue-drafts/<name>-<id>/` (ignored via `.git/info/exclude`, never modifying tracked `.gitignore`), work across providers with no seven-day expiry, and include migration/recovery for legacy `2.3.14` flat drafts.
 
-- **`issue-readers`**: Installs `address-this` and `review-this`, plus context preparation through hooks or a native Pi extension. Claude/ChatGPT use bounded context; Pi fetches complete paginated issue data and prepares the local review scope. Their user-owned starter bodies describe implementation, review, and validation without assuming commit policy; callers such as Aboard add the completion contract for each turn.
+- **`issue-readers`**: Installs standalone developer-invoked `address-this` and `review-this` skills, each bundled with its own `scripts/issue_context.py` CLI and zero hooks, settings fragments, or Pi extensions. Each skill runs the script explicitly first to capture Git checkout facts, pin the review target (commit, range, PR, diff file, caller-pinned range, dirty worktree, or `HEAD` vs parent including root commits), and fetch complete paginated GitHub issue graphs across Claude Code, ChatGPT, and Pi. Their user-editable starter bodies emphasize autonomous obstacle resolution, interactive dirty-worktree and closed-issue judgment, and strict validation without assuming commit policy; callers such as Aboard add the completion contract for each turn and can invoke strict automated admission directly.
 
-- **`commit`**: `/commit <message>` stages the files changed by the current session and commits them without another model call. Add `--dry` to preview or `--ai` to generate a message through a direct Gemini request. Everything except `--ai` is local and needs no API key. For `--ai`, set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), or put `{"version": 1, "commit": {"geminiApiKey": "your-key"}}` in the gitignored `.harness/config.local.json`. The user-level `~/.harness/config.json` (or `$HARNESS_STATE_DIR/config.json`) can hold the same section for every repository. Do not put the key in committed `.harness/config.json`.
-
-  Install for Pi with `uv run harness install commit --platform pi`, then `/reload` and approve the resources. `/commit` runs as a native command; the skill shim is installed only for Claude Code and ChatGPT. Pi records successful native `write`/`edit` and observed shell changes on the active session branch, verifies file contents again before staging, and adds a `Pi-session` trailer. Reload and exact session resume retain attribution; tree navigation uses only active ancestry, and a new or forked session starts with no ownership. It refuses uncertain attribution, preexisting changes in an edited file, conflicting staging on an owned file, and merges. Unrelated staged files stay staged. Failed AI generation preserves the command's staged files; retry with `/commit <message>` while that index remains unchanged. It never falls back to staging every dirty file. Custom tools and arbitrary extension I/O need explicit attribution support; use ordinary Git for changes the extension cannot safely own.
-
-- **`enable-desktop-notification`**: `/enable-desktop-notification` enables desktop notifications for the current Claude Code, Codex, or Pi session without a model call. Each completed turn displays the beginning of the session title (Claude's `aiTitle`, Codex's saved thread name, or Pi's native session name, with the session ID as fallback) and a preview of the final response. The setting survives session resume; other sessions stay off. Add `--disable` to turn it off. Codex also accepts `$enable-desktop-notification`. Uses native Windows PowerShell toasts, macOS `osascript`, or Linux `notify-send` (install it if missing); a local desktop notification service and enabled OS notifications are required. Claude/Codex state lives under `~/.harness/desktop-notification/` or `$HARNESS_STATE_DIR/desktop-notification/`. Pi stores its preference in the native session, across tree navigation and reload, and starts new/forked sessions disabled. Pi notifies once at final settlement, after automatic continuations; errors and aborts get explicit status text. Delivery failures leave the turn complete and display a diagnostic. Install with `uv run harness install enable-desktop-notification --platform pi`, then `/reload` and approve the resources.
+- **`enable-desktop-notification`**: `/enable-desktop-notification` enables desktop notifications for the current Claude Code, Codex, Pi, or Antigravity session without a model call. Each completed turn displays the beginning of the session title (Claude's `aiTitle`, Codex's saved thread name, Pi's native session name, or Antigravity's workspace name with the conversation ID as fallback) and a preview of the final response. The setting survives session resume; other, new, forked, and child sessions stay off. Add `--disable` to turn it off. Codex also accepts `$enable-desktop-notification`. Uses native Windows PowerShell toasts, macOS `osascript`, or Linux `notify-send` (install it if missing); a local desktop notification service and enabled OS notifications are required. Claude, Codex, and Antigravity state live under separate subdirectories of `~/.harness/desktop-notification/` (or `$HARNESS_STATE_DIR/desktop-notification/`). Pi stores its preference in the native session, across tree navigation and reload, and starts new/forked sessions disabled. Pi and Antigravity notify once at final top-level settlement (`fullyIdle` on Antigravity), after automatic continuations; errors and aborts get explicit status text. Delivery failures leave the turn complete and remain non-blocking. Install with `--platform pi` or `--platform antigravity`.
 
 - **`todo-hitl`**: `mark-as-todo-hitl` leaves a focused `TODO(HITL)` for work that needs a human decision; `address-todo-hitl` investigates the highest-priority marker, agrees on a resolution with you, and then implements it.
 
@@ -201,8 +187,6 @@ Install child skills separately. Named tasks, specialized launchers, and built-i
 
 ### Model-invoked skills
 
-- **`test-workflows`**: Defines Markdown end-to-end checks, with covered-file hashes that tell agents when a capability needs verification again. Its CLI is described below.
-
 - **`web-toolkit`**: Skill for Claude Code, ChatGPT, and Pi providing local web search and page fetching through the CLI. Free, keyless, and safe for many concurrent agents. Described below.
 - **`web-toolkit-native`**: Independently selectable native Pi `web_search` and `web_fetch` tools using the same CLI. Install with `harness install web-toolkit-native --platform pi`; the skill uses `harness install web-toolkit --platform pi`.
 
@@ -224,9 +208,6 @@ Hooks do not need a skill invocation. Select them in the catalogue and restart t
 | `slash-command-guard` | Pi | Rejects unknown leading slash commands without sending them to the model. |
 | `exclude-unwanted-tools` | Pi | Removes `powershell`, `codemode`, `find`, `grep`, and `ls` from the session tool registry. |
 | `no-new-documents` | Claude Code, ChatGPT, Pi | Stops agents from creating files in configured documentation directories and has them write a draft for your approval instead. Edits to existing files are allowed. |
-| `on-read-reminder` | Claude Code, ChatGPT, Pi | Reminds the agent to read required guidance when it reads paths matching configured patterns. |
-| `on-edit-reminder` | Claude Code, ChatGPT, Pi | Lets a matching edit land, then requires the relevant guidance to be read and violations corrected. |
-| `on-edit-block` | Claude Code, ChatGPT, Pi | Denies a matching edit until the required guidance has been read or delivered in the current session branch. |
 | `prefer-fewer-comments` | Claude Code, ChatGPT, Pi | Flags newly written comments or docstrings that exceed an editable budget. Pi wraps native writes/edits with exact mutation snapshots. |
 | `mid-prompt-skills` | Claude Code, ChatGPT, Pi | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
 | `file-mentions` | Pi | Includes `@file` contents and bounded `@directory` listings directly in the prompt. |
@@ -290,29 +271,14 @@ This mirrors Claude's file/listing convenience, not all of its policies: there i
 counter, MCP-resource expansion or automatic ancestor `CLAUDE.md` loading. See
 [Claude's documented behavior](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories).
 Pi's own instruction discovery is unchanged. Reading happens inside the extension, not through
-a model tool call: tool-call guards/reminders do not observe these reads, and mentions do not
-satisfy `on-edit-block`'s read-evidence requirements. Explicit mentions can read outside the project
+a model tool call, so tool-call guards do not observe these reads. Explicit mentions can read outside the project
 and follow symlinks; only reference files you intend to send to the model.
 
 #### Guard configuration
 
 Editable Guard policies are provider-neutral TOML files in `.harness/guards/`. Every file starts with `version = 1`. User-level rules from `~/.harness/guards/` load first and project rules append afterward; `.claude/` and `.codex/` contain only native hook registration and executables.
 
-The read/edit guards share one ordered rule schema and gitignore-style path patterns (`*`, `?`, and `**`):
-
-```toml
-version = 1
-
-[[rules]]
-patterns = ["server/**/models/**", "**/*.sql"]
-require = ["docs/CONVENTIONS.md"]
-
-[[rules]]
-patterns = ["vendor/**"]
-exclude = true
-```
-
-`no-new-documents.toml` uses the same path vocabulary:
+`no-new-documents.toml` uses gitignore-style path patterns (`*`, `?`, and `**`):
 
 ```toml
 version = 1
@@ -334,28 +300,6 @@ patterns = ['''(curl|wget).*\|\s*(ba|z)?sh''']
 ## Issue delivery with `/ship`
 
 `ship` is temporarily unavailable while its unfinished implementation is revised in `harness/in-progress/ship/`.
-
-## Test workflows
-
-Store one Markdown file per capability in the project's workflow folder, default `tests/workflow/`. Use the test title as its filename. Put the check and its coverage patterns in `tests/workflow/greeting.md`:
-
-```markdown
----
-covers: ["src/greeting/**/*.py"]
----
-## Preconditions
-- The application is running with its development configuration.
-## Steps
-- Open the greeting page and submit a name.
-## Acceptance Criteria
-- [ ] The page displays the personalized greeting.
-## Potential Problems
-- An empty name produces a broken or misleading greeting.
-```
-
-Run the workflow, then `test-workflows confirm tests/workflow/greeting.md` to automatically create or update the sibling `greeting.manifest.json` with the normalized covered-file hash and generated `verified_files` inventory. Commit both files. Agents write and read the Markdown, including its `covers` patterns; the CLI manages the manifest. A workflow without a manifest is unconfirmed (`stale`). Hashes normalize line endings, so equivalent Windows and Unix checkouts agree. `test-workflows status` reports workflow states and changed covered files in TOON format, including broken mappings whose globs match nothing and malformed workflows or manifests. Add `--json` before or after the command to output JSON instead; this also applies to confirmation and command errors. Exit codes are 0 for all passing, 1 for a stale/broken/invalid workflow, and 2 for a command error. Discovery finds tracked/non-ignored Markdown with `covers` front matter; use `--directory <folder>` or `--root <checkout>` before the subcommand to narrow it.
-
-Run `test-workflows status` explicitly when verifying changes, as you would run unit tests, then run the affected checks and confirm passing ones. Run these commands as `python <skill-directory>/scripts/test_workflows.py` with Python 3.11+ and Git; the script is bundled with the installed skill. Pi uses the same shared skill and script; invoke `/skill:test-workflows` to load it explicitly. Confirmation records verification performed by the agent; it does not execute the acceptance steps.
 
 ## Environment context
 

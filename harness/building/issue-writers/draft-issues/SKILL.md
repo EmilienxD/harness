@@ -1,77 +1,72 @@
 ---
 name: draft-issues
-description: Developer-invoked only. Agents must not invoke this skill on their own. Break a plan or specification into connected tracer-bullet issue drafts. Use when the work needs multiple reviewable tickets before publication.
-argument-hint: "[plan, spec, issue, or request]"
+description: Developer-invoked only. Draft one GitHub issue or a connected plan as editable Markdown files.
+argument-hint: "[request, plan, spec, or issue reference]"
 license: MIT
 metadata:
   author: EMB
 disable-model-invocation: true
 ---
 
-Break a plan, spec, or conversation into a set of GitHub issues: tracer-bullet vertical slices, each declaring the issues that block it.
+# Draft Issues
 
-Write Markdown drafts through the issues gateway provided by the system. If you didn't get access to it, stop and alert the developer. Hand the drafts back for review or publish immediatly if explicitly asked using the gateway script; you are not allowed to call `gh issue create`.
+Turn a request, plan, specification, or conversation into either one focused issue draft or a connected set of vertical-slice issue drafts as editable local Markdown files. Never call `gh issue create` directly; always create and publish batches through the bundled script.
 
-## Process
+## 1. Gather context
 
-### 1. Gather context
+Work from the conversation context and any argument supplied by the developer (a description, spec path, issue number, or issue URL). Fetch and read any referenced issue and its relevant links. Inspect the codebase as needed to ground boundaries and pre-factoring opportunities.
 
-Work from whatever is already in the conversation context. If the developer passes a description as an argument, use it. If the developer passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body, plus any relevant reference in that body.
+Done when: the scope, existing system boundaries, and any parent or prerequisite issues are established.
 
-(Optional) If you haven't already explored the codebase or read the related contract documents, do so to understand the current state of the code. Look for pre-factoring opportunities that make the implementation easier. "Make the change easy, then make the easy change."
+## 2. Scope assignments and decide labels
 
-### 2. Propose the breakdown
+Size every implementation issue for **one agent, working alone, in one pass**, ending in a concrete testable result:
 
-Break the plan into issues. Each issue is scoped for exactly **one agent, working alone, in one pass** — not a team, not a pipeline, not a follow-up issue to patch what the first one missed. That constraint drives the granularity:
+- Prefer fewer, substantial one-agent assignments over many small tickets.
+- Give each assignment one coherent vertical slice with clear acceptance criteria and explicit dependencies (`Parent` and `Blocked by`).
+- Describe any necessary browser verification directly in the acceptance criteria.
 
-- Coarse enough that one agent has a real end-to-end scope to work with, not a single-file edit.
-- Narrow enough that one agent can complete it correctly without needing another issue's output mid-flight.
-- Each issue touches one coherent scope of the project — a feature, a layer boundary, a vertical slice — rather than scattering small edits across unrelated areas.
-- Prefer fewer, well-scoped issues over many tiny ones. Every issue is a full agent run, so the goal is minimal total LLM cost for correct work, not maximum parallelism. LLMs are very powerful nowadays.
+Decide labels for each draft:
 
-Issues are worked one at a time, never in parallel — don't optimize the breakdown for concurrency. Optimize for quality over speed: each issue should be scoped so the agent assigned to it gets it right in one pass.
+- **Difficulty** (default on implementation assignments; omit if the developer explicitly opts out):
+  - `difficulty:routine`: low reasoning work (renames, cleanups, missing type hints).
+  - `difficulty:basic`: small refactoring, missing tests, or documentation updates.
+  - `difficulty:advanced`: multi-step work with expected outcomes, low bug risk, or straightforward UI work.
+  - `difficulty:expert`: multi-step complex work requiring careful judgment, complex UI design, wide context, or high bug risk.
+- **Mode** (default on implementation assignments; omit if the developer explicitly opts out):
+  - Default to **`mode:afk`**.
+  - Choose **`mode:hitl`** only for a concrete expected need for human participation: subjective evaluation, interactive login, inaccessible credentials or configuration, or an undecided product requirement.
+  - Account for authorized tools already available (for example, configuring a specified product through an authorized Stripe CLI is `mode:afk`; needing a Supabase URI that no available CLI or MCP can retrieve is `mode:hitl`).
+  - UI work, complexity, and generic approval concerns do not imply `mode:hitl`. Mode predicts participation; it never waives authority checks or excuses stopping early.
+- **Specification drafts**: always include `spec` (plus any custom labels requested).
+- **Custom labels**: include any extra labels the developer explicitly requests. Missing labels are created on publication without overwriting existing label styles.
+- **Explicit opt-outs**: if the developer opts out of both difficulty and mode and requests no extra labels, either omit the `>` label line or write `> none` for a valid unlabelled implementation draft.
 
-For each issue, decide:
-- **Title**: short descriptive name
-- **Summary**: what this issue covers, in a sentence or two
-- **Parent**: the issue this one is a piece of, if there is one — typically the spec these issues were broken out of, or the existing issue passed as an argument. Publishing turns this into a real GitHub sub-issue link, so it is worth getting right; leave it out when the issue stands on its own.
-- **Blocked by**: which other issues, if any, must complete first
-- **Difficulty** (default, but optional): your honest estimate of how hard this issue is to execute correctly. This is used to choose which model runs it later. Select one of:
-  - `routine`: For low reasoning level work such as renaming a variable, cleaning up files/folders, adding missing type hint. 1% usage rate; use this rarely.
-  - `basic`: For easy and small refactoring such as splitting a function into multiple functions, updating a model or signature, adding missing tests, writing or updating documentation. 5% usage rate.
-  - `advanced`: For multi-step work with expected outcomes, low chance of encountering bugs, easy UI design. 34% usage rate.
-  - `expert`: For multi-step complex work, anything needing careful judgment, complex UI design, wide context and bug prone. 60% usage rate.
-- **Mode** (default, but optional): `afk` or `hitl`. Use `hitl` when the work is sensitive, touches frontend or UI design, or is complex enough that a human should review it before it lands. Use `afk` when the agent can be trusted to implement it in one shot with no review.
-- **Browser**: add `chrome` when the task needs a real browser to test a design change end to end. Omit it when browser testing is unnecessary or a non-browser test is sufficient.
-- **Extra labels** (only if the developer asks): any other labels the developer explicitly requests.
+Done when: every assignment has a coherent one-agent scope, explicit dependencies, and labels matching the policy above.
 
-Both the difficulty and mode labels are defaults, not requirements: if the developer explicitly says not to use one or both of them, leave them off the breakdown entirely rather than forcing a value.
+## 3. Review the breakdown (multi-issue plans)
 
-Include any extra labels the developer requests in the draft. Publication automatically creates missing labels and preserves existing labels.
+For a connected multi-issue plan, present the proposed breakdown first—showing title, summary, parent, blocked-by relationships, and labels—and wait for developer approval before creating draft files, **unless** the developer already approved the breakdown or explicitly directed you to draft immediately. For a single clear assignment, proceed directly to drafting (if the scope is too large for one agent, tell the developer and ask whether to narrow or split it).
 
-### 3. Review the mapping with the developer
+Breakdown or draft approval alone is **never** publication consent.
 
-Present the proposed breakdown as a numbered list, showing title, summary, parent, blocked-by, and whichever labels were decided (difficulty, mode, extras) for each issue.
+Done when: the breakdown is approved (or single-assignment / pre-approved drafting applies).
 
-Ask the developer:
+## 4. Create the portable batch and write Markdown drafts
 
-- Does the granularity feel right? (too coarse / too fine — remember, one agent per issue)
-- Is the parent right, if these issues belong under one?
-- Are the dependency relationships correct?
-- Do the label assignments look right — difficulty and mode where they're used, `chrome` where real-browser end-to-end design testing is needed, and any extras?
-- Should any issues be merged or split further?
+Run the bundled script beside this `SKILL.md` from the target checkout (use `python` on Windows when `python3` is unavailable):
 
-Iterate until the developer approves the breakdown. Stop after presenting or revising the mapping and wait for their response. Once the developer approves it, continue directly with the drafting steps below in that same conversation; do not ask them to invoke this skill again.
+- For a new independent set:
+  ```bash
+  python3 "<skill-directory>/scripts/issue_drafts.py" start --name "<short-readable-name>"
+  ```
+- To continue an existing batch, run `list` first and confirm the target batch when more than one exists:
+  ```bash
+  python3 "<skill-directory>/scripts/issue_drafts.py" list
+  ```
 
-### 4. Write one file per issue
+Write one human-editable Markdown file per issue inside the batch directory using readable, ordered filenames (for example `01-spec.md`, `02-board.md`, `03-api.md`):
 
-Write one draft file per finding at the file paths instructed by the hook. If no hook gave you that info, stop immediately and alert the developer about the bug instead of finding a workaround.
-
-Index them in the order you plan to publish them (blockers before what they block).
-
-Do not spend time checking whether the folder exists or what it already contains — just trust the hook and write all files in parallel.
-
-Use the template:
 <issue-template>
 # {Issue title}
 
@@ -79,43 +74,35 @@ Use the template:
 
 ## Parent
 
-One bare reference and nothing else — see below. Omit this whole section when the issue has no parent.
+01-spec.md
 
 ## What to build
 
-A concise description of this vertical slice. Describe the end-to-end behavior, not layer-by-layer implementation.
+Concise end-to-end behavior for this vertical slice.
 
 ## Acceptance criteria
 
-- [ ] Criterion 1
-- [ ] Criterion 2
-- [ ] Criterion 3
+- [ ] Concrete, testable outcome 1
+- [ ] Concrete, testable outcome 2
 
 ## Blocked by
 
-A reference to each blocking issue (see instructions below), or "None — can start immediately".
-
+- 02-board.md
 </issue-template>
 
-`{labels}` is a comma-separated list containing the difficulty and mode tokens decided during mapping, plus `chrome` where required. All workflow labels written will be automatically created by the system in GitHub if they don't exist.
+- Omit `## Parent` when the issue has no parent. Write `None — can start immediately` under `## Blocked by` (or omit it) when unblocked.
+- In `## Parent`, `## Blocked by`, and body prose, reference same-batch drafts by their plain readable filename (`01-spec.md`, `02-board.md`) with no backticks or path prefixes. Reference existing GitHub issues by `#<number>` or full GitHub issue URL. Publication rewrites same-batch filenames to real `#<number>` references and creates verified native GitHub sub-issue and blocking links.
 
-Examples:
-```
-> difficulty:advanced, mode:hitl
-# or
-> difficulty:advanced, mode:hitl, chrome
-# or
-> difficulty:basic
-# or
-> mode:afk
-```
+Done when: all planned Markdown files are written in the batch directory with valid metadata and references.
 
-In "Parent" and "Blocked by", reference other issues drafted in this turn by their plain-text `<issues-session-id>/{i}` token — never wrap it in backticks or braces; the system will rewrite it to a bare `#<number>` resolving to real issue numbers once the referenced issue is published. This works for references to issues from THIS TURN ONLY — a draft can't reference an issue from a different, unrelated turn. To reference an issue not drafted in this turn, use the real existing GitHub issue number. Once this turn's issues are published, you will be notified of the result and the actual GitHub numbers of the published issues, so you don't need any additional `gh` calls to get the issue numbers for the next turns in this session.
+## 5. Hand off (or publish only on explicit request)
 
-### 4. Publish or hand off
+- Default: report the batch ID, target repository, and relative file paths so the developer can review and edit the Markdown directly (including from a fresh conversation or another provider). Mention `publish-issues` for offline preview (`--dry`) or publication.
+- Only when the developer explicitly asked to publish in this request (not merely approving a breakdown or drafts): run offline validation or live publication via the bundled script:
+  ```bash
+  python3 "<skill-directory>/scripts/issue_drafts.py" publish --batch "<batch-id>" --dry
+  python3 "<skill-directory>/scripts/issue_drafts.py" publish --batch "<batch-id>"
+  ```
+  Report the returned issue URLs, verified links, and any failures or recovery steps.
 
-After publication, you will be notified whether each draft was modified since drafting; rely on this status to check for edits.
-
-If the developer explicitly requested publication, run the `<skill-directory>/scripts/publish_issues.py` gateway script. Add `--dry` to preview. The script publishes all remaining drafts in the current session. Report the returned results in one sentence.
-
-Otherwise, tell the developer the relative file paths you created and that they can review them. They can edit the files directly — titles, labels, bodies, parents — before publishing. Ask if they want you to make changes. Mention that they can invoke `publish-issues` with `--dry` first to preview or without it to publish for real.
+Done when: the developer has the editable draft paths for review, or explicit publication has completed and been reported faithfully.

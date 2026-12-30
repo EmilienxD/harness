@@ -1,6 +1,6 @@
 # Caveman
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install caveman`. See [installation and scope](../../getting-started.md).
 

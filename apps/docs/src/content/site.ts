@@ -4,7 +4,7 @@ import type { IconName } from "@/components/docs/content";
 export const siteConfig = {
   name: "Harness",
   title: "Harness documentation",
-  description: "Install and configure Harness skills, hooks, command-line tools and extensions for Claude Code, ChatGPT and Pi.",
+  description: "Install and configure Harness skills, hooks, command-line tools and extensions for Claude Code, ChatGPT, Pi, and Antigravity.",
   repositoryUrl: "https://github.com/EmilienxD/harness",
   repositoryLabel: "Repository",
   // Base URL for "Open in GitHub" links; Markdown paths are appended.
@@ -53,8 +53,8 @@ export const navigation: NavTabConfig[] = [
     groups: [
       { title: "Workflows", items: [{ path: "tools/workflows", label: "Overview" }] },
       { title: "Planning", items: ["tools/workflows/audit", "tools/workflows/breakdown-help-wanted-issue", "tools/workflows/grill-me", "tools/workflows/grill-me-in-cloud", "tools/workflows/lavish", "tools/workflows/prototype", "tools/workflows/read-all-adrs", "tools/workflows/websearch", "tools/workflows/writing-adrs"] },
-      { title: "Building", items: ["tools/workflows/flush-out-useless-tests", "tools/workflows/issue-readers", "tools/workflows/issue-writers", "tools/workflows/tdd", "tools/workflows/test-workflows"] },
-      { title: "Engineering", items: ["tools/workflows/commit", "tools/workflows/resolving-merge-conflicts", "tools/workflows/setup-git-worktree-maker"] },
+      { title: "Building", items: ["tools/workflows/flush-out-useless-tests", "tools/workflows/issue-readers", "tools/workflows/issue-writers", "tools/workflows/tdd"] },
+      { title: "Engineering", items: ["tools/workflows/resolving-merge-conflicts", "tools/workflows/setup-git-worktree-maker"] },
       { title: "Shipping", items: ["tools/workflows/setup-help"] },
     ],
   },
@@ -71,6 +71,6 @@ export const homeCards: { title: string; path: string; icon: IconName; descripti
   { title: "Configuration", path: "configuration", icon: "settings", description: "Choose installation scope, connect your private board, and customize tools." },
   { title: "Productivity tools", path: "tools/productivity", icon: "zap", description: "Subagents, launchers, handoffs and Pi quality-of-life extensions." },
   { title: "Guards and extensions", path: "tools/guards-and-extensions", icon: "shield", description: "Policy hooks, native Pi guards and the Aboard VS Code extension." },
-  { title: "Workflows", path: "tools/workflows", icon: "workflow", description: "Planning, building and engineering skills such as grill-me and commit." },
+  { title: "Workflows", path: "tools/workflows", icon: "workflow", description: "Planning, building and engineering skills such as grill-me and issue-writers." },
   { title: "Grill me in cloud", path: "tools/workflows/grill-me-in-cloud", icon: "workflow", description: "Explore design choices with visual interviews on your own private board." },
 ];

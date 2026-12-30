@@ -1,6 +1,6 @@
 # Websearch
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install websearch`. See [installation and scope](../../getting-started.md).
 

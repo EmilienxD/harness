@@ -1,6 +1,6 @@
 name = "audit"
-version = "1.2.2"
-description = "Audits a codebase and reports evidence-backed findings"
+version = "2.1.0"
+description = "Audits a codebase and saves evidence-backed findings as Git-ignored Markdown"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/planning/audit/SKILL.md"
 
 [platforms.claude]
@@ -10,6 +10,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

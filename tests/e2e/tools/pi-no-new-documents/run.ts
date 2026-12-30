@@ -79,17 +79,17 @@ export async function runPiDocumentsJourney(mode: "json" | "rpc", scope: "projec
     assert.equal(fixture.assertions().unexpectedRequests, 0);
     const composition = mode === "rpc" && scope === "project";
     if (composition) {
-      await runFixtureInstaller(fixture.workspace, "install", ["cleanup-git"], { scope });
+      await runFixtureInstaller(fixture.workspace, "install", ["enable-desktop-notification"], { scope });
       assert.equal((await rpc.prompt("/documents-reload")).status, "handled");
       const discovered = await rpc.request("get_commands");
       const commands = (discovered.data as { commands: { name: string; source: string }[] }).commands;
-      assert.ok(commands.some((command) => command.name === "skill:cleanup-git" && command.source === "skill"));
+      assert.ok(commands.some((command) => command.name === "enable-desktop-notification" && command.source === "extension"));
     }
     await runFixtureInstaller(fixture.workspace, "uninstall", ["no-new-documents"], { scope });
     await assert.rejects(access(join(platformRoot, "npm/node_modules/harness-pi-no-new-documents/extensions/.harness-no-new-documents/index.ts")));
     if (composition) {
       await access(join(platformRoot, "npm/node_modules/harness-pi-pi-transport/harness/pi-transport/transport.ts"));
-      await runFixtureInstaller(fixture.workspace, "uninstall", ["cleanup-git"], { scope });
+      await runFixtureInstaller(fixture.workspace, "uninstall", ["enable-desktop-notification"], { scope });
     }
     await assert.rejects(access(join(platformRoot, "npm/node_modules/harness-pi-pi-transport/harness/pi-transport/transport.ts")));
     assert.equal(await readFile(policy, "utf8"), customPolicy);
