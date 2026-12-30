@@ -53,35 +53,59 @@ async function cleanup(request: Request): Promise<Response> {
   for (const session of expiredSessions ?? []) {
     const { data: rounds } = await supabaseAdmin.from("grill_rounds").select("id").eq("session_id", session.id);
     const roundIds = (rounds ?? []).map((round) => round.id);
-    let storageFailed = false;
+    const pubQueries = [
+      supabaseAdmin.from("grill_publications").select("id,asset_manifest").eq("interview_id", session.id),
+    ];
+    if (session.provider && session.provider_session_id) {
+      pubQueries.push(
+        supabaseAdmin
+          .from("grill_publications")
+          .select("id,asset_manifest")
+          .eq("provider", session.provider)
+          .eq("provider_session_id", session.provider_session_id),
+      );
+    }
+    const pubResults = await Promise.all(pubQueries);
+    const publications = new Map<string, Array<{ object_path?: string }>>();
+    for (const res of pubResults) {
+      for (const pub of res.data ?? []) {
+        publications.set(pub.id as string, (pub.asset_manifest as Array<{ object_path?: string }>) ?? []);
+      }
+    }
+
+    const storagePaths = new Set<string>();
     if (roundIds.length) {
       const { data: assets } = await supabaseAdmin
         .from("grill_round_assets")
         .select("object_path")
         .in("round_id", roundIds);
-      const paths = (assets ?? []).map((asset) => asset.object_path);
-      if (paths.length) {
-        const { error } = await supabaseAdmin.storage.from(BUCKET).remove(paths);
-        storageFailed = Boolean(error);
+      for (const asset of assets ?? []) storagePaths.add(asset.object_path);
+    }
+    for (const manifest of publications.values()) {
+      for (const item of manifest) {
+        if (item.object_path) storagePaths.add(item.object_path);
       }
     }
-    if (storageFailed) continue;
-    const { data: publications } = await supabaseAdmin
-      .from("grill_publications")
-      .select("id")
-      .eq("provider", session.provider)
-      .eq("provider_session_id", session.provider_session_id);
-    const publicationIds = (publications ?? []).map((publication) => publication.id);
+    if (storagePaths.size) {
+      const { error } = await supabaseAdmin.storage.from(BUCKET).remove([...storagePaths]);
+      if (error) continue;
+    }
+
+    const publicationIds = [...publications.keys()];
     if (publicationIds.length)
       await supabaseAdmin.from("grill_publications").update({ committed_round_id: null }).in("id", publicationIds);
-    await supabaseAdmin
-      .from("grill_aboard_presence")
-      .delete()
-      .eq("provider", session.provider)
-      .eq("provider_session_id", session.provider_session_id);
+    const { error: roundsError } = await supabaseAdmin.from("grill_rounds").delete().eq("session_id", session.id);
+    if (roundsError) continue;
+    if (publicationIds.length) await supabaseAdmin.from("grill_publications").delete().in("id", publicationIds);
+    if (session.provider && session.provider_session_id) {
+      await supabaseAdmin
+        .from("grill_aboard_presence")
+        .delete()
+        .eq("provider", session.provider)
+        .eq("provider_session_id", session.provider_session_id);
+    }
     const { error } = await supabaseAdmin.from("grill_sessions").delete().eq("id", session.id);
     if (error) continue;
-    if (publicationIds.length) await supabaseAdmin.from("grill_publications").delete().in("id", publicationIds);
     removed += 1;
   }
   return Response.json(
