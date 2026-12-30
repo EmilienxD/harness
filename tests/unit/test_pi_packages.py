@@ -62,7 +62,24 @@ def test_pi_extension_uses_native_package_identity_and_preserves_personal_settin
 
 @pytest.mark.parametrize("scope", ["project", "user"])
 def test_native_package_starter_skills_have_one_installed_copy(tmp_path, monkeypatch, scope):
-    available = {name: replace(tool, requires=()) for name, tool in discover().items()}
+    source = tmp_path / "starter-skill-pkg"
+    (source / "alpha").mkdir(parents=True)
+    (source / "beta").mkdir(parents=True)
+    (source / "extension.ts").write_text("export default function(pi) {}\n", encoding="utf-8")
+    (source / "alpha/SKILL.md").write_text("---\nname: alpha\ndescription: Alpha.\n---\nBody A\n", encoding="utf-8")
+    (source / "beta/SKILL.md").write_text("---\nname: beta\ndescription: Beta.\n---\nBody B\n", encoding="utf-8")
+    tool = Tool(
+        name="starter-skill-pkg",
+        version="1.0.0",
+        description="Starter skill probe",
+        root=source,
+        files=(
+            FileSpec("extension.ts", ".harness-starter-skill-pkg/index.ts", "extensions"),
+            FileSpec("alpha/SKILL.md", "alpha/SKILL.md", "skills", starter=True),
+            FileSpec("beta/SKILL.md", "beta/SKILL.md", "skills", starter=True),
+        ),
+        platform_support={Platform.PI: PlatformSupport(SupportStatus.SUPPORTED)},
+    )
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "agent"))
     target = (
         Target.for_user(Platform.PI)
@@ -70,25 +87,24 @@ def test_native_package_starter_skills_have_one_installed_copy(tmp_path, monkeyp
         else Target.for_project(tmp_path / "project", Platform.PI)
     )
     store = ReceiptStore.load(tmp_path / "receipts.json")
-    installer = CatalogueInstaller(available, target, store)
+    installer = CatalogueInstaller({tool.name: tool}, target, store)
 
-    installer.reconcile({"issue-readers"})
+    installer.reconcile({tool.name})
 
-    package = pi_packages.package_root(target.install_root, "issue-readers")
+    package = pi_packages.package_root(target.install_root, tool.name)
     manifest = json.loads((package / "package.json").read_text())
-    assert manifest["pi"]["skills"] == ["skills/address-this", "skills/review-this"]
-    for name in ("address-this", "review-this"):
+    assert manifest["pi"]["skills"] == ["skills/alpha", "skills/beta"]
+    for name in ("alpha", "beta"):
         packaged = package / "skills" / name / "SKILL.md"
-        assert packaged.read_bytes() == (available["issue-readers"].root / name / "SKILL.md").read_bytes()
+        assert packaged.read_bytes() == (source / name / "SKILL.md").read_bytes()
         assert not (target.install_root / "skills" / name).exists()
-    records = installer.installation["packages"]["issue-readers"]["files"]
+    records = installer.installation["packages"][tool.name]["files"]
     assert all(Path(record["path"]).is_relative_to(package) for record in records)
-    assert installer.reconcile({"issue-readers"}) == []
+    assert installer.reconcile({tool.name}) == []
 
 
 @pytest.mark.parametrize("name", [
-    "command-guard", "no-new-documents", "on-edit-block", "on-edit-reminder",
-    "on-read-reminder", "prefer-fewer-comments",
+    "command-guard", "no-new-documents", "prefer-fewer-comments",
 ])
 def test_native_user_guard_policy_stays_editable_outside_the_package(tmp_path, monkeypatch, name, fake_pi_packages):
     available = discover()

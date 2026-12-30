@@ -4,9 +4,6 @@ import { runHookFailureJourney, type Failure, type HookEvent, type HookTool } fr
 
 const cases: readonly [HookTool, HookEvent, Failure][] = [
   ["auto", "UserPromptSubmit", "exception"], ["auto", "UserPromptSubmit", "handled"], ["auto", "UserPromptSubmit", "completed"],
-  ["commit", "UserPromptSubmit", "exception"], ["commit", "UserPromptSubmit", "handled"],
-  ["commit", "PreToolUse", "exception"], ["commit", "PostToolUse", "exception"],
-  ["issue-writers", "UserPromptSubmit", "exception"],
   ["mid-prompt-skills", "UserPromptSubmit", "exception"],
   ["subagents", "UserPromptSubmit", "exception"], ["subagents", "PreToolUse", "exception"],
   ["subagents", "PostToolUse", "exception"], ["subagents", "Stop", "exception"], ["subagents", "SessionStart", "exception"],
@@ -21,6 +18,5 @@ for (const [tool, event, failure] of cases) {
     assert.equal(result.inferenceRequests, event === "PreToolUse" || event === "PostToolUse" ? 2 : event === "Stop" ? 1 : 0);
     assert.equal(result.unexpectedRequests, 0);
     assert.equal(result.sentinel, event === "PostToolUse" ? "after\n" : "before\n");
-    if (failure === "policy") assert.equal(result.documentCreated, false);
   });
 }

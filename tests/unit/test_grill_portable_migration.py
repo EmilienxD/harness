@@ -201,7 +201,7 @@ def test_shipped_portable_payload_matches_proven_hashes():
     assert _sha256(cli) == PROVEN_CLI_SHA256
 
 
-@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI))
+@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY))
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope, tmp_path, monkeypatch):
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
@@ -240,6 +240,10 @@ def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope,
         assert not (target.install_root / "extensions").exists()
         assert not (target.install_root / "npm").exists()
         assert not (target.install_root / "settings.json").exists()
+    elif platform is Platform.ANTIGRAVITY:
+        assert not (skill.parent / "agents" / "openai.yaml").exists()
+        assert not (target.install_root / "hooks").exists()
+        assert not (target.install_root / "hooks.json").exists()
 
     # Reinstall is a clean no-op.
     assert installer.reconcile({"grill-me-in-cloud"}) == []
@@ -309,7 +313,7 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
 
     packages = installed_packages(target, reloaded)
     assert set(packages) == {"grill-me-in-cloud"}
-    assert packages["grill-me-in-cloud"]["version"] == "3.0.0"
+    assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
 
     # Stale hooks, legacy downloader, Pi extension, and unused pi-transport are gone.
     assert not target.destination_path("skills", "grill-me-in-cloud/scripts/download_grill_image.py").exists()
@@ -355,7 +359,7 @@ def test_pi_upgrade_preserves_pi_transport_when_subagents_still_requires_it(tmp_
 
     packages = installed_packages(target, reloaded)
     assert "grill-me-in-cloud" in packages
-    assert packages["grill-me-in-cloud"]["version"] == "3.0.0"
+    assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
     assert "subagents" in packages
     assert "pi-transport" in packages
     assert not package_root(target.install_root, "grill-me-in-cloud").exists()

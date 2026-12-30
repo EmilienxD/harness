@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_cli import gitignore, pi_packages, settings_merge, upstream_skills
-from harness_cli.catalogue import CatalogueError, ResolvedPackage, resolve_dependencies, satisfies
+from harness_cli.catalogue import CatalogueError, ResolvedPackage, compare_versions, resolve_dependencies, satisfies
 from harness_cli.host_actions import HostActionError, PreparedAction, apply as apply_host_action
 from harness_cli.host_actions import prepare as prepare_host_action
 from harness_cli.host_actions import describe as describe_host_action
@@ -78,7 +78,8 @@ class Target:
         return self.adapter.platform
 
     def installation(self, store: ReceiptStore, *, create: bool = False) -> dict[str, Any]:
-        if self.platform is Platform.PI and self.is_user:
+        if self.platform in (Platform.PI, Platform.ANTIGRAVITY) and self.is_user:
+            # User scope uses different payload paths than a project rooted at the same directory.
             return store.installation(self.scope_root, self.platform.value, create, scope="user")
         return store.installation(self.scope_root, self.platform.value, create)
 
@@ -349,6 +350,10 @@ class _LocalTransaction:
             raise OSError("; ".join(errors))
 
 
+def _starter_update_path(destination: Path) -> Path:
+    return destination.with_name(f"{destination.stem}.harness-new{destination.suffix}")
+
+
 class CatalogueInstaller:
 
     def __init__(
@@ -378,6 +383,7 @@ class CatalogueInstaller:
         self._pi_payloads: dict[tuple[str, str], list[ExpandedFile]] = {}
         self._pi_caches: dict[tuple[str, str], tuple[Path, Path]] = {}
         self._upstream_staging: upstream_skills.Staging | None = None
+        self.preserved_starters: list[tuple[str, Path, Path | None]] = []
 
     def _has_shared_skill_links(self) -> bool:
         if self.target.platform is not Platform.CLAUDE:
@@ -404,6 +410,7 @@ class CatalogueInstaller:
         self._pi_payloads.clear()
         self._pi_caches.clear()
         current = self.installation["packages"]
+        retired = set(current) - set(self.available)
         self._preserved = (
             (set(current) & set(self.available)) - self.update_packages
             if self.update_packages is not None else set()
@@ -424,8 +431,12 @@ class CatalogueInstaller:
                 while True:
                     consumers = {
                         name for name in self._preserved
-                        if any(dependency.name not in self._preserved and dependency.name in current
-                               for dependency in self.available[name].dependencies)
+                        if any(
+                            dependency.name not in self._preserved
+                            and dependency.name in current
+                            and dependency.name not in retired
+                            for dependency in self.available[name].dependencies
+                        )
                     }
                     if not consumers:
                         break
@@ -441,6 +452,27 @@ class CatalogueInstaller:
                             dependency, lifecycle="coupled" if dependency in coupled else "shared"
                         )
                         for dependency in receipt.get("dependencies", [])
+                        if dependency in current
+                    ),
+                    platform_support={self.target.platform: PlatformSupport(SupportStatus.SUPPORTED)},
+                )
+            for name in retired:
+                receipt = current[name]
+                coupled = receipt.get("coupledDependencies", [])
+                available[name] = Tool(
+                    name=name,
+                    version=str(receipt.get("version", "0.0.0")),
+                    description="",
+                    root=self.target.install_root,
+                    files=(),
+                    actions=(),
+                    requires=(),
+                    dependencies=tuple(
+                        PackageDependency(
+                            dependency, lifecycle="coupled" if dependency in coupled else "shared"
+                        )
+                        for dependency in receipt.get("dependencies", [])
+                        if dependency in current
                     ),
                     platform_support={self.target.platform: PlatformSupport(SupportStatus.SUPPORTED)},
                 )
@@ -478,6 +510,7 @@ class CatalogueInstaller:
                             available[name] = self._upstream_staging.acquire(tool)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                             raise InstallError(f"could not acquire {name}: {exc}") from exc
+                self._preserved |= retired
                 return available
             self._preserved.difference_update(required)
 
@@ -580,20 +613,21 @@ class CatalogueInstaller:
             for installation in self.store.data["installations"].values()
         )
 
-    def _owned_file_in_another_installation(self, path: str) -> dict[str, Any] | None:
+    def _peer_file_owner(self, path: str) -> tuple[dict[str, Any], str, str] | None:
         canonical = _canonical_path(path)
         current = self.installation
-        return next(
-            (
-                record
-                for installation in self.store.data["installations"].values()
-                if installation is not current
-                for receipt in installation.get("packages", {}).values()
-                for record in receipt.get("files", [])
-                if record.get("owned") and _canonical_path(record["path"]) == canonical
-            ),
-            None,
-        )
+        for installation in self.store.data["installations"].values():
+            if installation is current:
+                continue
+            for package_name, receipt in installation.get("packages", {}).items():
+                for record in receipt.get("files", []):
+                    if record.get("owned") and _canonical_path(record["path"]) == canonical:
+                        return record, package_name, str(receipt.get("version", "0.0.0"))
+        return None
+
+    def _owned_file_in_another_installation(self, path: str) -> dict[str, Any] | None:
+        owner = self._peer_file_owner(path)
+        return owner[0] if owner is not None else None
 
     def _file_owned_in_another_installation(self, path: str) -> bool:
         return self._owned_file_in_another_installation(path) is not None
@@ -712,7 +746,8 @@ class CatalogueInstaller:
         return order
 
     def plan(self, requested_names: set[str]) -> tuple[list[ResolvedPackage], list[Change]]:
-        missing = sorted(requested_names - self.available.keys())
+        current = self.installation["packages"]
+        missing = sorted(requested_names - self.available.keys() - current.keys())
         if missing:
             raise InstallError(f"unknown catalogue package(s): {', '.join(missing)}")
         try:
@@ -806,7 +841,9 @@ class CatalogueInstaller:
             elif self.target.platform is Platform.PI and receipt.get("piPackage") != self._pi_source(item.tool):
                 changes.append(Change("update", item.tool.name, "Pi package contents changed"))
             elif any(
-                record.get("owned") and not Path(record["path"]).is_file()
+                not record.get("updateCopy")
+                and record.get("owned")
+                and not Path(record["path"]).is_file()
                 for record in receipt.get("files", [])
             ):
                 changes.append(Change("update", item.tool.name, "missing installed files"))
@@ -862,6 +899,12 @@ class CatalogueInstaller:
             self._destination(payload)
             for item in resolved
             for payload in self._payloads(item.tool)
+        )
+        paths.update(
+            _starter_update_path(self._destination(payload))
+            for item in resolved
+            for payload in self._payloads(item.tool)
+            if payload.starter
         )
         paths.update(link for item in resolved for link in self._skill_links(item.tool))
         paths.update(cache for _archive, cache in self._pi_caches.values())
@@ -983,12 +1026,23 @@ class CatalogueInstaller:
                         and not payload.starter
                     ):
                         raise InstallError(f"refusing to overwrite modified file {destination}")
-                elif (
-                    sha256(destination) != sha256(payload.source)
-                    and not payload.starter
-                    and path_key not in approved
-                ):
-                    unowned.append(destination)
+                elif sha256(destination) != sha256(payload.source) and not payload.starter:
+                    peer_owner = self._peer_file_owner(path)
+                    if peer_owner is not None:
+                        peer_record, _peer_pkg, peer_version = peer_owner
+                        if peer_record.get("digest") != sha256(destination):
+                            raise InstallError(f"refusing to overwrite modified file {destination}")
+                        try:
+                            older_than_peer = compare_versions(item.tool.version, peer_version) < 0
+                        except CatalogueError:
+                            older_than_peer = False
+                        if older_than_peer:
+                            raise InstallError(
+                                f"cannot downgrade shared {item.tool.name} file from {peer_version} "
+                                f"to {item.tool.version}: {destination}"
+                            )
+                    elif path_key not in approved:
+                        unowned.append(destination)
         return unowned
 
     def reconcile(
@@ -1003,6 +1057,7 @@ class CatalogueInstaller:
         _deferred_cleanup: list[PreparedAction] | None = None,
     ) -> list[Change]:
         resolved, changes = self.plan(requested_names)
+        self.preserved_starters = []
         approved = {_canonical_path(path) for path in overwrite}
         desired = {item.tool.name: item for item in resolved}
         packages = self.installation["packages"]
@@ -1043,7 +1098,9 @@ class CatalogueInstaller:
                     continue
                 if current is not None and current.get("version") == item.tool.version:
                     missing_files = any(
-                        record.get("owned") and not Path(record["path"]).is_file()
+                        not record.get("updateCopy")
+                        and record.get("owned")
+                        and not Path(record["path"]).is_file()
                         for record in current.get("files", [])
                     )
                     missing_links = any(
@@ -1118,6 +1175,7 @@ class CatalogueInstaller:
                         rollback_prepared.get(item.tool.name, []) if replacing else [],
                         approved,
                         pi_package,
+                        replacing=replacing,
                     )
                 elif item.tool.name in repairs:
                     self._install(item, prepared.get(item.tool.name, []), host_undo, [], approved)
@@ -1193,6 +1251,8 @@ class CatalogueInstaller:
         previous_actions: list[PreparedAction | None],
         approved: set[str],
         pi_package: dict | None = None,
+        *,
+        replacing: bool = False,
     ) -> None:
         tool = item.tool
         files: list[dict[str, Any]] = []
@@ -1233,14 +1293,71 @@ class CatalogueInstaller:
                 })
                 continue
             if destination.exists() and payload.starter:
-                other_record = self._owned_file_in_another_installation(str(destination))
-                managed_digest = other_record.get("digest") if other_record else None
+                prior = next(
+                    (
+                        record
+                        for record in (prior_receipt or {}).get("files", [])
+                        if _canonical_path(record["path"]) == _canonical_path(destination)
+                    ),
+                    None,
+                )
+                other_owner = self._peer_file_owner(str(destination))
+                other_record = other_owner[0] if other_owner is not None else None
+                managed_digest = (
+                    (prior.get("digest") if prior and prior.get("owned") else None)
+                    or (other_record.get("digest") if other_record else None)
+                )
+                is_owned = bool((prior and prior.get("owned")) or other_record is not None)
+                unmodified_owned_starter = (
+                    is_owned
+                    and managed_digest is not None
+                    and sha256(destination) == managed_digest
+                )
+                if unmodified_owned_starter and sha256(destination) != sha256(payload.source):
+                    older_than_peer = False
+                    if other_owner is not None:
+                        try:
+                            older_than_peer = compare_versions(tool.version, other_owner[2]) < 0
+                        except CatalogueError:
+                            older_than_peer = False
+                    if not older_than_peer:
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        _copy_atomic(payload.source, destination)
+                        if payload.executable:
+                            _make_executable(destination)
+                        digest = sha256(destination)
+                        self._record_shared_digest(tool.name, destination, digest)
+                        files.append({
+                            "path": str(destination.resolve()),
+                            "digest": digest,
+                            "starter": True,
+                            "owned": True,
+                        })
+                        continue
                 files.append({
                     "path": str(destination.resolve()),
                     "digest": managed_digest or sha256(destination),
                     "starter": True,
-                    "owned": other_record is not None,
+                    "owned": is_owned,
                 })
+                if replacing and sha256(destination) != sha256(payload.source):
+                    update_copy = _starter_update_path(destination)
+                    written_copy: Path | None = None
+                    if not update_copy.exists() or sha256(update_copy) == sha256(payload.source):
+                        if not update_copy.exists():
+                            update_copy.parent.mkdir(parents=True, exist_ok=True)
+                            _copy_atomic(payload.source, update_copy)
+                        update_digest = sha256(update_copy)
+                        self._record_shared_digest(tool.name, update_copy, update_digest)
+                        files.append({
+                            "path": str(update_copy.resolve()),
+                            "digest": update_digest,
+                            "starter": False,
+                            "owned": True,
+                            "updateCopy": True,
+                        })
+                        written_copy = update_copy
+                    self.preserved_starters.append((tool.name, destination, written_copy))
                 continue
             if destination.exists() and sha256(destination) == sha256(payload.source):
                 prior = next(

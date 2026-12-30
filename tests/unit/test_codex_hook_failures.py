@@ -10,8 +10,6 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 SOURCES = {
     "auto": "harness/vscode/auto/auto_hook.py",
-    "commit": "harness/engineering/commit/commit_hook.py",
-    "issue-writers": "harness/building/issue-writers/issue_writers_hook.py",
     "mid-prompt-skills": "harness/productivity/mid-prompt-skills/mid_prompt_skills_hook.py",
     "subagents": "harness/productivity/subagents/runtime/src/subagents_runtime/hooks.py",
     "no-new-documents": "harness/guards/no-new-documents/no_new_documents_hook.py",
@@ -20,10 +18,6 @@ SOURCES = {
 }
 CASES = [
     ("auto", "UserPromptSubmit", "handle_prompt"),
-    ("commit", "UserPromptSubmit", "chatgpt_main"),
-    ("commit", "PreToolUse", "chatgpt_main"),
-    ("commit", "PostToolUse", "chatgpt_main"),
-    ("issue-writers", "UserPromptSubmit", "chatgpt_prompt"),
     ("mid-prompt-skills", "UserPromptSubmit", "handle"),
     ("subagents", "UserPromptSubmit", "handle"),
     ("subagents", "PreToolUse", "handle"),
@@ -62,7 +56,7 @@ def invoke(tool, hook, raw, monkeypatch, provider="chatgpt"):
     monkeypatch.setattr(sys, "stdout", stdout)
     monkeypatch.setattr(sys, "stderr", stderr)
     monkeypatch.setenv("HARNESS_EXECUTION_MODE", "loop" if tool == "ship" else "interactive")
-    entry = hook.entrypoint if tool in {"commit", "issue-writers"} else hook.main
+    entry = hook.main
     try:
         code = entry() or 0
     except SystemExit as error:
@@ -112,14 +106,14 @@ def test_malformed_json_never_silently_succeeds(tool, monkeypatch):
     assert_decision(output, "PreToolUse" if tool in {"ship", "command-guard", "no-new-documents"} else "UserPromptSubmit")
 
 
-@pytest.mark.parametrize("tool", ["auto", "commit", "issue-writers", "mid-prompt-skills", "subagents"])
+@pytest.mark.parametrize("tool", ["auto", "mid-prompt-skills", "subagents"])
 def test_claude_failures_keep_exit_2(tool, monkeypatch):
     hook = load_hook(tool, monkeypatch)
 
     def fail(*args, **kwargs):
         raise RuntimeError("fixture dependency failure")
 
-    target = {"auto": "handle_prompt", "commit": "claude_main", "issue-writers": "claude_prompt"}.get(tool, "handle")
+    target = {"auto": "handle_prompt"}.get(tool, "handle")
     monkeypatch.setattr(hook, target, fail)
     code, output, stderr = invoke(tool, hook, "{}", monkeypatch, "claude")
     assert code == 2

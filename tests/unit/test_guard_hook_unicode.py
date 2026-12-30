@@ -26,25 +26,6 @@ def run_hook(name, payload, project):
     return json.loads(result.stdout) if result.stdout else None
 
 
-@pytest.mark.parametrize("name", ["on-edit-block", "on-edit-reminder", "on-read-reminder"])
-def test_unicode_path_still_matches_required_reading(name, tmp_path):
-    rules = tmp_path / ".harness/guards"
-    rules.mkdir(parents=True)
-    (rules / f"{name}.toml").write_text(
-        'version=1\n[[rules]]\npatterns=["日本語/**"]\nrequire=["guide.md"]\n', encoding="utf-8"
-    )
-    (tmp_path / "guide.md").write_text("guidance", encoding="utf-8")
-    output = run_hook(name, {
-        "tool_name": "Read" if name == "on-read-reminder" else "Write",
-        "tool_input": {"file_path": "日本語/code.py"},
-    }, tmp_path)
-    assert output is not None
-    if name == "on-edit-block":
-        assert output["hookSpecificOutput"]["permissionDecision"] == "deny"
-    else:
-        assert output["hookSpecificOutput"]["additionalContext"]
-
-
 def test_unicode_command_matches_project_rule(tmp_path):
     rules = tmp_path / ".harness/guards"
     rules.mkdir(parents=True)
@@ -82,16 +63,6 @@ def load_hook(name, monkeypatch):
     monkeypatch.setitem(sys.modules, spec.name, module)
     spec.loader.exec_module(module)
     return module
-
-
-@pytest.mark.parametrize("name", ["on-edit-block", "on-edit-reminder"])
-def test_lone_surrogate_cannot_crash_best_effort_marker(name, tmp_path, monkeypatch):
-    hook = load_hook(name, monkeypatch)
-    marker = tmp_path / "marker"
-    if name == "on-edit-block":
-        hook.mark_delivered(marker, ["bad\udcff.md"])
-    else:
-        hook.mark_reminded(marker, {}, ["bad\udcff.md"], 1.0)
 
 
 @pytest.mark.parametrize("failure", ["root", "notice"])

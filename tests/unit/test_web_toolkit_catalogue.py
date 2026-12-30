@@ -127,3 +127,23 @@ def test_pi_upgrade_replaces_legacy_native_package_with_skill(tmp_path):
     assert not old_package.exists()
     assert target.destination_path("skills", "web-toolkit/SKILL.md").is_file()
     assert not target.read_settings().get("packages")
+
+
+def test_antigravity_installs_shared_skill_without_changing_hooks_or_openai_metadata(tmp_path, installed_actions):
+    target, catalogue = installer(tmp_path, Platform.ANTIGRAVITY)
+    hooks = target.settings_path
+    hooks.parent.mkdir(parents=True)
+    original = '{"personal": {}}\n'
+    hooks.write_text(original, encoding="utf-8")
+
+    catalogue.reconcile({"web-toolkit"})
+
+    assert target.destination_path("skills", "web-toolkit/SKILL.md").is_file()
+    assert not target.destination_path("skills", "web-toolkit/agents/openai.yaml").exists()
+    assert hooks.read_text(encoding="utf-8") == original
+    assert installed_actions == []
+
+    catalogue.reconcile(set())
+
+    assert not target.destination_path("skills", "web-toolkit/SKILL.md").exists()
+    assert hooks.read_text(encoding="utf-8") == original

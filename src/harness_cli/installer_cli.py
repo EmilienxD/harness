@@ -76,6 +76,13 @@ def _emit(payload: dict, as_json: bool) -> None:
             print(f"  {change['action']} {change['package']}{reason}")
         for skipped in result["skipped"]:
             print(f"  skip {skipped['package']} ({skipped['reason']})")
+        for preserved in result.get("preservedStarters", []):
+            detail = (
+                f" (updated default written to {preserved['updatedDefault']})"
+                if preserved.get("updatedDefault")
+                else ""
+            )
+            print(f"  preserve {preserved['package']} starter {preserved['path']}{detail}")
         if not result["changes"] and not result["skipped"]:
             print("  already up to date")
 
@@ -108,6 +115,26 @@ def _apply(
             overwrite=approved,
             adopt=adopted,
         )
+        for installer, _, result in planned:
+            if installer.preserved_starters:
+                entries = []
+                for package_name, destination, update_copy in installer.preserved_starters:
+                    entry = {"package": package_name, "path": str(destination)}
+                    if update_copy is not None:
+                        entry["updatedDefault"] = str(update_copy)
+                        print(
+                            f"warning: preserved customized starter {destination} during {package_name} "
+                            f"upgrade; updated default written to {update_copy}. Merge the new instructions "
+                            "or replace the starter so old hook-dependent steps are not left active.",
+                            file=sys.stderr,
+                        )
+                    else:
+                        print(
+                            f"warning: preserved customized starter {destination} during {package_name} upgrade.",
+                            file=sys.stderr,
+                        )
+                    entries.append(entry)
+                result["preservedStarters"] = entries
     except UnownedFileError as exc:
         replace = "it" if len(exc.paths) == 1 else "them"
         message = f"{exc}; rerun with --overwrite to replace {replace}"

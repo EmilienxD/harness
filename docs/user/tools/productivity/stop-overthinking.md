@@ -1,6 +1,6 @@
 # Stop overthinking
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install stop-overthinking`. See [installation and scope](../../getting-started.md).
 

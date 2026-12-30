@@ -11,8 +11,17 @@ if command == "test":
 elif command == "workflow":
     result = subprocess.run([sys.executable, target], capture_output=True, text=True)
 elif command == "status":
-    fixture = json.loads((Path(__file__).resolve().parent / "fixture.json").read_text(encoding="utf-8"))
-    result = subprocess.run([*fixture["commands"]["test-workflows"], "--json", "status"], capture_output=True, text=True)
+    workflows = []
+    for path in sorted(Path("tests/workflow").glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        has_covers = "covers:" in text.split("---", 2)[1] if text.startswith("---") and text.count("---") >= 2 else False
+        workflows.append({"workflow": path.as_posix(), "state": "valid" if has_covers else "invalid"})
+    result = subprocess.CompletedProcess(
+        args=["workflow-status"],
+        returncode=0 if workflows and all(item["state"] == "valid" for item in workflows) else 1,
+        stdout=json.dumps({"workflows": workflows}) + "\n",
+        stderr="",
+    )
 else:
     raise SystemExit(f"unknown implementer command {command}")
 evidence.write_text(result.stdout + result.stderr, encoding="utf-8")

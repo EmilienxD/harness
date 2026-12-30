@@ -29,6 +29,9 @@ PI_SKILL_PACKAGES = (
     "setup-command-aliases",
     "setup-text-replacements",
     "caveman",
+    "cleanup-git",
+    "issue-readers",
+    "issue-writers",
     "setup-help",
 )
 
@@ -64,9 +67,11 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
     owned = installed_packages(target, store)
     assert set(owned) == {name}
     assert owned[name]["version"] == tool.version
-    skill_names = (
-        {"mark-as-todo-hitl", "address-todo-hitl"} if name == "todo-hitl" else {name}
-    )
+    skill_names = {
+        "todo-hitl": {"mark-as-todo-hitl", "address-todo-hitl"},
+        "issue-readers": {"address-this", "review-this"},
+        "issue-writers": {"to-spec", "draft-issues", "publish-issues"},
+    }.get(name, {name})
     assert {
         path.parent.name for path in (target.install_root / "skills").glob("*/SKILL.md")
     } == skill_names | {"personal"}
@@ -76,6 +81,9 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
     assert all(path.is_file() for path in installed_paths)
     assert not list((target.install_root / "skills").rglob("openai.yaml"))
     expected_support = {
+        "cleanup-git": {"inventory.py"},
+        "issue-readers": {"issue_context.py"},
+        "issue-writers": {"issues_core.py", "issue_drafts.py"},
         "tdd": {"tests.md", "mocking.md"},
         "prototype": {"LOGIC.md", "UI.md"},
         "writing-for-agents": {"SKILL-MECHANICS.md"},

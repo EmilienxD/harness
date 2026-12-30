@@ -1,5 +1,5 @@
 name = "web-toolkit"
-version = "1.5.1"
+version = "1.6.0"
 description = "Skill for local web search and page fetching through the Web Toolkit CLI"
 requires = ["git", "uv"]
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#web-toolkit"
@@ -13,11 +13,13 @@ status = "supported"
 [platforms.pi]
 status = "supported"
 
+[platforms.antigravity]
+status = "supported"
+
 [[files]]
 src = "SKILL.md"
 dest = "web-toolkit/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt", "pi"]
 
 [[files]]
 src = "chatgpt/openai.yaml"

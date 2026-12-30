@@ -106,10 +106,8 @@ export async function runPiCommentsStateJourney() {
   } });
   try {
     const project = fixture.workspace.projectRoot;
-    await runFixtureInstaller(fixture.workspace, "install", ["prefer-fewer-comments", "on-edit-reminder", "on-edit-block"]);
-    await writeFile(join(project, ".harness", "guards", "on-edit-reminder.toml"), 'version = 1\n[[rules]]\npatterns = ["parallel.py"]\nrequire = ["guide.md"]\n');
-    await writeFile(join(project, ".harness", "guards", "on-edit-block.toml"), 'version = 1\n[[rules]]\npatterns = ["denied.py"]\nrequire = ["guide.md"]\n');
-    await writeFile(join(project, "guide.md"), "Conventions.\n");
+    await runFixtureInstaller(fixture.workspace, "install", ["prefer-fewer-comments", "no-new-documents"]);
+    await writeFile(join(project, ".harness", "guards", "no-new-documents.toml"), 'version = 1\nprotected = ["denied.py"]\n');
     const probe = join(project, ".pi", "extensions", "comments-probe");
     await mkdir(probe, { recursive: true });
     await writeFile(join(probe, "index.ts"), await readFile(join(await findHarnessRoot(), "tests", "e2e", "tools", "pi-prefer-fewer-comments", "state-probe.ts.txt")));
@@ -123,8 +121,7 @@ export async function runPiCommentsStateJourney() {
     ]);
     const counts = JSON.parse(await readFile(join(project, "counts.json"), "utf8"));
     assert.deepEqual({ ...counts, parallel: undefined }, { denied: true, parallel: undefined, secondFile: 2, unchanged: 1 });
-    assert.ok(counts.parallel.every((count: number) => count >= 1 && count <= 3));
-    assert.ok(counts.parallel.reduce((total: number, count: number) => total + count, 0) >= 4);
+    assert.deepEqual([...counts.parallel].sort((a: number, b: number) => a - b), [1, 2]);
     assert.equal(await readFile(join(project, "parallel.py"), "utf8"), comments + "value = 1\n");
     assert.equal(existsSync(join(project, "denied.py")), false);
     assert.equal((await rpc.prompt("/comments-inspect")).status, "handled");
@@ -150,7 +147,7 @@ export async function runPiCommentsStateJourney() {
     assert.equal(fixture.assertions().inferenceRequests, 8);
     await runFixtureInstaller(fixture.workspace, "uninstall", ["prefer-fewer-comments"]);
     await access(join(project, ".pi", "npm/node_modules/harness-pi-pi-transport", "harness", "pi-transport", "transport.ts"));
-    await runFixtureInstaller(fixture.workspace, "uninstall", ["on-edit-reminder", "on-edit-block"]);
+    await runFixtureInstaller(fixture.workspace, "uninstall", ["no-new-documents"]);
     await assert.rejects(access(join(project, ".pi", "npm/node_modules/harness-pi-pi-transport", "harness", "pi-transport", "transport.ts")));
   } finally { await fixture.close(); }
 }

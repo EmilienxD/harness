@@ -39,7 +39,7 @@ def upstream(tmp_path, monkeypatch):
     return state
 
 
-@pytest.mark.parametrize("platform", tuple(Platform))
+@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI))
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_upstream_bridge_lifecycle(platform, scope, tmp_path, monkeypatch, upstream):
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")

@@ -2,10 +2,8 @@ import { runIssueWritersJourney } from "./run.js";
 
 async function main(): Promise<void> {
   for (const platform of ["claude", "chatgpt"] as const) {
-    for (const publication of ["user", "agent"] as const) {
-      const result = await runIssueWritersJourney(platform, publication);
-      process.stdout.write(`issue-writers ${platform} ${publication} publication E2E passed (${result.checkpoints.join(" -> ")})\n`);
-    }
+    const result = await runIssueWritersJourney(platform);
+    process.stdout.write(`issue-writers ${platform} portable E2E passed (${result.checkpoints.join(" -> ")})\n`);
   }
 }
 

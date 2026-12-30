@@ -292,7 +292,7 @@ def catalogue_menu(*, local: Path | None = None, root: Path | None = None) -> in
             choice = ui.select(
                 "Skill installation",
                 (
-                    MenuOption("Copy", "Install separate skill files for Claude Code and Codex"),
+                    MenuOption("Copy", "Install separate skill files for Claude Code and shared .agents providers"),
                     MenuOption("Symlink", "Install in .agents and link Claude Code skills there"),
                 ),
                 default=default_mode,
@@ -422,6 +422,8 @@ def catalogue_menu(*, local: Path | None = None, root: Path | None = None) -> in
                 return 0
         adopt = set(products)
 
+        preserved_notes: list[str] = []
+
         def apply_changes() -> None:
             with installation_lock():
                 locked_store = ReceiptStore.load()
@@ -452,8 +454,20 @@ def catalogue_menu(*, local: Path | None = None, root: Path | None = None) -> in
                     overwrite=overwrite,
                     adopt=adopt,
                 )
+                for installer in locked_installers:
+                    for package_name, destination, update_copy in getattr(installer, "preserved_starters", ()):
+                        detail = (
+                            f" (updated default written to {update_copy})"
+                            if update_copy is not None
+                            else ""
+                        )
+                        preserved_notes.append(
+                            f"  {installer.target.adapter.product_name}: {package_name} preserved {destination}{detail}"
+                        )
 
         ui.progress("Applying catalogue changes", "Catalogue updated", apply_changes)
+        if preserved_notes:
+            ui.note("Preserved customized starters", preserved_notes)
         ui.outro("Done!  Review installed packages before use.")
         return 0
 

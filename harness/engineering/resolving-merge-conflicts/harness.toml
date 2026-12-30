@@ -1,5 +1,5 @@
 name = "resolving-merge-conflicts"
-version = "1.1.0"
+version = "1.2.0"
 description = "Resolves in-progress Git merge and rebase conflicts"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/engineering/resolving-merge-conflicts/SKILL.md"
 
@@ -10,6 +10,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

@@ -1,5 +1,5 @@
 name = "decisions"
-version = "1.1.2"
+version = "1.2.0"
 description = "Surfaces important decisions from the current work where confidence remains low"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/productivity/decisions/SKILL.md"
 
@@ -10,6 +10,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

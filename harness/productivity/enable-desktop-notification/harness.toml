@@ -1,5 +1,5 @@
 name = "enable-desktop-notification"
-version = "1.1.8"
+version = "1.2.0"
 description = "Enable desktop notifications for final responses in the current session without a model call"
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
 
@@ -13,6 +13,10 @@ fragment = "chatgpt/hooks.fragment.json"
 
 [platforms.pi]
 status = "supported"
+
+[platforms.antigravity]
+status = "supported"
+fragment = "antigravity/hooks.fragment.json"
 
 [[dependencies]]
 name = "pi-transport"
@@ -40,10 +44,17 @@ executable = true
 platforms = ["claude", "chatgpt"]
 
 [[files]]
+src = "enable_desktop_notification_antigravity.py"
+dest = "enable_desktop_notification_antigravity.py"
+root = "hooks"
+executable = true
+platforms = ["antigravity"]
+
+[[files]]
 src = "desktop_notification.py"
 dest = "desktop_notification.py"
 root = "hooks"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 
 [[files]]
 src = "desktop_notification.py"
@@ -55,7 +66,7 @@ platforms = ["pi"]
 src = "SKILL.md"
 dest = "enable-desktop-notification/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 
 [[files]]
 src = "chatgpt/openai.yaml"

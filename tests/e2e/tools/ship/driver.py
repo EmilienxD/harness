@@ -129,9 +129,11 @@ def closeout(unit, child, expected, mode):
     info = reported(child, expected)
     spec = fixture["units"][unit]
     assert not sync(unit), "target moved; a confirming round would be required"
-    run("test-workflows", "confirm", spec["workflow"], cwd=worktree(unit))
-    status = json.loads(run("test-workflows", "--json", "status", cwd=worktree(unit)))
-    assert all(item["state"] == "passed" for item in status["workflows"]), status
+    workflow_path = worktree(unit) / spec["workflow"]
+    workflow_text = workflow_path.read_text(encoding="utf-8")
+    assert spec["module"] in workflow_text and "## Acceptance Criteria" in workflow_text, spec["workflow"]
+    workflow_evidence = root / "evidence" / f"{child}-workflow.txt"
+    assert workflow_evidence.is_file() and workflow_evidence.read_text(encoding="utf-8").strip() == "Hello staging", workflow_evidence
     contract = json.loads(run("ship-stubs", "check", "--base", record["base"][unit], "--anchor", record["anchor"][unit], cwd=worktree(unit)))
     assert contract["state"] == "pass", contract
     record.setdefault("contracts", {})[unit] = contract

@@ -1,6 +1,6 @@
 # TODO(HITL)
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install todo-hitl`. See [installation and scope](../../getting-started.md).
 
