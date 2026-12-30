@@ -368,6 +368,10 @@ class _LocalTransaction:
             raise OSError("; ".join(errors))
 
 
+def _starter_update_path(destination: Path) -> Path:
+    return destination.with_name(f"{destination.stem}.harness-new{destination.suffix}")
+
+
 class CatalogueInstaller:
     """Reconcile one target to a set of selected or retained root packages."""
 
@@ -400,6 +404,7 @@ class CatalogueInstaller:
         self._pi_payloads: dict[tuple[str, str], list[ExpandedFile]] = {}
         self._pi_caches: dict[tuple[str, str], tuple[Path, Path]] = {}
         self._upstream_staging: upstream_skills.Staging | None = None
+        self.preserved_starters: list[tuple[str, Path, Path | None]] = []
 
     def _has_shared_skill_links(self) -> bool:
         """Recover the shared layout when a checkout has no local skill receipts."""
@@ -871,7 +876,9 @@ class CatalogueInstaller:
             elif self.target.platform is Platform.PI and receipt.get("piPackage") != self._pi_source(item.tool):
                 changes.append(Change("update", item.tool.name, "Pi package contents changed"))
             elif any(
-                record.get("owned") and not Path(record["path"]).is_file()
+                not record.get("updateCopy")
+                and record.get("owned")
+                and not Path(record["path"]).is_file()
                 for record in receipt.get("files", [])
             ):
                 changes.append(Change("update", item.tool.name, "missing installed files"))
@@ -928,6 +935,12 @@ class CatalogueInstaller:
             self._destination(payload)
             for item in resolved
             for payload in self._payloads(item.tool)
+        )
+        paths.update(
+            _starter_update_path(self._destination(payload))
+            for item in resolved
+            for payload in self._payloads(item.tool)
+            if payload.starter
         )
         paths.update(link for item in resolved for link in self._skill_links(item.tool))
         paths.update(cache for _archive, cache in self._pi_caches.values())
@@ -1078,6 +1091,7 @@ class CatalogueInstaller:
         _deferred_cleanup: list[PreparedAction] | None = None,
     ) -> list[Change]:
         resolved, changes = self.plan(requested_names)
+        self.preserved_starters = []
         approved = {_canonical_path(path) for path in overwrite}
         desired = {item.tool.name: item for item in resolved}
         packages = self.installation["packages"]
@@ -1118,7 +1132,9 @@ class CatalogueInstaller:
                     continue
                 if current is not None and current.get("version") == item.tool.version:
                     missing_files = any(
-                        record.get("owned") and not Path(record["path"]).is_file()
+                        not record.get("updateCopy")
+                        and record.get("owned")
+                        and not Path(record["path"]).is_file()
                         for record in current.get("files", [])
                     )
                     missing_links = any(
@@ -1193,6 +1209,7 @@ class CatalogueInstaller:
                         rollback_prepared.get(item.tool.name, []) if replacing else [],
                         approved,
                         pi_package,
+                        replacing=replacing,
                     )
                 elif item.tool.name in repairs:
                     self._install(item, prepared.get(item.tool.name, []), host_undo, [], approved)
@@ -1268,6 +1285,8 @@ class CatalogueInstaller:
         previous_actions: list[PreparedAction | None],
         approved: set[str],
         pi_package: dict | None = None,
+        *,
+        replacing: bool = False,
     ) -> None:
         tool = item.tool
         files: list[dict[str, Any]] = []
@@ -1316,6 +1335,24 @@ class CatalogueInstaller:
                     "starter": True,
                     "owned": other_record is not None,
                 })
+                if replacing and sha256(destination) != sha256(payload.source):
+                    update_copy = _starter_update_path(destination)
+                    written_copy: Path | None = None
+                    if not update_copy.exists() or sha256(update_copy) == sha256(payload.source):
+                        if not update_copy.exists():
+                            update_copy.parent.mkdir(parents=True, exist_ok=True)
+                            _copy_atomic(payload.source, update_copy)
+                        update_digest = sha256(update_copy)
+                        self._record_shared_digest(tool.name, update_copy, update_digest)
+                        files.append({
+                            "path": str(update_copy.resolve()),
+                            "digest": update_digest,
+                            "starter": False,
+                            "owned": True,
+                            "updateCopy": True,
+                        })
+                        written_copy = update_copy
+                    self.preserved_starters.append((tool.name, destination, written_copy))
                 continue
             if destination.exists() and sha256(destination) == sha256(payload.source):
                 prior = next(

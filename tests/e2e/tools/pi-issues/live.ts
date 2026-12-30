@@ -6,10 +6,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { createPiFixture } from "../../core/pi-fixture.js";
 import { runFixtureInstaller } from "../../core/installer.js";
+import { bundledCommand } from "../../core/on-demand.js";
 import { createPiToolScenario } from "../../core/pi-scenario.js";
 import { OpenAiProtocolError } from "../../core/openai-server.js";
 import { containsPath } from "../../core/path.js";
-import { initializeRepository } from "../issues/support.js";
+import { initializeRepository, pythonCommand } from "../issues/support.js";
 
 const exec = promisify(execFile);
 const REPOSITORY = "EmilienxD/harness-e2e";
@@ -34,6 +35,8 @@ export async function runLivePiIssues(scope: "project" | "user") {
   for (const name of ["[AI]-routine-difficulty", "[AI]-basic-difficulty", "[AI]-advanced-difficulty", "[AI]-expert-difficulty", "[AI]-afk", "[AI]-hitl", "[AI]-chrome"]) {
     assert.ok(originalLabels.includes(name), "Live Pi fixture requires the canonical seven labels; leave unprepared repositories untouched");
   }
+  const shell = process.platform === "win32" ? "powershell" : "bash";
+  const python = await pythonCommand();
   const prefix = `pi-issues-e2e-${randomUUID()}`;
   const titleParent = `${prefix} parent`;
   const titleChild = `${prefix} child`;
@@ -42,9 +45,19 @@ export async function runLivePiIssues(scope: "project" | "user") {
   const reviewMarker = `[E2E:${prefix}:review]`;
   let parentNumber = 0;
   let childNumber = 0;
-  const readScenario = (name: string, marker: string) => createPiToolScenario({ name, marker, steps: [
-    { checkpoint: "write-observed-issue-data", tool: "write", input: { path: `${name}.json`, content: JSON.stringify({ parentNumber, childNumber }) + "\n" } },
-  ] });
+  let addressCmd = "";
+  let reviewCmd = "";
+  const verifyLiveGraph = (output: unknown) => {
+    const rendered = text(output);
+    const parsed = JSON.parse(rendered.slice(rendered.indexOf("{"))) as {
+      issues: { number: number; parent: { number: number } | null; sub_issues: { number: number }[]; comments: { body: string }[] }[];
+    };
+    const child = parsed.issues.find((item) => item.number === childNumber);
+    const parent = parsed.issues.find((item) => item.number === parentNumber);
+    if (!child || !parent || child.parent?.number !== parentNumber || !parent.sub_issues.some((item) => item.number === childNumber) || !child.comments.some((item) => item.body === `${prefix} maintainer acceptance comment`)) {
+      throw new OpenAiProtocolError("$.input", "live GitHub relationships or comments missing", "pi-live-issues");
+    }
+  };
   const fixture = await createPiFixture({ scenarioCatalogHash: prefix, transition: (request) => {
     const userText = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
     if (userText.includes(draftMarker)) {
@@ -60,16 +73,17 @@ export async function runLivePiIssues(scope: "project" | "user") {
     }
     const kind = userText.includes(addressMarker) ? "address" : userText.includes(reviewMarker) ? "review" : undefined;
     if (!kind) throw new OpenAiProtocolError("$.input", "unknown live issue fixture route", "pi-live-issues");
-    // Parse structured source data, never assert agent instruction wording.
-    const source = userText.split("\n").find((line) => line.startsWith('[{"') && line.includes('"sub_issues"'));
-    if (!source) throw new OpenAiProtocolError("$.input", "missing complete GitHub issue data", "pi-live-issues");
-    const documents = JSON.parse(source) as { number: number; parent: { number: number } | null; sub_issues: { number: number }[]; comments: { body: string }[] }[];
-    const child = documents.find((item) => item.number === childNumber);
-    const parent = documents.find((item) => item.number === parentNumber);
-    if (!child || !parent || child.parent?.number !== parentNumber || !parent.sub_issues.some((item) => item.number === childNumber) || !child.comments.some((item) => item.body === `${prefix} maintainer acceptance comment`)) {
-      throw new OpenAiProtocolError("$.input", "live GitHub relationships or comments missing", "pi-live-issues");
-    }
-    return readScenario(kind, kind === "address" ? addressMarker : reviewMarker).transition(request);
+    const cmd = kind === "address"
+      ? `${addressCmd} address ${childNumber} --format json`
+      : `${reviewCmd} review https://github.com/${REPOSITORY}/issues/${childNumber} --format json`;
+    return createPiToolScenario({
+      name: kind,
+      marker: kind === "address" ? addressMarker : reviewMarker,
+      steps: [
+        { checkpoint: `prepare-${kind}`, tool: shell, input: { command: cmd }, verifyResult: verifyLiveGraph },
+        { checkpoint: "write-observed-issue-data", tool: "write", input: { path: `${kind}.json`, content: JSON.stringify({ parentNumber, childNumber }) + "\n" } },
+      ],
+    }).transition(request);
   } });
   const ownIssues = async (): Promise<{ number: number; title: string; state: string }[]> => (JSON.parse(await gh("issue", "list", "--repo", REPOSITORY, "--state", "all", "--limit", "100", "--json", "number,title,state")) as { number: number; title: string; state: string }[]).filter((item) => item.title === titleParent || item.title === titleChild);
   try {
@@ -81,16 +95,19 @@ export async function runLivePiIssues(scope: "project" | "user") {
     await writeFile(join(project, "baseline.txt"), "fixture\n");
     await initializeRepository(project);
     await exec("git", ["remote", "add", "origin", `https://github.com/${REPOSITORY}.git`], { cwd: project, windowsHide: true });
+    const settingsPath = join(project, ".pi", "settings.json");
+    const settings = JSON.parse(await readFile(settingsPath, "utf8")) as Record<string, unknown>;
+    settings.defaultTools = ["read", "write", "edit", shell];
+    await writeFile(settingsPath, JSON.stringify(settings));
     await runFixtureInstaller(fixture.workspace, "install", ["issue-readers", "issue-writers"], { scope });
     const platform = scope === "project" ? join(project, ".pi") : fixture.workspace.agentDir;
-    const originalSkills = new Map<string, string>();
-    for (const [skill, marker] of [["draft-issues", draftMarker], ["address-this", addressMarker], ["review-this", reviewMarker]]) {
-      const packageName = skill === "draft-issues" ? "harness-pi-issue-writers" : "harness-pi-issue-readers";
-      const path = join(platform, "npm/node_modules", packageName, "skills", skill!, "SKILL.md");
-      const original = await readFile(path, "utf8");
-      originalSkills.set(path, original);
-      await writeFile(path, original + `\n${marker}\n`);
-    }
+    const addressSkill = join(platform, "skills", "address-this", "SKILL.md");
+    const reviewSkill = join(platform, "skills", "review-this", "SKILL.md");
+    addressCmd = bundledCommand(addressSkill, "issue_context.py", python, shell).shell;
+    reviewCmd = bundledCommand(reviewSkill, "issue_context.py", python, shell).shell;
+    const draftSkill = join(platform, "npm/node_modules/harness-pi-issue-writers/skills/draft-issues/SKILL.md");
+    const originalDraftSkill = await readFile(draftSkill, "utf8");
+    await writeFile(draftSkill, originalDraftSkill + `\n${draftMarker}\n`);
     const rpc = fixture.rpc({ timeoutMs: 180_000 });
     assert.equal((await rpc.prompt("/skill:draft-issues fixture batch", 60_000)).status, "success");
     assert.equal(fixture.assertions().inferenceRequests, 3);
@@ -101,7 +118,6 @@ export async function runLivePiIssues(scope: "project" | "user") {
     assert.deepEqual(await labels(), originalLabels);
     assert.equal((await rpc.prompt("/publish-issues", 120_000)).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 3);
-    // List without relying on search indexing after issue creation.
     const created = await ownIssues();
     assert.equal(created.length, 2);
     parentNumber = created.find((item) => item.title === titleParent)!.number;
@@ -113,21 +129,18 @@ export async function runLivePiIssues(scope: "project" | "user") {
     assert.equal((await rpc.prompt("/publish-issues", 60_000)).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 3);
     await gh("issue", "comment", String(childNumber), "--repo", REPOSITORY, "--body", `${prefix} maintainer acceptance comment`);
-    // JSON addressing + RPC review both use real gh GraphQL in the shipped Python helpers.
-    assert.equal((await fixture.runJson({ prompt: `/skill:address-this ${childNumber}` })).status, "success");
+    assert.equal((await fixture.runJson({ prompt: `/skill:address-this ${childNumber} ${addressMarker}` })).status, "success");
     assert.equal(await readFile(join(project, "address.json"), "utf8"), JSON.stringify({ parentNumber, childNumber }) + "\n");
-    assert.equal((await fixture.rpc().prompt(`/skill:review-this https://github.com/${REPOSITORY}/issues/${childNumber}`, 120_000)).status, "success");
+    assert.equal((await fixture.rpc().prompt(`/skill:review-this https://github.com/${REPOSITORY}/issues/${childNumber} ${reviewMarker}`, 120_000)).status, "success");
     assert.equal(await readFile(join(project, "review.json"), "utf8"), JSON.stringify({ parentNumber, childNumber }) + "\n");
-    assert.equal((await fixture.rpc().prompt(`/skill:address-this ${childNumber}`)).status, "handled");
-    assert.equal(fixture.assertions().inferenceRequests, 7);
+    assert.equal(fixture.assertions().inferenceRequests, 9);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
-    for (const [path, original] of originalSkills) await writeFile(path, original);
+    await writeFile(draftSkill, originalDraftSkill);
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-writers", "issue-readers"], { scope });
     await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-pi-issue-workflows", "harness", "pi-issue-workflows", "workflows.ts")));
-    return { version: fixture.version, scope, repository: REPOSITORY, publishedIssues: [parentNumber, childNumber], inferenceRequests: 7, publishInferenceRequests: 0 };
+    return { version: fixture.version, scope, repository: REPOSITORY, publishedIssues: [parentNumber, childNumber], inferenceRequests: 9, publishInferenceRequests: 0 };
   } finally {
     try {
-      // Only this UUID-tagged run's issues and the gateway's newly added spec label are ours.
       for (const issue of await ownIssues()) {
         if (issue.state === "OPEN") await gh("issue", "close", String(issue.number), "--repo", REPOSITORY);
       }

@@ -10,7 +10,7 @@ from harness_cli.receipts import ReceiptStore
 from harness_cli.pi_packages import package_root
 
 
-ISSUES = {"issue-readers", "issue-writers"}
+ISSUES = {"issue-writers"}
 TRANSPORT_ONLY = {
     "command-guard", "prefer-fewer-comments", "no-new-documents",
     "grill-me-in-cloud", "enable-desktop-notification",
@@ -126,11 +126,11 @@ def test_shared_transport_survives_removal_of_other_helper_families(tmp_path):
         available, Target.for_project(tmp_path / "project", Platform.PI),
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
-    installer.reconcile({"subagents", "issue-readers", "command-guard"})
-    installer.reconcile({"issue-readers", "command-guard"})
+    installer.reconcile({"subagents", "issue-writers", "command-guard"})
+    installer.reconcile({"issue-writers", "command-guard"})
     platform = installer.target.install_root
     assert not package_root(platform, "pi-subagents-toolkit").exists()
-    assert (package_root(platform, "issue-readers") / "harness/pi-issue-workflows/workflows.ts").is_file()
+    assert (package_root(platform, "issue-writers") / "harness/pi-issue-workflows/workflows.ts").is_file()
     assert (package_root(platform, "command-guard") / "harness/pi-transport/transport.ts").is_file()
     installer.reconcile({"command-guard"})
     assert not package_root(platform, "pi-issue-workflows").exists()
@@ -150,6 +150,6 @@ def test_platform_filtered_coupled_dependencies(tmp_path, platform):
     pi_deps = {"pi-issue-workflows", "pi-transport"} if platform is Platform.PI else set()
     assert set(installer.installation["packages"]) == {"issue-readers", "issue-writers"} | pi_deps
     installer.reconcile({"issue-readers"})
-    assert set(installer.installation["packages"]) == {"issue-readers"} | pi_deps
+    assert set(installer.installation["packages"]) == {"issue-readers"}
     installer.reconcile(set())
     assert installer.installation["packages"] == {}

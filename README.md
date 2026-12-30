@@ -71,15 +71,15 @@ require available browser tools, Lavish requires `npx` and external browser revi
 lookup requires authenticated `gh`, and text replacements remain Windows-only.
 
 Install Pi issue workflows with `uv run harness install issue-readers issue-writers --platform pi`,
-then run `/reload` and approve the installed resources. Use `/skill:address-this 123` or
-`/skill:review-this 123` for prepared issue and checkout context. `/address-this` and
-`/review-this` are also accepted. Pi fetches every page of issue comments and relationships
-at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1); preparation failures stop before inference.
-Use `/skill:draft-issue`, `/skill:draft-issues`, `/skill:to-spec`, or
+then run `/reload` and approve any installed extension resources. `issue-readers` installs standalone
+`/skill:address-this` and `/skill:review-this` skills with a bundled `scripts/issue_context.py` script
+that fetches complete paginated issue context (comments, labels, relationships, blockers, mentioning PRs)
+at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1) and pins local review targets explicitly with no hooks or
+Pi extension. Use `/skill:draft-issue`, `/skill:draft-issues`, `/skill:to-spec`, or
 `/skill:to-spec-draft-issue` for the shared writing workflows. `/publish-issues --dry`
 previews the current Pi session's drafts; `/publish-issues` publishes through the existing
 locked gateway without a model call. Pi draft identities are separate from Claude and ChatGPT.
-Both packages support project and user installation; issue-reader starter bodies remain user-owned.
+Both packages support project and user installation; issue-reader starter bodies remain user-editable.
 
 `harness install prefer-fewer-comments --platform pi` adds advisory comment budgets to local
 native `write` and `edit`, including nested calls. Its default budgets are active immediately.
@@ -120,7 +120,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`issue-writers`**: Provides `draft-issue`, `draft-issues`, `to-spec`, and `to-spec-draft-issue`, followed by the explicit `publish-issues` step. Drafts remain editable local Markdown until you publish them; the publishing hook (or native Pi command) creates GitHub issues, resolves batch dependencies and parent links, and avoids another model call. Add `--dry` to preview what would be created without touching the tracker. Drafts are flat files in `.harness/issue-drafts/`; a published draft is deleted, an abandoned one is swept after a week of inactivity, and the publishing lock lives outside the repository, so there is no cleanup command to learn and nothing but drafts in your working tree.
 
-- **`issue-readers`**: Installs `address-this` and `review-this`, plus context preparation through hooks or a native Pi extension. Claude/ChatGPT use bounded context; Pi fetches complete paginated issue data and prepares the local review scope. Their user-owned starter bodies describe implementation, review, and validation without assuming commit policy; callers such as Aboard add the completion contract for each turn.
+- **`issue-readers`**: Installs standalone developer-invoked `address-this` and `review-this` skills, each bundled with its own `scripts/issue_context.py` CLI and zero hooks, settings fragments, or Pi extensions. Each skill runs the script explicitly first to capture Git checkout facts, pin the review target (commit, range, PR, diff file, caller-pinned range, dirty worktree, or `HEAD` vs parent including root commits), and fetch complete paginated GitHub issue graphs across Claude Code, ChatGPT, and Pi. Their user-editable starter bodies emphasize autonomous obstacle resolution, interactive dirty-worktree and closed-issue judgment, and strict validation without assuming commit policy; callers such as Aboard add the completion contract for each turn and can invoke strict automated admission directly.
 
 - **`enable-desktop-notification`**: `/enable-desktop-notification` enables desktop notifications for the current Claude Code, Codex, or Pi session without a model call. Each completed turn displays the beginning of the session title (Claude's `aiTitle`, Codex's saved thread name, or Pi's native session name, with the session ID as fallback) and a preview of the final response. The setting survives session resume; other sessions stay off. Add `--disable` to turn it off. Codex also accepts `$enable-desktop-notification`. Uses native Windows PowerShell toasts, macOS `osascript`, or Linux `notify-send` (install it if missing); a local desktop notification service and enabled OS notifications are required. Claude/Codex state lives under `~/.harness/desktop-notification/` or `$HARNESS_STATE_DIR/desktop-notification/`. Pi stores its preference in the native session, across tree navigation and reload, and starts new/forked sessions disabled. Pi notifies once at final settlement, after automatic continuations; errors and aborts get explicit status text. Delivery failures leave the turn complete and display a diagnostic. Install with `uv run harness install enable-desktop-notification --platform pi`, then `/reload` and approve the resources.
 

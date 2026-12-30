@@ -498,25 +498,13 @@ user RPC and lifecycle journeys. Shell mutations and competing tool replacements
 
 ## Pi issue workflows
 
-`test:pi-issues` installs `issue-readers` and `issue-writers` with their coupled bridge at
-project and user scope. Real Pi 1.2.0 JSON/RPC sessions prepare issue context, implement and review
-fixture files, reject dirty addressing without inference, invoke the four writing skills and
-publish through the native command with no inference. Agent journeys also preview and publish through
-the installed script with the native shell, checking automatic identity, immediate results and no deferred notice.
-A local fake `gh` records read and publish effects; no GitHub credentials
-or external tracker mutations are involved. Checks include supplied draft paths, reload identity,
-foreign-session preservation, dry-run/invalid options, removed writer aliases, response-only specs
-without draft setup, progress notifications, draft-to-issue notice mappings and exclusion of visible
-publication reports from model context, exact inference counts, reader skills installed only inside
-their npm package and removal of the bridge after its last dependent. Python unit tests exercise complete
-context, relation deduplication, provider identity and notice isolation; the existing issue graph
-and publishing tests retain all-page retrieval and dependency/crash-recovery coverage.
+`test:pi-issues` installs `issue-readers` (as standalone native skills with bundled `scripts/issue_context.py`, no Pi extension, and no `pi-issue-workflows` dependency) and `issue-writers` (with its coupled `pi-issue-workflows` bridge) at project and user scope. Real Pi 1.2.0 JSON/RPC sessions verify native `/skill:address-this` and `/skill:review-this` discovery (with no `/address-this` or `/review-this` extension aliases and no pre-inference prompt injection), explicit agent execution of each skill's bundled `scripts/issue_context.py` for complete paginated issue context, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and clean receipt-driven removal. The `issue-writers` journeys continue to invoke the four writing skills, publish through the native command with zero inference, and preview/publish through the installed script with automatic identity. A local fake `gh` records read and publish effects; no GitHub credentials or external tracker mutations are involved. Python unit tests exercise complete paginated context, literal/offline requests, relation deduplication, Markdown link filtering, dangling vs primary errors, interactive dirty/closed handling, strict automated admission, pinned continuations, root-commit review, upgrades from 1.6.9 (including preserved user-edited starters and `SKILL.harness-new.md` update copies), and clean uninstall across Claude Code, ChatGPT, and Pi.
 
 `npm run e2e:pi-issues:live` additionally exercises the exact private
 `EmilienxD/harness-e2e` repository with the real authenticated `gh` CLI, while retaining
 fake Responses inference and isolated real Pi JSON/RPC at project and user scope. It publishes
 a parent/child draft batch, verifies labels and rewritten references, adds a maintainer comment,
-and verifies both readers receive the live issue graph. Dry-run leaves GitHub untouched;
+and verifies both readers run their bundled `scripts/issue_context.py` to receive the live issue graph. Dry-run leaves GitHub untouched;
 publication and repeat publication make zero inference requests. The active GitHub account must
 be `EmilienxD`. A token is passed to the isolated child environment in memory only.
 The run closes only its UUID-tagged issues and restores any gateway label it added; it never

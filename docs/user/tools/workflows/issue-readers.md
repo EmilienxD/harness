@@ -6,30 +6,43 @@ Install with `harness install issue-readers`. See [installation and scope](../..
 
 ## When to use
 
-Choose `address-this` to implement a request end to end, or `review-this` to inspect a selected change before it lands. The review target can be a commit, branch, tag, merge base, range, pull request, or whole diff. With no target, the review uses `HEAD` against its parent.
+Choose `address-this` to implement a request or GitHub issue end to end, or `review-this` to inspect a pinned change before it lands. The review target can be a commit, branch, tag, merge base, range, pull request, diff file, or caller-supplied pinned range. With no target, the review uses existing working-tree changes when dirty, otherwise `HEAD` against its parent (or the full root commit when `HEAD` has no parent).
 
 ## Invocation
 
-Claude Code: `/address-this <request>` or `/review-this <target>`. ChatGPT: `$address-this` or `$review-this` with the same context. Pi: `/skill:address-this <request>` or `/skill:review-this <target>`. The shorter `/address-this` and `/review-this` aliases also work.
+Both `address-this` and `review-this` are developer-invoked only; agents do not trigger them automatically.
+
+| Agent | Address | Review |
+| --- | --- | --- |
+| Claude Code | `/address-this <issue or request>` | `/review-this <target or focus>` |
+| ChatGPT | `$address-this <issue or request>` | `$review-this <target or focus>` |
+| Pi | `/skill:address-this <issue or request>` | `/skill:review-this <target or focus>` |
+
+There are no provider hooks, settings fragments, Pi extensions, or Pi-only `/address-this` / `/review-this` aliases.
 
 ## What happens
 
-The installed hook or Pi extension prepares issue and local checkout context. Addressing checks acceptance criteria and runs relevant validation. Reviewing reads the whole selected diff, fixes clear local material problems, validates repairs, and reports blockers that require decisions or broader work.
-
-Across all three providers, body relation traversal follows standalone `#123` mentions as issues in the containing issue's repository. Markdown links (inline or reference-style) and URLs stay in the supplied body without being traversed.
-
-For example, `[security fix #3186](https://github.com/ChromeDevTools/chrome-devtools-mcp/pull/3186)` never triggers a lookup of local issue #3186.
-
-Related references that GitHub reports as missing issues are skipped, and traversal continues with the remaining references. Explicitly requested primary issues still block when missing. Authentication, repository access, network, and other GitHub errors also block preparation.
+1. As its first step, each skill explicitly runs the bundled `<skill-directory>/scripts/issue_context.py` script from the target checkout (`address` or `review`). Because each skill ships its own copy beside `SKILL.md`, either skill resolves the script independently with no global installation or provider environment required.
+2. **Checkout and scope facts**: The script captures starting `HEAD`, branch, clean/dirty worktree status, and changed files (excluding ignored files). For `review`, it pins the resolved target once (commit, range, merge base, pull request, diff file, caller-supplied `ABOARD_REVIEW_RANGE` / `--review-range`, or local working tree / `HEAD` fallback), lists every changed path including renames, and prints the exact command for reading the complete diff.
+3. **GitHub issue graph**: Strict comma-separated issue numbers or GitHub issue URLs trigger complete paginated GraphQL fetches across all three providers—descriptions, state, labels, full comments, parent/sub-issues, blockers/blocking, and mentioning PRs—with cycle avoidance, configurable relation depth (`--depth` or `HARNESS_ISSUE_CONTEXT_DEPTH`, default `1`), and explicit omission limits (`--max-related`, default `50`). Literal request text stays literal with zero GitHub lookups.
+   - Body relation traversal follows standalone `#123` mentions as issues in the containing issue's repository. Markdown links (inline or reference-style) and URLs stay in the body without being traversed—for example, `[security fix #3186](https://github.com/ChromeDevTools/chrome-devtools-mcp/pull/3186)` never looks up local issue #3186.
+   - Related references that GitHub reports as missing issues are skipped, while missing primary issues and authentication, access, network, or pagination failures exit non-zero so missing context never looks like an empty success.
+4. **Interactive vs strict caller policy**:
+   - Interactive `address-this` inspects pre-existing working-tree changes and preserves existing work, proceeding when unrelated changes are safe and asking before conflicting or destructive edits. For a closed issue, it examines comments, mentioning PRs, and Git history—continuing when intent is clear, reporting if already satisfied, asking about unresolved rejection or conflict, and never reopening automatically.
+   - Automated callers can enforce strict admission (`--strict`, `--require-clean`, `--open-only`, or caller continuation via `--continuation` / `ABOARD_WORKER_CONTINUATION=1` and pinned ranges via `--review-range` / `ABOARD_REVIEW_RANGE`) directly through the script without prompt interception.
+5. **Autonomy and blockers**: Both skills investigate first, fix repairable obstacles encountered along the way (such as an unrelated failing/flaky test blocking verification or a missing dependency), keep validation intact, and reserve escalation for real blockers (material unanswered product decisions, unavailable information/access, or missing authority). `review-this` stays anchored to the supplied diff and distinguishes incidental repairs from fixes to the reviewed diff. Mode labels do not change diligence.
 
 ## Files and prerequisites
 
-The package requires `git` and `gh`. Its two skill bodies are user-editable starter files on Claude Code and ChatGPT. On Pi, they are managed resources installed only inside the native npm package. Claude Code, ChatGPT, and Pi are supported. Callers such as Aboard can add a completion contract.
+Requires `git` and Python 3.11+ on `PATH`; `gh` is required when fetching GitHub issues or pull requests. The package installs standalone skill directories (`address-this/` and `review-this/`, each with `SKILL.md` and `scripts/issue_context.py`, plus `agents/openai.yaml` on ChatGPT) with no hooks, configuration fragments, Pi extensions, or `pi-issue-workflows` dependency. Callers such as Aboard can add a completion contract for each turn.
 
-## Example
+## Upgrading from hook-based releases (1.6.x)
 
-`/skill:review-this 123` in Pi prepares issue #123 as requirements for the local review target. Supply an exact commit or range when the intended scope is narrower.
+`address-this/SKILL.md` and `review-this/SKILL.md` are user-editable starter files.
 
-Pi prepares context before native skill expansion. Strict comma-separated issue numbers or GitHub issue URLs fetch complete paginated bodies, comments, labels, dependency relationships and mentioning PRs. Related issues follow `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1). Literal request text stays literal. Addressing requires a clean worktree and open primary issues.
+- **Unmodified starters** are automatically replaced with the new explicit-script instructions during `harness upgrade`, while old hooks, settings fragments, and the Pi extension/dependency are removed cleanly.
+- **User-edited starters** are preserved untouched during `harness upgrade`, and Harness writes the new package default beside each preserved file as `SKILL.harness-new.md` with a warning on stderr/output. Review `SKILL.harness-new.md` and merge the explicit `scripts/issue_context.py` step (or replace your customized `SKILL.md` with it) so old hook-dependent instructions are not left active without a hook. Deleting `SKILL.harness-new.md` afterward leaves your customized starter in place, and uninstalling removes Harness-owned files while preserving your customized starter.
 
-Reviewing accepts the existing worktree as its target, or the last commit when clean. GitHub failures, output beyond 2 MiB, and preparation beyond two minutes stop the invocation before inference. These checks cover native JSON/RPC on Pi 1.2.0.
+## Verification
+
+Unit and CLI tests verify literal/offline requests, complete paginated graphs, cross-repository identity, Markdown link filtering, dangling vs primary errors, interactive dirty/closed handling, strict automated admission, exact continuations, root-commit and pinned-range reviews, upgrades from 1.6.9 (unedited and user-edited starters), and clean uninstall across Claude Code, ChatGPT, and Pi. Real-CLI E2E journeys verify native skill discovery and explicit execution of the bundled script across Claude Code, Codex, and Pi (project and user scopes).

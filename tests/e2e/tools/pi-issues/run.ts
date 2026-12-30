@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { access, mkdir, readFile, readdir, unlink, writeFile } from "node:fs/promises";
-import { delimiter, join } from "node:path";
+import { delimiter, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { createPiFixture } from "../../core/pi-fixture.js";
 import { runFixtureInstaller } from "../../core/installer.js";
+import { bundledCommand } from "../../core/on-demand.js";
 import { createPiToolScenario } from "../../core/pi-scenario.js";
 import { containsPath } from "../../core/path.js";
 import { createFakeGh, initializeRepository, pythonCommand, readPublishedIssue } from "../issues/support.js";
+
+const execFileAsync = promisify(execFile);
 
 function draftSession(id: string): string {
   // UUIDv5, matching the public provider namespace (not the extension implementation).
@@ -31,45 +36,185 @@ async function setup(fixture: Awaited<ReturnType<typeof createPiFixture>>, packa
   return gh;
 }
 
+function text(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(text).join("\n");
+  if (value && typeof value === "object") return Object.values(value).map(text).join("\n");
+  return "";
+}
+
 export async function runPiIssueReaders(scope: "project" | "user", mode: "json" | "rpc") {
-  const marker = "[E2E:pi-issue-readers]";
-  const scenario = createPiToolScenario({ name: "pi-issue-readers", marker, steps: [
-    { checkpoint: "implement", tool: "write", input: { path: "target.txt", content: "after\n" } },
-  ] });
-  const fixture = await createPiFixture(scenario);
+  const shell = process.platform === "win32" ? "powershell" : "bash";
+  const python = await pythonCommand();
+  const addressMarker = "[E2E:pi-issue-readers:address]";
+  const reviewMarker = "[E2E:pi-issue-readers:review]";
+  const dirtyMarker = "[E2E:pi-issue-readers:dirty]";
+  let addressCmd = "";
+  let reviewCmd = "";
+
+  const fixture = await createPiFixture({
+    scenarioCatalogHash: createHash("sha256").update("pi-issue-readers:v2").digest("hex"),
+    transition: (request) => {
+      const userText = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
+      // Verify no stale pre-inference hook or Pi extension injected context into user prompts.
+      if (/^# (Address|Review) context$/m.test(userText) || userText.includes("GitHub issue source material")) {
+        throw new Error("Pi issue-readers received unexpected pre-inference injected context");
+      }
+      if (userText.includes(dirtyMarker)) {
+        return createPiToolScenario({
+          name: "pi-issue-readers-dirty",
+          marker: dirtyMarker,
+          steps: [
+            {
+              checkpoint: "prepare-dirty-address",
+              tool: shell,
+              input: { command: `${addressCmd} address 42 --format json` },
+              verifyResult: (output) => {
+                const rendered = text(output);
+                const parsed = JSON.parse(rendered.slice(rendered.indexOf("{"))) as {
+                  checkout: { clean: boolean; changed_files: string[] };
+                  issues: { number: number }[];
+                };
+                assert.equal(parsed.checkout.clean, false);
+                assert.ok(parsed.checkout.changed_files.some((entry) => entry.includes("target.txt")));
+                assert.equal(parsed.issues[0]?.number, 42);
+              },
+            },
+          ],
+        }).transition(request);
+      }
+      if (userText.includes(reviewMarker)) {
+        return createPiToolScenario({
+          name: "pi-issue-readers-review",
+          marker: reviewMarker,
+          steps: [
+            {
+              checkpoint: "prepare-review",
+              tool: shell,
+              input: { command: `${reviewCmd} review https://github.com/fixture/issues/issues/42 --format json` },
+              verifyResult: (output) => {
+                const rendered = text(output);
+                const parsed = JSON.parse(rendered.slice(rendered.indexOf("{"))) as {
+                  scope: { kind: string; files: string[] };
+                  issues: { number: number }[];
+                };
+                assert.equal(parsed.scope.kind, "working_tree");
+                assert.ok(parsed.scope.files.some((entry) => entry.includes("target.txt")));
+                assert.equal(parsed.issues[0]?.number, 42);
+              },
+            },
+          ],
+        }).transition(request);
+      }
+      return createPiToolScenario({
+        name: "pi-issue-readers-address",
+        marker: addressMarker,
+        steps: [
+          {
+            checkpoint: "prepare-address",
+            tool: shell,
+            input: { command: `${addressCmd} address 42 --format json` },
+            verifyResult: (output) => {
+              const rendered = text(output);
+              const parsed = JSON.parse(rendered.slice(rendered.indexOf("{"))) as {
+                checkout: { clean: boolean };
+                lookup_performed: boolean;
+                issues: { number: number; title: string }[];
+              };
+              assert.equal(parsed.checkout.clean, true);
+              assert.equal(parsed.lookup_performed, true);
+              assert.equal(parsed.issues[0]?.number, 42);
+              assert.equal(parsed.issues[0]?.title, "Address the deterministic fixture");
+            },
+          },
+          { checkpoint: "implement", tool: "write", input: { path: "target.txt", content: "after\n" } },
+        ],
+      }).transition(request);
+    },
+  });
   try {
+    const project = fixture.workspace.projectRoot;
+    const settingsPath = join(project, ".pi", "settings.json");
+    const settings = JSON.parse(await readFile(settingsPath, "utf8")) as Record<string, unknown>;
+    settings.defaultTools = ["read", "write", "edit", shell];
+    settings.enableSkillCommands = false;
+    await writeFile(settingsPath, JSON.stringify(settings));
+    const settingsBeforeInstall = await readFile(settingsPath, "utf8");
+
     const gh = await setup(fixture, ["issue-readers"], scope);
-    const platform = scope === "project" ? join(fixture.workspace.projectRoot, ".pi") : fixture.workspace.agentDir;
-    const originalSkills = new Map<string, string>();
-    for (const skill of ["address-this", "review-this"]) {
-      await assert.rejects(access(join(platform, "skills", skill, "SKILL.md")));
-      const path = join(platform, "npm/node_modules/harness-pi-issue-readers", "skills", skill, "SKILL.md");
-      const original = await readFile(path, "utf8");
-      originalSkills.set(path, original);
-      await writeFile(path, original + `\n${marker}\n`);
+    assert.equal(await readFile(settingsPath, "utf8"), settingsBeforeInstall);
+
+    const platform = scope === "project" ? join(project, ".pi") : fixture.workspace.agentDir;
+    const addressSkill = join(platform, "skills", "address-this", "SKILL.md");
+    const reviewSkill = join(platform, "skills", "review-this", "SKILL.md");
+    const addressScript = join(platform, "skills", "address-this", "scripts", "issue_context.py");
+    const reviewScript = join(platform, "skills", "review-this", "scripts", "issue_context.py");
+    await access(addressSkill);
+    await access(reviewSkill);
+    await access(addressScript);
+    await access(reviewScript);
+    assert.deepEqual((await readdir(join(platform, "skills", "address-this"))).sort(), ["SKILL.md", "scripts"]);
+    assert.deepEqual((await readdir(join(platform, "skills", "review-this"))).sort(), ["SKILL.md", "scripts"]);
+    await assert.rejects(access(join(platform, "npm", "node_modules", "harness-pi-issue-readers")));
+    await assert.rejects(access(join(platform, "npm", "node_modules", "harness-pi-pi-issue-workflows")));
+    await assert.rejects(access(join(platform, "hooks")));
+
+    addressCmd = bundledCommand(addressSkill, "issue_context.py", python, shell).shell;
+    reviewCmd = bundledCommand(reviewSkill, "issue_context.py", python, shell).shell;
+
+    const rpc = fixture.rpc();
+    const discovered = await rpc.request("get_commands");
+    const commands = (discovered.data as { commands: { name: string; source: string; sourceInfo?: { path?: string } }[] }).commands;
+    for (const [name, expectedPath] of [["skill:address-this", addressSkill], ["skill:review-this", reviewSkill]] as const) {
+      const cmd = commands.find((entry) => entry.name === name && entry.source === "skill");
+      assert.ok(cmd?.sourceInfo?.path && resolve(cmd.sourceInfo.path) === resolve(expectedPath));
     }
-    const run = mode === "json" ? await fixture.runJson({ prompt: "/skill:address-this 42" }) : await fixture.rpc().prompt("/address-this 42");
+    assert.equal(commands.some((entry) => entry.name === "address-this" || entry.name === "review-this"), false);
+
+    // 1. Address workflow prepares context explicitly and implements target.txt.
+    const addressPrompt = `/skill:address-this 42 ${addressMarker}`;
+    const run = mode === "json" ? await fixture.runJson({ prompt: addressPrompt }) : await rpc.prompt(addressPrompt);
     assert.equal(run.status, "success");
-    assert.equal(await readFile(join(fixture.workspace.projectRoot, "target.txt"), "utf8"), "after\n");
-    assert.equal(fixture.assertions().inferenceRequests, 2);
-    const review = await fixture.runJson({ prompt: "/skill:review-this https://github.com/fixture/issues/issues/42" });
+    assert.equal(run.toolExecutions.some((tool) => tool.isError), false);
+    assert.equal(await readFile(join(project, "target.txt"), "utf8"), "after\n");
+    assert.equal(fixture.assertions().inferenceRequests, 3);
+
+    // 2. Review workflow pins dirty working-tree target and loads issue #42 via its own bundled script.
+    const review = await fixture.runJson({ prompt: `/skill:review-this https://github.com/fixture/issues/issues/42 ${reviewMarker}` });
     assert.equal(review.status, "success");
-    assert.equal(fixture.assertions().inferenceRequests, 4);
-    const before = fixture.assertions().inferenceRequests;
-    const blocked = await fixture.rpc().prompt("/skill:address-this 42");
-    assert.equal(blocked.status, "handled");
-    assert.equal(fixture.assertions().inferenceRequests, before);
+    assert.equal(review.toolExecutions.some((tool) => tool.isError), false);
+    assert.equal(fixture.assertions().inferenceRequests, 5);
+
+    // 3. Interactive dirty address succeeds and reports dirty state; strict automated check rejects dirty checkout.
+    const dirtyRun = await fixture.rpc().prompt(`/skill:address-this 42 ${dirtyMarker}`);
+    assert.equal(dirtyRun.status, "success");
+    assert.equal(dirtyRun.toolExecutions.some((tool) => tool.isError), false);
+    assert.equal(fixture.assertions().inferenceRequests, 7);
+
+    await assert.rejects(
+      execFileAsync(python, [addressScript, "address", "42", "--strict"], { cwd: project, env: fixture.workspace.env, windowsHide: true }),
+      (error: { code?: number }) => error.code === 2,
+    );
+
     const state = JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: string[][] };
-    assert.equal(state.calls.filter((call) => call[0] === "api").length, 2);
+    assert.equal(state.calls.filter((call) => call[0] === "api").length, 3);
+
+    // 4. GitHub failure exits non-zero rather than masquerading as empty context.
     await writeFile(join(gh.bin, "fake-gh.cjs"), "process.exitCode = 1;\n");
-    assert.equal((await fixture.rpc().prompt("/skill:review-this 42")).status, "handled");
-    assert.equal(fixture.assertions().inferenceRequests, before);
-    for (const [path, original] of originalSkills) await writeFile(path, original);
+    await assert.rejects(
+      execFileAsync(python, [reviewScript, "review", "42"], { cwd: project, env: fixture.workspace.env, windowsHide: true }),
+      (error: { code?: number }) => error.code === 2,
+    );
+
+    // 5. Clean uninstall removes both standalone skills and leaves settings untouched.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-readers"], { scope });
-    await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-issue-readers")));
-    await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-pi-issue-workflows", "harness", "pi-issue-workflows", "workflows.ts")));
+    await assert.rejects(access(addressSkill));
+    await assert.rejects(access(reviewSkill));
+    await assert.rejects(access(addressScript));
+    await assert.rejects(access(reviewScript));
+    assert.equal(await readFile(settingsPath, "utf8"), settingsBeforeInstall);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
-    return { version: fixture.version, scope, mode, inferenceRequests: before };
+    return { version: fixture.version, scope, mode, inferenceRequests: fixture.assertions().inferenceRequests };
   } finally { await fixture.close(); }
 }
 
@@ -90,13 +235,13 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     if (!scenario) throw new Error("Unknown Pi issue writer fixture route");
     if (scenario.name === "draft-issue") {
       // Parse supplied workflow data to choose the real tool action; prompt wording is not asserted.
-      const text = (value: unknown): string => {
+      const extract = (value: unknown): string => {
         if (typeof value === "string") return value;
-        if (Array.isArray(value)) return value.map(text).join("\n");
-        if (value && typeof value === "object" && "text" in value) return text(value.text);
+        if (Array.isArray(value)) return value.map(extract).join("\n");
+        if (value && typeof value === "object" && "text" in value) return extract(value.text);
         return "";
       };
-      const texts = request.input.map((item) => text(item.content)).join("\n");
+      const texts = request.input.map((item) => extract(item.content)).join("\n");
       const supplied = /Draft file path: (\S+)/.exec(texts)?.[1];
       if (!supplied || !containsPath(fixture.workspace.projectRoot, join(fixture.workspace.projectRoot, supplied))) throw new Error("Missing or unsafe draft destination");
       return createPiToolScenario({ name: "pi-draft-issue", marker: "[E2E:pi-draft-issue]", steps: [
@@ -175,10 +320,15 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     assert.equal((await rpc.prompt("/skill:draft-issues fixture")).status, "handled");
     assert.equal(fixture.assertions().inferenceRequests, 7);
     for (const [skill, original] of originalSkills) await writeFile(skill, original);
+    // issue-writers is the sole remaining consumer of pi-issue-workflows; uninstalling it removes the bridge
+    // while standalone issue-readers skills survive until uninstalled.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-writers"], { scope });
-    await access(join(platform, "npm/node_modules/harness-pi-pi-issue-workflows", "harness", "pi-issue-workflows", "workflows.ts"));
-    await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-readers"], { scope });
     await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-pi-issue-workflows", "harness", "pi-issue-workflows", "workflows.ts")));
+    await access(join(platform, "skills", "address-this", "SKILL.md"));
+    await access(join(platform, "skills", "review-this", "SKILL.md"));
+    await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-readers"], { scope });
+    await assert.rejects(access(join(platform, "skills", "address-this", "SKILL.md")));
+    await assert.rejects(access(join(platform, "skills", "review-this", "SKILL.md")));
     assert.equal(fixture.assertions().unexpectedRequests, 0);
     return { version: fixture.version, scope, inferenceRequests: 7 };
   } finally { await fixture.close(); }
