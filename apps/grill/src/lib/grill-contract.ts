@@ -5,7 +5,6 @@ import { localAssetReferences } from "./grill-media.ts";
 export const SCHEMA_VERSION = 1 as const;
 // Reserved draft identity for round-wide notes; generated question IDs are always Q<number>.
 export const NOTES_ID = "Notes";
-export const PROVIDERS = ["claude", "chatgpt", "pi"] as const;
 export const MEDIA_TYPES = [
   "image/png",
   "image/jpeg",

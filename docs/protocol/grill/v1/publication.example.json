@@ -4,9 +4,12 @@
     "provider": "claude"
   },
   "create_interview_response": {
-    "id": "00000000-0000-4000-8000-000000000010",
-    "title": "harness",
-    "provider": "claude",
+    "interview": {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "title": "harness",
+      "provider": "claude",
+      "url": "https://grill.example.test/?interview=00000000-0000-4000-8000-000000000010"
+    },
     "url": "https://grill.example.test/?interview=00000000-0000-4000-8000-000000000010"
   },
   "prepare_request": {
@@ -30,7 +33,11 @@
     }]
   },
   "prepare_response": {
-    "publication": { "id": "00000000-0000-4000-8000-000000000001", "status": "uploading" },
+    "publication": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "interview_id": "00000000-0000-4000-8000-000000000010",
+      "status": "uploading"
+    },
     "upload_targets": [{
       "reference": "assets/round-001/flow.png",
       "path": "interview-hash/publication-id/content-digest",

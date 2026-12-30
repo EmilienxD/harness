@@ -141,21 +141,23 @@ function requestedSelection(): BoardSelection | null {
   const params = new URLSearchParams(window.location.search);
   const interview = params.get("interview")?.trim();
   if (interview) {
+    const id = UUID_RE.test(interview) ? interview.toLowerCase() : interview;
     return {
       kind: "interview",
-      id: interview,
-      key: `interview:${interview}`,
-      url: `/?interview=${encodeURIComponent(interview)}`,
+      id,
+      key: `interview:${id}`,
+      url: `/?interview=${encodeURIComponent(id)}`,
     };
   }
   const session = params.get("session")?.trim();
   if (!session) return null;
   if (UUID_RE.test(session)) {
+    const id = session.toLowerCase();
     return {
       kind: "interview",
-      id: session,
-      key: `interview:${session}`,
-      url: `/?interview=${encodeURIComponent(session)}`,
+      id,
+      key: `interview:${id}`,
+      url: `/?interview=${encodeURIComponent(id)}`,
     };
   }
   const separator = session.indexOf(":");
@@ -171,7 +173,7 @@ function requestedSelection(): BoardSelection | null {
 
 function selectionMatchesSummary(selected: BoardSelection | null, session: SessionSummary): boolean {
   if (!selected) return false;
-  if (selected.kind === "interview") return selected.id === session.id;
+  if (selected.kind === "interview") return selected.id.toLowerCase() === session.id.toLowerCase();
   return selected.provider === session.provider && selected.sessionId === session.provider_session_id;
 }
 
@@ -2073,7 +2075,8 @@ function PromptModal({
       setSubmittedVersion(result.submission.version);
       intentKey.current = crypto.randomUUID();
       confirmSubmit();
-      await onReload();
+      // The submission is already durable on the board; ignore transient reload blips so polling reconciles.
+      await onReload().catch(() => undefined);
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : "";
       if (code === "stale_prompt" || code === "stale_diagrams" || code === "diagram_export_required") {

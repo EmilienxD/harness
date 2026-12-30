@@ -54,7 +54,6 @@ export async function runGrillSessionDirectoryJourney() {
     const quote = (value: string) => (process.platform === "win32" ? `'${value.replaceAll("'", "''")}'` : `'${value.replaceAll("'", "'\\''")}'`);
     let interviewId = "";
     let roundFile = "";
-    const runtime = join(workspace.env.HARNESS_STATE_DIR!, "grill");
 
     inference = await startFakeOpenAiServer({
       scenarioCatalogHash: createHash("sha256").update("grill-session-directory-portable:v1").digest("hex"),

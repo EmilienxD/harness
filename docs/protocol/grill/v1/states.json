@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "known_providers": ["claude", "chatgpt", "pi", "antigravity"],
+  "known_providers": ["claude", "chatgpt", "codex", "pi", "antigravity"],
   "round": ["active", "superseded"],
   "answer": ["draft", "queued"],
   "publication": ["prepared", "uploading", "committed", "failed", "expired"],

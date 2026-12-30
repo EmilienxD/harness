@@ -788,3 +788,89 @@ test("unknown and missing providers, project isolation, discovery, history recov
     }
   }
 });
+
+test("diagram-feedback-only submission keeps selected_label null and leaves question in unanswered_question_ids", async ({
+  request,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "API enrichment check is viewport independent");
+  const created = await createInterview(request, {
+    title: "Diagram-only feedback check",
+    provider: "antigravity",
+  });
+  const interviewId = created.interview.id;
+  try {
+    const round1 = await publishPortableRound(request, interviewId, {
+      provider: "antigravity",
+      schema_version: 1,
+      payload: {
+        questions: [
+          {
+            id: "Q1",
+            question: "Review diagram without selecting an option",
+            explanation_html: diagramFigure("flow", "flowchart LR\n A[Start] --&gt; B[End]"),
+            recommendation: "A",
+            options: [
+              { letter: "A", label: "Keep", detail: "Keep it" },
+              { letter: "B", label: "Change", detail: "Change it" },
+            ],
+          },
+        ],
+      },
+    });
+    const baseline = {
+      elements: [{ id: "node", type: "rectangle", x: 0, y: 0, width: 100, height: 50 }],
+      appState: {},
+      files: {},
+    };
+    const scene = structuredClone(baseline);
+    scene.elements[0]!.x = 90;
+    const saved = await (
+      await request.put(`/api/v1/rounds/${round1.round_id}/scenes/Q1/flow`, {
+        headers: AUTH,
+        data: {
+          source: "flowchart LR\n A[Start] --> B[End]",
+          baseline,
+          scene,
+          imageFallback: false,
+          expected_revision: null,
+        },
+      })
+    ).json();
+    const rgbaPng = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    expect(
+      (
+        await request.post(`/api/v1/rounds/${round1.round_id}/scenes/Q1/flow/image`, {
+          headers: AUTH,
+          data: { revision: saved.revision, png: rgbaPng.toString("base64") },
+        })
+      ).ok(),
+    ).toBeTruthy();
+
+    const preview = await (
+      await request.post(`/api/v1/rounds/${round1.round_id}/prompt-preview`, { headers: AUTH, data: {} })
+    ).json();
+    expect(
+      (
+        await request.post(`/api/v1/rounds/${round1.round_id}/submissions`, {
+          headers: { ...AUTH, "Idempotency-Key": randomUUID() },
+          data: { expected_prompt: preview.prompt, expected_diagram_revisions: preview.diagram_revisions },
+        })
+      ).status(),
+    ).toBe(201);
+
+    const fetched = await (
+      await request.get(`/api/v1/rounds/${round1.round_id}/submissions/latest`, { headers: AUTH })
+    ).json();
+    expect(fetched.submission.answers).toHaveLength(1);
+    expect(fetched.submission.answers[0].question_id).toBe("Q1");
+    expect(fetched.submission.answers[0].selected_option).toBeNull();
+    expect(fetched.submission.answers[0].selected_label).toBeNull();
+    expect(fetched.submission.answers[0].diagram_feedback).toHaveLength(1);
+    expect(fetched.submission.unanswered_question_ids).toEqual(["Q1"]);
+  } finally {
+    await request.delete(`/api/v1/interviews/${interviewId}`, { headers: AUTH });
+  }
+});

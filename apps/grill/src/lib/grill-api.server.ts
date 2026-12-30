@@ -259,7 +259,11 @@ export type SubmissionRow = {
 export function enrichSubmission(submission: SubmissionRow, payload: RoundPayload) {
   const questionById = new Map(payload.questions.map((question) => [question.id, question]));
   const storedAnswers = Array.isArray(submission.answers) ? submission.answers : [];
-  const answeredIds = new Set(storedAnswers.map((entry) => entry.question_id));
+  const answeredIds = new Set(
+    storedAnswers
+      .filter((entry) => Boolean(entry.selected_option) || Boolean(entry.note?.trim()))
+      .map((entry) => entry.question_id),
+  );
   const enrichedAnswers = storedAnswers.map((entry) => {
     const question = questionById.get(entry.question_id);
     const option = entry.selected_option
@@ -270,7 +274,8 @@ export function enrichSubmission(submission: SubmissionRow, payload: RoundPayloa
       question: question?.question ?? null,
       recommendation: question?.recommendation ?? null,
       selected_option: entry.selected_option,
-      selected_label: option?.label ?? entry.selected_label ?? (entry.selected_option ? null : "None of these"),
+      selected_label:
+        option?.label ?? entry.selected_label ?? (!entry.selected_option && entry.note ? "None of these" : null),
       selected_detail: option?.detail ?? null,
       note: entry.note,
       options: question?.options ?? [],

@@ -9,7 +9,8 @@ test("installed Claude, Codex and Pi retrieve submitted diagram images via porta
   expect((await request.get("/api/v1/capabilities", { headers: { Authorization: "Bearer 1234" } })).status()).toBe(200);
   test.skip(info.project.name !== "desktop", "CLI receipt effects are viewport independent");
   test.setTimeout(360_000);
-  const run = await promisify(execFile)("npm.cmd", ["run", "e2e:grill-images"], {
+  const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
+  const run = await promisify(execFile)(npmCommand, ["run", "e2e:grill-images"], {
     cwd: resolve("../../tests/e2e"),
     windowsHide: true,
     timeout: 330_000,

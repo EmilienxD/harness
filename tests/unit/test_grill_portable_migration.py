@@ -25,7 +25,8 @@ PROVEN_CLI_SHA256 = "66195a9525ab072a1695cfe0bb7b4260fdcefe6c98491d0e8aa9bd0d765
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    # Normalize CRLF so git core.autocrlf=true on Windows matches canonical LF git blob hashes.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _build_legacy_baseline_catalogue(tmp_path: Path) -> dict:
