@@ -5,7 +5,6 @@ import { runHookFailureJourney, type Failure, type HookEvent, type HookTool } fr
 const cases: readonly [HookTool, HookEvent, Failure][] = [
   ["auto", "UserPromptSubmit", "exception"], ["auto", "UserPromptSubmit", "handled"], ["auto", "UserPromptSubmit", "completed"],
   ["mid-prompt-skills", "UserPromptSubmit", "exception"],
-  ["grill-me-in-cloud", "UserPromptSubmit", "exception"], ["grill-me-in-cloud", "PostToolUse", "exception"],
   ["subagents", "UserPromptSubmit", "exception"], ["subagents", "PreToolUse", "exception"],
   ["subagents", "PostToolUse", "exception"], ["subagents", "Stop", "exception"], ["subagents", "SessionStart", "exception"],
   ["no-new-documents", "PreToolUse", "policy"], ["no-new-documents", "PreToolUse", "exception"],

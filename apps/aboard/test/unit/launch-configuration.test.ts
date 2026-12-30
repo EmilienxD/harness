@@ -363,7 +363,7 @@ test("shared session settings are validated without becoming provider configurat
   assert.match(parseLaunchFile(JSON.stringify({ version: 1, autoRun: { provider: "claude" }, providers: { claude: {}, chatgpt: {} }, stopWaitHours: 1.5 })).diagnostics[0]!.message, /stopWaitHours/u);
 });
 
-test("the grill hook's shared section is not an unsupported field", () => {
+test("the grill skill's shared section is not an unsupported field", () => {
   assert.equal(parseLaunchFile(JSON.stringify({ version: 1, grill: { url: "https://grill.test" } })).diagnostics.length, 0);
 });
 

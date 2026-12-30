@@ -52,7 +52,7 @@ Commands default to project scope in the current directory and Claude Code plus 
 Antigravity (`agy`) supports 27 portable first-party skill packages plus native `command-guard`, `prefer-fewer-comments`, and `enable-desktop-notification` hooks via `--platform antigravity`: `audit`, `breakdown-help-wanted-issue`, `caveman`, `cleanup-git`, `command-guard`, `decisions`, `enable-desktop-notification`, `flush-out-useless-tests`, `grill-me`, `handoff`, `handoff-grilling`, `issue-readers`, `issue-writers`, `next-decision`, `prefer-fewer-comments`, `prototype`, `read-all-adrs`, `resolving-merge-conflicts`, `setup-command-aliases`, `setup-git-worktree-maker`, `setup-help`, `setup-text-replacements`, `stop-overthinking`, `tdd`, `todo-hitl`, `web-toolkit`, `websearch`, `writing-adrs`, `writing-for-agents`, and `zoom-out`. Project skills install to `.agents/skills/` (shared safely with Codex through receipt-based co-ownership without installing Codex-only `agents/openai.yaml` metadata); personal skills install to `~/.gemini/config/skills/`. Native Antigravity hooks merge into `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) while sharing `.harness/guards/*.toml` policies. `grill-me-in-cloud` (pending #30) and remaining deferred/Pi-only packages are not enabled for Antigravity. Invoke Antigravity skills with `/skill-name`.
 
 Pi-compatible shared packages are `tdd`, `resolving-merge-conflicts`,
-`setup-git-worktree-maker`, `audit`, `grill-me`, `breakdown-help-wanted-issue`,
+`setup-git-worktree-maker`, `audit`, `grill-me`, `grill-me-in-cloud`, `breakdown-help-wanted-issue`,
 `read-all-adrs`, `writing-adrs`, `writing-for-agents`, `zoom-out`, `prototype`,
 `lavish`, `handoff`, `handoff-grilling`, `todo-hitl`, `decisions`, `next-decision`,
 `stop-overthinking`, `setup-command-aliases`, and `setup-text-replacements`, plus
@@ -114,7 +114,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`breakdown-help-wanted-issue`**: Explores a request against the codebase and helps you agree on what to build, with questions and concrete recommendations. With no argument, it fetches the oldest open `[AI]-help-wanted` GitHub issue.
 
-- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board. Hooks or Pi's native extension supply inbox and asset locations outside the project, upload local explanation images and video previews, publish without waiting for answers, and return the round number, question count, and session URL. Drafts survive refreshes; only queued answers enter the deterministic prompt. Copy the reviewed prompt, send through Aboard for Claude/ChatGPT, or choose **Send to Pi** for Pi's standalone relay. Pi confirms a persisted user message and recovers delivery after reload without resubmission. Pi requires the current hosted app and additive provider migration.
+- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board using a portable skill and bundled Python CLI (`start`, `publish`, `wait`, `list`, `history`). Requires no hooks, daemon, Aboard relay, or Pi extension; works across Claude Code, ChatGPT, Pi (`/skill:grill-me-in-cloud`), and portable skill runtimes such as Antigravity (`.agents/skills/grill-me-in-cloud/`). Publishes local explanation images and video previews from outside the checkout, returns the round number, question count, and board link before waiting, and retrieves immutable reviewed submissions and pinned edited diagram PNGs. Drafts survive refreshes and stay private until you choose **Submit answers** (available even when the agent is offline) or **Copy**. Historical `provider:session` links remain readable.
 
 - **`prototype`**: Builds a throwaway logic or UI prototype to answer one explicit design question. It follows user or project instructions; otherwise it requires a clean working tree, creates and switches to a new `proto/<prototype-name>` branch. It exercises only the decisive paths and reports what the result supports and where its evidence stops.
 
@@ -712,7 +712,7 @@ See the [Aboard README](apps/aboard/README.md) for its visual workflow guide, co
 - `CRON_SECRET`: a separate bearer secret used by the scheduled cleanup route.
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server-only Supabase credentials.
 
-- Configure both your private deployment URL and its four-digit access code for the tool and Aboard.
+- Configure both your private deployment URL and its four-digit access code for the skill CLI.
 - Do not use another person's private instance.
 - Connection settings resolve each field from the first source that sets it:
 
@@ -727,7 +727,7 @@ See the [Aboard README](apps/aboard/README.md) for its visual workflow guide, co
 { "version": 1, "grill": { "url": "https://your-board.example", "code": "1234" } }
 ```
 
-Every file needs `"version": 1`. For Aboard's relay, the environment row means the VS Code extension host's variables, not the agent's. The relay resolves the sources when the project initializes or the window reloads. Each initialized project relays on its own, and Aboard passes the environment values to terminals it launches. The included Vercel cron calls the cleanup route daily and authenticates with `CRON_SECRET`. The application tables have RLS enabled with no `anon` or `authenticated` grants, and the `grill-assets` bucket is private.
+Every file needs `"version": 1`. The included Vercel cron calls the cleanup route daily and authenticates with `CRON_SECRET`. The application tables have RLS enabled with no `anon` or `authenticated` grants, and the `grill-assets` bucket is private.
 
 The access cookie is marked `Secure` whenever the request arrives over HTTPS, so local HTTP development needs no override. From `apps/grill/`, run `npm ci`, `npm run dev`, or `npm run build`.
 

@@ -85,16 +85,26 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
 }, info) => {
   test.setTimeout(90_000);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  const session = `diagram-editor-${randomUUID()}`;
   const headers = { Authorization: "Bearer 1234" };
-  const publish = async () => {
+  let interviewId = "";
+  const create = async () => {
+    const created = await request.post("/api/v1/interviews", {
+      headers,
+      data: { title: "Diagram editor acceptance", provider: "chatgpt" },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    return (await created.json()).interview.id as string;
+  };
+  const publish = async (predecessor?: { roundId: string; version: number }) => {
     const key = randomUUID();
-    const prepared = await request.post("/api/v1/publications/prepare", {
+    const prepared = await request.post(`/api/v1/interviews/${interviewId}/publications/prepare`, {
       headers: { ...headers, "Idempotency-Key": key },
       data: {
         provider: "chatgpt",
-        session_id: session,
         title: "Diagram editor acceptance",
+        ...(predecessor
+          ? { expected_round_id: predecessor.roundId, expected_submission_version: predecessor.version }
+          : {}),
         schema_version: 1,
         payload: {
           questions: [1, 2].map((index) => ({
@@ -109,7 +119,7 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
         },
       },
     });
-    expect(prepared.ok()).toBeTruthy();
+    expect(prepared.ok(), await prepared.text()).toBeTruthy();
     const { publication } = await prepared.json();
     const committed = await request.post(`/api/v1/publications/${publication.id}/commit`, {
       headers: { ...headers, "Idempotency-Key": key },
@@ -119,10 +129,11 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     return (await committed.json()).round_id as string;
   };
   try {
-    await publish();
+    interviewId = await create();
+    const round1Id = await publish();
     await request.post("/api/v1/access", { data: { code: "1234" } });
     await page.context().addCookies((await request.storageState()).cookies);
-    await page.goto(`/?session=${encodeURIComponent(`chatgpt:${session}`)}`);
+    await page.goto(`/?interview=${encodeURIComponent(interviewId)}`);
     const card = page.locator("article.question:visible");
     let editor = card.locator('[data-diagram-editor="flow"]');
     await expect(editor.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
@@ -130,24 +141,22 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await expect(
       card.locator('[data-diagram-editor="fallback"]').getByText("This diagram is an image.", { exact: false }),
     ).toBeVisible();
-    const surface = editor.locator(".diagram-scroll-surface");
-    await surface.hover();
-    const before = await page.locator(".page").evaluate((element) => element.scrollTop);
-    if (info.project.name === "mobile") {
-      const touch = await page.context().newCDPSession(page);
-      const box = await surface.boundingBox();
-      await touch.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: box!.x + box!.width / 2, y: box!.y + 220 }],
-      });
-      for (const delta of [30, 60, 90, 120, 150])
-        await touch.send("Input.dispatchTouchEvent", {
-          type: "touchMove",
-          touchPoints: [{ x: box!.x + box!.width / 2, y: box!.y + 220 - delta }],
-        });
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    } else await page.mouse.wheel(0, 180);
-    await expect.poll(() => page.locator(".page").evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
+    // Viewing retains native canvas navigation (zoom/pan) without leaving view mode.
+    const viewCanvas = editor.locator("canvas.excalidraw__canvas.interactive");
+    await expect(viewCanvas).toBeVisible();
+    const viewBox = (await viewCanvas.boundingBox())!;
+    const beforePan = await viewCanvas.screenshot();
+    await page.mouse.move(viewBox.x + viewBox.width / 2, viewBox.y + viewBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(viewBox.x + viewBox.width / 2 + 60, viewBox.y + viewBox.height / 2 + 40, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await viewCanvas.screenshot()).equals(beforePan)).toBe(false);
+    // Pan back so subsequent coordinate checks target the centered diagram nodes.
+    await page.mouse.move(viewBox.x + viewBox.width / 2 + 60, viewBox.y + viewBox.height / 2 + 40);
+    await page.mouse.down();
+    await page.mouse.move(viewBox.x + viewBox.width / 2, viewBox.y + viewBox.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(editor.getByText("Viewing diagram", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: "Edit diagram", exact: true }).click();
     const original = await clipboardScene(page, editor);
     expect(original.elements.filter((element) => element.type === "rectangle")).toHaveLength(2);
@@ -221,13 +230,12 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await expect(card.getByRole("button", { name: "Still interactive", exact: true })).toBeVisible();
     await card.getByRole("radio").first().check();
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "Prompt review" })).toBeVisible();
-    await page
-      .getByRole("dialog", { name: "Prompt review" })
-      .getByRole("button", { name: "Back to questions", exact: true })
-      .last()
-      .click();
-    await publish();
+    const review = page.getByRole("dialog", { name: "Prompt review" });
+    await expect(review).toBeVisible();
+    await review.getByRole("button", { name: "Submit answers", exact: true }).click();
+    await expect(review.getByRole("status")).toContainText("Saved on board (v1)");
+    await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
+    await publish({ roundId: round1Id, version: 1 });
     await page.reload();
     const historical = page.locator(".round-card").first();
     await expect(
@@ -237,6 +245,6 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await expect(historical.getByRole("button", { name: "Reset to original", exact: true })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("historical-diagrams.png"), fullPage: true });
   } finally {
-    await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers });
+    if (interviewId) await request.delete(`/api/v1/interviews/${interviewId}`, { headers });
   }
 });

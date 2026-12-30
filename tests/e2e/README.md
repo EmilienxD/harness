@@ -435,10 +435,10 @@ child as an RPC session with the runtime's environment and requested model/think
 zero inference requests and the result starts the idle parent's next turn. Each journey asserts
 exactly four inference requests, the succeeded and acknowledged request, one persisted result
 message matching its delivery ID, the child's native session file and no remaining request file.
-Combined auto and interactive journeys start through `/skill:grill-me-in-cloud`, obtain the inbox
+Combined auto and interactive journeys start through `/skill:grill-me-in-cloud`, obtain the subagent inbox
 without invoking a delegation command first, request `gpt-6.1-sol` at medium effort, integrate the
-child result, and publish a round. The model ID is registered only against the loopback fake endpoint. Both check the
-child's persisted model/thinking metadata, the board payload, request cleanup and exactly five
+child result, and publish a round via the portable `scripts/grill.py` CLI (`start`, write round JSON outside the checkout, `publish`). The model ID is registered only against the loopback fake endpoint. Both check the
+child's persisted model/thinking metadata, the board payload, request cleanup and exactly eight
 inference calls, with project guards and user-scope background shell, Calm and input extensions loaded.
 
 The checkout-runtime busy-parent regression holds an RPC parent in a bounded real shell tool.
@@ -535,40 +535,26 @@ inference only. POSIX runtime acceptance and Pi TUI behavior need their own appl
 
 ## Pi hosted interviews
 
-`npm run test:pi-grill` uses the real installed Pi 1.2.0 CLI, actual catalogue payloads,
-and the authenticated fake OpenAI Responses endpoint shared with Codex. A local hosted
-transport fixture injects unsupported-service, outage and acknowledgement failures.
-It verifies project RPC and user JSON-to-RPC workflows, malformed-round rejection,
-SVG upload, queued-only answer effects, a single persisted correlated user message,
-publication outbox recovery and abandoned-branch suppression, reload recovery, competing
-claims/processes, tree/fork isolation, explicit stop, new sessions and receipt-driven removal.
-No unit tests or paid inference are involved.
+`npm run test:pi-grill` uses the real installed Pi CLI, actual portable `grill-me-in-cloud` skills-only catalogue payloads (no Pi extension, no hooks, no `pi-transport` dependency), and the authenticated fake OpenAI Responses endpoint shared with Codex. A local portable board server fixture verifies:
 
-To exercise the actual Grill API/database/Storage, start the local Supabase stack and Grill
-app as described in `apps/grill/README.md`, or deploy the additive Pi migration and app.
-Then supply that service's origin and access code to the explicit journey:
+- Project RPC and user JSON installations expose `/skill:grill-me-in-cloud` without creating extensions or hooks.
+- Unrelated turns produce zero Grill traffic.
+- `scripts/grill.py start`, external round JSON/SVG asset authoring, `publish`, and `wait` publish valid rounds, verify uploaded SVG bytes, enforce explicit submission gating, download pinned edited diagram PNGs, reject stale submission versions (predecessor mismatch -> 409) until refreshed with `wait --after-version`, and advance cleanly to Round 2.
+- Clean receipt-driven uninstall removes the skill and bundled CLI without disturbing unrelated settings.
+
+`npm run test:grill-session-directory` runs the real Codex CLI with the portable `.agents/skills/grill-me-in-cloud/` install (zero `.codex/` hooks), verifies zero Grill traffic on an unrelated turn, and verifies `--project` config resolution from a child directory.
+
+`npm run e2e:grill-images` runs real Claude Code, Codex, and Pi against a live local Grill board using `scripts/grill.py wait` to retrieve pinned edited diagram PNGs without Aboard or legacy download helpers.
+
+To exercise the actual local Grill API/database/Storage from the Pi journey, start the local Supabase stack and Grill app as described in `apps/grill/README.md`, then supply that service's origin and access code:
 
 ```powershell
-$env:HARNESS_GRILL_URL = 'http://127.0.0.1:8080' # or the upgraded production origin
+$env:HARNESS_GRILL_URL = 'http://127.0.0.1:8080'
 $env:HARNESS_GRILL_CODE = '<configured four-digit code>'
 npm run e2e:pi-grill:live
 ```
 
-It runs both scopes, publishes a real round/image, verifies exact uploaded bytes, reviews
-only queued answers, creates a delivery, waits for Pi's persisted receipt and server
-acknowledgement, and removes only its UUID-owned sessions/publications/assets. Each success
-uses five model requests; lifecycle commands and recovery create none. Credentials go only
-to the explicitly selected hosted service and isolated child environment; inference remains
-loopback-only with upstream forbidden. Run `npm run e2e:pi-grill -- --admission` against an
-older service to verify rejection before inference without publishing remote data.
-
-The actual local service/database/Storage gate passed on Windows with Pi 1.2.0. On 2026-10-14,
-the migration and app were deployed and both live journeys passed against
-an explicitly configured private deployment, with exactly five fake inference requests per scope.
-Each verified the uploaded SVG bytes, queued-only answer effects, one persisted correlated
-user message, confirmed server delivery, reload/fork/tree isolation and owned test cleanup.
-These headless checks do not certify browser rendering, Pi TUI behavior or unscripted model
-interview quality.
+Credentials go only to the explicitly selected loopback service and isolated child environment; inference remains loopback-only with upstream forbidden. Each journey deletes only its own created interview afterward. These headless checks do not certify browser rendering, Pi TUI behavior, or unscripted model interview quality.
 
 ## Explicit subagent skills
 

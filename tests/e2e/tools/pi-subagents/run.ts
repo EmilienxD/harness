@@ -84,8 +84,10 @@ export async function runPiSubagentsJourney(route: Route, options: {
   }
   const transport = options.fullStack && !options.localBoard ? await startGrillBoard() : undefined;
   const board = options.localBoard ?? transport;
-  const fixture = await createPiFixture(subagentsScenario({ alternateRoot: options.alternateRoot ?? false, ...(options.skill ? { skill: options.skill } : {}), explicitModel: options.explicitModel ?? false, grilling: !!board, shellWrite: options.shellWrite ?? false, failedWrite: options.failedWrite ?? false, busyParent: options.busyParent ?? false })).catch(async (error) => { await transport?.close(); throw error; });
   const parentId = randomUUID();
+  const grillTitle = `Combined subagents E2E ${parentId}`;
+  const fixture = await createPiFixture(subagentsScenario({ alternateRoot: options.alternateRoot ?? false, ...(options.skill ? { skill: options.skill } : {}), explicitModel: options.explicitModel ?? false, grilling: !!board, grillTitle, shellWrite: options.shellWrite ?? false, failedWrite: options.failedWrite ?? false, busyParent: options.busyParent ?? false })).catch(async (error) => { await transport?.close(); throw error; });
+  let ownedInterviewId: string | undefined;
   let child: PiRpcClient | undefined;
   try {
     const root = await findHarnessRoot();
@@ -260,7 +262,13 @@ export async function runPiSubagentsJourney(route: Route, options: {
     const assertions = fixture.assertions();
     let publishedRounds: number | undefined;
     if (board) {
-      const response = await fetch(`${board.origin}/api/v1/sessions/pi/${parentId}`, { headers: { Authorization: `Bearer ${board.code}` }, signal: AbortSignal.timeout(15_000) });
+      const listResponse = await fetch(`${board.origin}/api/v1/interviews`, { headers: { Authorization: `Bearer ${board.code}` }, signal: AbortSignal.timeout(15_000) });
+      assert.equal(listResponse.status, 200);
+      const listed = await listResponse.json() as { interviews: { id: string; title: string }[] };
+      const owned = listed.interviews.find((item) => item.title === grillTitle);
+      assert.ok(owned, "combined workflow did not publish an owned portable interview");
+      ownedInterviewId = owned.id;
+      const response = await fetch(`${board.origin}/api/v1/interviews/${owned.id}`, { headers: { Authorization: `Bearer ${board.code}` }, signal: AbortSignal.timeout(15_000) });
       assert.equal(response.status, 200);
       const detail = await response.json() as { rounds: { id: string }[] };
       publishedRounds = detail.rounds.length;
@@ -306,9 +314,9 @@ export async function runPiSubagentsJourney(route: Route, options: {
     await child?.close();
     try { await fixture.close(); } finally {
       try {
-        if (options.localBoard) {
-          const response = await fetch(`${options.localBoard.origin}/api/v1/sessions/pi/${parentId}`, { method: "DELETE", headers: { Authorization: `Bearer ${options.localBoard.code}` }, signal: AbortSignal.timeout(15_000) });
-          assert.ok(response.ok || response.status === 404, "Owned combined-workflow board session cleanup failed");
+        if (options.localBoard && ownedInterviewId) {
+          const response = await fetch(`${options.localBoard.origin}/api/v1/interviews/${ownedInterviewId}`, { method: "DELETE", headers: { Authorization: `Bearer ${options.localBoard.code}` }, signal: AbortSignal.timeout(15_000) });
+          assert.ok(response.ok || response.status === 404, "Owned combined-workflow board interview cleanup failed");
         }
       } finally { await transport?.close(); }
     }

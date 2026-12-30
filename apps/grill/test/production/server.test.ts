@@ -27,5 +27,9 @@ test("the production server starts without browser globals and serves the board 
     {},
   );
   assert.equal(capabilities.status, 200);
-  assert.deepEqual((await capabilities.json()).providers, ["claude", "chatgpt", "pi"]);
+  const body = (await capabilities.json()) as Record<string, unknown>;
+  assert.equal(body["portable_interviews"], 1);
+  assert.equal(body["durable_submissions"], 1);
+  assert.equal(body["pi_relay"], undefined);
+  assert.ok(Array.isArray(body["known_providers"]) && body["known_providers"].includes("antigravity"));
 });

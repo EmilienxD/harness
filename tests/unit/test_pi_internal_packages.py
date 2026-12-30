@@ -12,7 +12,7 @@ from harness_cli.pi_packages import package_root
 
 TRANSPORT_ONLY = {
     "command-guard", "prefer-fewer-comments", "no-new-documents",
-    "grill-me-in-cloud", "enable-desktop-notification",
+    "enable-desktop-notification",
 }
 
 

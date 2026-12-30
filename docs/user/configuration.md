@@ -32,9 +32,9 @@ At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agen
 
 ## Hosted Grill board
 
-[Grill me in cloud](tools/workflows/grill-me-in-cloud.md) connects to your own private deployment. Set `HARNESS_GRILL_URL` to your deployment URL in the environment that launches the agent. Set `HARNESS_GRILL_CODE` to your deployment's four-digit access code. Use the same connection settings for Aboard if you want to send answers through it. Never use another user's private deployment address.
+[Grill me in cloud](tools/workflows/grill-me-in-cloud.md) connects to your own private deployment through its bundled CLI (`scripts/grill.py`). Set `HARNESS_GRILL_URL` to your deployment URL in the environment that launches the agent, and set `HARNESS_GRILL_CODE` to your deployment's four-digit access code. Aboard is not required. Never use another user's private deployment address.
 
-Private project settings take priority over shared project settings, personal settings, and environment variables. The address and code can come from different settings. If the connection is unexpected, check for older private overrides. Shared project settings can supply the address, but not the private code.
+Private project settings (`.harness/config.local.json`) take priority over shared project settings (`.harness/config.json`, URL only), personal settings (`~/.harness/config.json` or `$HARNESS_STATE_DIR/config.json`), and environment variables. The address and code can come from different settings. If the connection is unexpected, check for older private overrides. Shared project settings can supply the address, but not the private code.
 
 ## Agent launches
 

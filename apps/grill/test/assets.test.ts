@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { assetResponse, mediaMatches } from "../src/lib/grill-assets.server.ts";
-import { assetManifestSchema, publicationSchema, MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "../src/lib/grill-contract.ts";
+import {
+  assetManifestSchema,
+  portablePublicationSchema,
+  MAX_IMAGE_BYTES,
+  MAX_VIDEO_BYTES,
+} from "../src/lib/grill-contract.ts";
 import { localAssetReferences } from "../src/lib/grill-media.ts";
 
 const asset = { object_path: "session/publication/digest", media_type: "video/mp4", sha256: "a".repeat(64) };
@@ -37,8 +42,11 @@ test("publication requires assets used only by dropdowns, full-size links, or la
     '<a href="assets/round-001/alternate.png">Full size</a>',
     '<button data-preview="assets/round-001/alternate.png">Load preview</button>',
   ]) {
-    assert.equal(publicationSchema.safeParse(imagePublication(html, [])).success, false);
-    assert.equal(publicationSchema.safeParse(imagePublication(html, ["assets/round-001/alternate.png"])).success, true);
+    assert.equal(portablePublicationSchema.safeParse(imagePublication(html, [])).success, false);
+    assert.equal(
+      portablePublicationSchema.safeParse(imagePublication(html, ["assets/round-001/alternate.png"])).success,
+      true,
+    );
   }
 });
 
@@ -49,16 +57,16 @@ test("media validation decodes attributes and srcsets while ignoring escaped exa
     '<option value="assets/round-001/a&amp;b.png">Same image</option>' +
     '<pre>&lt;img src="assets/round-001/example.png"&gt;</pre>';
   assert.deepEqual(localAssetReferences(html), ["assets/round-001/a&b.png"]);
-  assert.equal(publicationSchema.safeParse(imagePublication(html, [])).success, false);
-  assert.equal(publicationSchema.safeParse(imagePublication(html, ["assets/round-001/a&b.png"])).success, true);
+  assert.equal(portablePublicationSchema.safeParse(imagePublication(html, [])).success, false);
+  assert.equal(portablePublicationSchema.safeParse(imagePublication(html, ["assets/round-001/a&b.png"])).success, true);
 });
 
 test("publication accepts 30 media references and rejects a 31st", () => {
   const references = Array.from({ length: 30 }, (_, index) => `assets/round-001/preview-${index}.png`);
   const html = "<select>" + references.map((ref) => `<option value="${ref}">Preview</option>`).join("") + "</select>";
-  assert.equal(publicationSchema.safeParse(imagePublication(html, references)).success, true);
+  assert.equal(portablePublicationSchema.safeParse(imagePublication(html, references)).success, true);
   assert.equal(
-    publicationSchema.safeParse(imagePublication(html, [...references, "assets/round-001/extra.png"])).success,
+    portablePublicationSchema.safeParse(imagePublication(html, [...references, "assets/round-001/extra.png"])).success,
     false,
   );
 });
@@ -151,9 +159,9 @@ test("publication accepts bounded videos while retaining the smaller image limit
     },
     assets: [manifest, { ...manifest, reference: "assets/round-001/second.mp4" }],
   };
-  assert.equal(publicationSchema.safeParse(publication).success, true);
+  assert.equal(portablePublicationSchema.safeParse(publication).success, true);
   assert.equal(
-    publicationSchema.safeParse({
+    portablePublicationSchema.safeParse({
       ...publication,
       assets: [...publication.assets, { ...manifest, reference: "assets/round-001/third.mp4" }],
     }).success,
