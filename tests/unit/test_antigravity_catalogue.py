@@ -54,14 +54,14 @@ ANTIGRAVITY_PORTABLE_PACKAGES = (
     "zoom-out",
 )
 
-ANTIGRAVITY_GUARD_PACKAGES = (
+ANTIGRAVITY_HOOK_PACKAGES = (
     "command-guard",
     "prefer-fewer-comments",
+    "enable-desktop-notification",
 )
 
 UNSUPPORTED_HOOK_PACKAGES = (
     "no-new-documents",
-    "enable-desktop-notification",
     "mid-prompt-skills",
     "redirect-subagents",
     "usage-limit-wait",
@@ -109,8 +109,8 @@ def test_antigravity_supported_set_matches_the_27_portable_packages_exactly():
         for name, tool in available.items()
         if tool.support_for(Platform.ANTIGRAVITY).status is SupportStatus.SUPPORTED
     }
-    assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES) | set(ANTIGRAVITY_GUARD_PACKAGES)
-    assert len(supported) == 29
+    assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES) | set(ANTIGRAVITY_HOOK_PACKAGES)
+    assert len(supported) == 30
     for hook_pkg in UNSUPPORTED_HOOK_PACKAGES:
         assert available[hook_pkg].support_for(Platform.ANTIGRAVITY).status is SupportStatus.UNSUPPORTED
     assert DEFAULT_PLATFORMS == (Platform.CLAUDE, Platform.CHATGPT)
