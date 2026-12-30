@@ -71,15 +71,17 @@ require available browser tools, Lavish requires `npx` and external browser revi
 lookup requires authenticated `gh`, and text replacements remain Windows-only.
 
 Install Pi issue workflows with `uv run harness install issue-readers issue-writers --platform pi`,
-then run `/reload` and approve any installed extension resources. `issue-readers` installs standalone
-`/skill:address-this` and `/skill:review-this` skills with a bundled `scripts/issue_context.py` script
-that fetches complete paginated issue context (comments, labels, relationships, blockers, mentioning PRs)
-at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1) and pins local review targets explicitly with no hooks or
-Pi extension. Use `/skill:draft-issue`, `/skill:draft-issues`, `/skill:to-spec`, or
-`/skill:to-spec-draft-issue` for the shared writing workflows. `/publish-issues --dry`
-previews the current Pi session's drafts; `/publish-issues` publishes through the existing
-locked gateway without a model call. Pi draft identities are separate from Claude and ChatGPT.
-Both packages support project and user installation; issue-reader starter bodies remain user-editable.
+then run `/reload`. Both packages install standalone skills with no hooks, settings fragments, or
+Pi extensions. `issue-readers` installs `/skill:address-this` and `/skill:review-this` with a bundled
+`scripts/issue_context.py` script that fetches complete paginated issue context (comments, labels,
+relationships, blockers, mentioning PRs) at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1) and pins local
+review targets explicitly. `issue-writers` installs `/skill:to-spec`, `/skill:draft-issues`, and
+`/skill:publish-issues`, each with a bundled `scripts/issue_drafts.py` CLI (`start`, `list`,
+`publish --dry`, `publish`) that stores portable Markdown batches in locally Git-ignored
+`.harness/issue-drafts/<name>-<id>/` directories (via `.git/info/exclude`, never modifying tracked
+`.gitignore`), resumes across fresh conversations and providers without expiry, and creates verified
+native GitHub sub-issue and blocking links. Both packages support project and user installation;
+issue-reader starter bodies remain user-editable.
 
 `harness install prefer-fewer-comments --platform pi` adds advisory comment budgets to local
 native `write` and `edit`, including nested calls. Its default budgets are active immediately.
@@ -90,7 +92,7 @@ separate integration. See the [policy and Pi coverage](docs/user/tools/guards/pr
 
 ## Reference
 
-Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name` for its supported skills. Deterministic commands such as `/publish-issues` are consumed by hooks or native Pi commands before a model call.
+Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name` for its supported skills. Deterministic commands such as `/enable-desktop-notification` are consumed by hooks or native Pi commands before a model call.
 
 For Codex, deterministic command failures reject the prompt rather than falling back to a model call. Guard errors deny the proposed action. A post-tool failure is surfaced as tool feedback; it cannot undo an action that has already run. Optional notifications and reminders remain best effort.
 
@@ -118,7 +120,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`websearch`**: Researches a question using relevant web and documentation sources, then returns a concise, cited synthesis. It maintains a user-editable index of trusted sources while leaving the rest of the workspace unchanged. Supports Claude Code, ChatGPT, and Pi; invoke `/skill:websearch <question>` on Pi. It uses Context7 for library documentation and the agent's default web search and page-fetching tools. Missing web tools are reported as a coverage gap. All providers share `.harness/websearch/INDEX.md` for project installs and `~/.harness/websearch/INDEX.md` for user installs. Research uses the project index when present, otherwise the home index.
 
-- **`issue-writers`**: Provides `draft-issue`, `draft-issues`, `to-spec`, and `to-spec-draft-issue`, followed by the explicit `publish-issues` step. Drafts remain editable local Markdown until you publish them; the publishing hook (or native Pi command) creates GitHub issues, resolves batch dependencies and parent links, and avoids another model call. Add `--dry` to preview what would be created without touching the tracker. Drafts are flat files in `.harness/issue-drafts/`; a published draft is deleted, an abandoned one is swept after a week of inactivity, and the publishing lock lives outside the repository, so there is no cleanup command to learn and nothing but drafts in your working tree.
+- **`issue-writers`**: Installs three standalone developer-invoked skills (`to-spec`, `draft-issues`, and `publish-issues`) across Claude Code, ChatGPT, and Pi with no hooks, settings fragments, or Pi extensions. Each skill bundles `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`) backed by `issues_core.py`. `to-spec` answers in chat by default or saves an editable spec draft on request; `draft-issues` handles one assignment or a connected plan with AFK-by-default labels, explicit opt-outs, and readable same-batch filenames (`01-spec.md`, `02-board.md`); `publish-issues` previews offline (`--dry`) or publishes on explicit consent, creating and verifying native GitHub sub-issues and blocking dependencies with body-limit splitting, per-batch locking, concurrent-edit protection, and non-title-only crash recovery. Batches live in `.harness/issue-drafts/<name>-<id>/` (ignored via `.git/info/exclude`, never modifying tracked `.gitignore`), work across providers with no seven-day expiry, and include migration/recovery for legacy `2.3.14` flat drafts.
 
 - **`issue-readers`**: Installs standalone developer-invoked `address-this` and `review-this` skills, each bundled with its own `scripts/issue_context.py` CLI and zero hooks, settings fragments, or Pi extensions. Each skill runs the script explicitly first to capture Git checkout facts, pin the review target (commit, range, PR, diff file, caller-pinned range, dirty worktree, or `HEAD` vs parent including root commits), and fetch complete paginated GitHub issue graphs across Claude Code, ChatGPT, and Pi. Their user-editable starter bodies emphasize autonomous obstacle resolution, interactive dirty-worktree and closed-issue judgment, and strict validation without assuming commit policy; callers such as Aboard add the completion contract for each turn and can invoke strict automated admission directly.
 

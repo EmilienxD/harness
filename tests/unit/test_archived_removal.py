@@ -26,7 +26,7 @@ ARCHIVED_TOOLS = (
     "test-workflows",
     "commit",
 )
-ARCHIVED_INTERNAL = ("path-guard-common", "pi-path-guards")
+ARCHIVED_INTERNAL = ("path-guard-common", "pi-path-guards", "pi-issue-workflows")
 RETAINED_TOOLS = ("command-guard", "prefer-fewer-comments", "caveman")
 
 

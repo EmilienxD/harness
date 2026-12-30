@@ -1,89 +1,99 @@
 ---
 name: to-spec
-description: Developer-invoked only. Agents must not invoke this skill on their own. Synthesize the current conversation into a specification. Use when the developer wants a spec without another interview or an issue draft.
-argument-hint: "[reference or focus]"
+description: Developer-invoked only. Synthesize conversation and codebase context into a specification in chat or as an editable draft.
+argument-hint: "[reference, focus, or draft request]"
 license: MIT
 metadata:
   author: EMB
 disable-model-invocation: true
 ---
 
-Turn the current conversation context and codebase understanding into a single GitHub spec issue. Do NOT interview the developer; just synthesize what you already know.
+# To Spec
 
-## Process
+Synthesize the current conversation and codebase understanding into a clear specification. Work from what is already known instead of starting a new interview.
 
-### 1. Gather context
+**Default behavior: answer directly in chat with zero file or draft side effects.** Create a Markdown draft file only when the developer explicitly asks to save or draft a specification issue. Never call `gh issue create` directly.
 
-Work from whatever is already in the conversation context. If the developer passes a reference (a spec path, an issue number or URL) as an argument, fetch it and read its full body, plus any relevant reference in that body. Use the project's domain glossary vocabulary throughout the spec if available.
+## 1. Gather context
 
-(Optional) If you haven't already explored the codebase or read the related contract documents, do so to understand the current state of the code. Look for pre-factoring opportunities that make the implementation easier. "Make the change easy, then make the easy change."
+Work from the conversation context. If the developer supplies a reference (a file path, issue number, or issue URL), read its full body and relevant linked references. Explore the codebase or contract documents as needed to understand current state, domain vocabulary, and pre-factoring opportunities.
 
-### 2. Pin down the spec
+Done when: the scope, existing contracts, and domain vocabulary are clear enough to write a grounded specification.
 
-Sketch out the seams at which you're going to test the feature. Existing seams should be preferred to new ones. Use the highest seam possible. If new seams are needed, propose them at the highest point you can. The fewer seams across the codebase, the better — the ideal number is one. Check with the developer that these seams match their expectations.
+## 2. Pin down testing seams
 
-If the feature is too unclear to write a useful spec, say what is missing instead of inventing requirements.
+Identify the highest practical seams at which the feature will be tested. Prefer existing seams over new ones and keep the seam count minimal (ideally one). If key requirements are too unclear to specify accurately, report the exact gaps rather than inventing behavior.
 
-### 3. Write a spec
+Done when: the testing seams are concrete, or missing requirements have been called out clearly.
 
-Write the spec using the template below. **Default: write the spec directly in the end turn message.** Do not write it to a file, and do not create a GitHub issue, unless the developer explicitly asked for one of those in this invocation.
+## 3. Output in chat or save an editable draft
+
+Use the specification template below.
 
 <spec-template>
 
 ## Problem Statement
 
-The problem that the user is facing, from the user's perspective.
+The user-facing problem from the user's perspective.
 
 ## Solution
 
-The solution to the problem, from the user's perspective.
+The user-facing solution from the user's perspective.
 
 ## User Stories
 
-A LONG, numbered list of user stories. Each user story should be in the format of:
+An extensive numbered list covering all aspects of the feature:
 
-1. As an <actor>, I want a <feature>, so that <benefit>
-
-<user-story-example>
-1. As a mobile bank customer, I want to see balance on my accounts, so that I can make better informed decisions about my spending
-</user-story-example>
-
-This list of user stories should be extremely extensive and cover all aspects of the feature.
+1. As an `<actor>`, I want `<feature>`, so that `<benefit>`
 
 ## Implementation Decisions
 
-A list of implementation decisions that were made. This can include:
-
-- The modules that will be built/modified
-- The interfaces of those modules that will be modified
-- Technical clarifications from the developer
-- Architectural decisions
-- Schema changes
-- API contracts
-- Specific interactions
-
-Do NOT include specific file paths or code snippets. They may end up being outdated very quickly.
-
-Exception: if a prototype produced a snippet that encodes a decision more precisely than prose can (state machine, reducer, schema, type shape), inline it within the relevant decision and note briefly that it came from a prototype. Trim to the decision-rich parts — not a working demo, just the important bits.
+Architectural, interface, module, schema, API contract, and interaction decisions. Omit volatile file paths and code snippets unless a prototype produced a trimmed, decision-rich snippet (state machine, schema, or type shape), noting briefly that it came from a prototype.
 
 ## Testing Decisions
 
-A list of testing decisions that were made. Include:
-
-- A description of what makes a good test (only test external behavior, not implementation details)
-- Which modules will be tested
-- Prior art for the tests (i.e. similar types of tests in the codebase)
+- What makes a strong test (external behavior over implementation details)
+- Which modules and seams are tested
+- Prior art in the codebase
 
 ## Out of Scope
 
-A description of the things that are out of scope for this spec.
+Explicit exclusions for this specification.
 
 ## Further Notes
 
-Any further notes about the feature.
+Additional context, trade-offs, or constraints.
 
 </spec-template>
 
-### 4. Hand off to the developer
+### Chat response (default)
 
-Tell the developer the spec is ready and state that you are ready to move to the next steps.
+Return the specification directly in your reply and stop without creating `.harness/issue-drafts/` or writing any file.
+
+### Editable draft (only when explicitly requested)
+
+When the developer asks for an editable draft specification:
+
+1. Allocate a Git-ignored batch directory with the bundled script beside this `SKILL.md` (use `python` on Windows when `python3` is unavailable), or run `list` first if the developer asked to add to an existing batch—never guess between ambiguous batches:
+
+   ```bash
+   python3 "<skill-directory>/scripts/issue_drafts.py" start --name "<short-readable-name>"
+   ```
+
+2. Write a readable Markdown file inside that batch directory (for example `01-spec.md`) with `# {Spec title}` on the first line, followed by the label line and the template body:
+
+   ```markdown
+   # {Spec title}
+
+   > spec
+   ```
+
+   Keep `spec` mandatory on specification drafts. Append any custom labels the developer explicitly requested (for example `> spec, security`).
+
+3. Hand back the batch ID and relative file path so the developer can review and edit the Markdown directly, and mention `publish-issues` for offline preview (`--dry`) or publication. Publish in the same turn only if the developer explicitly requested publication (requesting a draft is not publication consent), using:
+
+   ```bash
+   python3 "<skill-directory>/scripts/issue_drafts.py" publish --batch "<batch-id>"
+   ```
+
+Done when: either the specification is delivered in chat with zero file writes, or the editable spec draft is saved in its batch directory and handed back (or published on explicit consent).

@@ -21,7 +21,8 @@ from harness_cli.platforms import Platform
 from harness_cli.receipts import ReceiptStore
 
 
-PACKAGE_DIR = Path(__file__).resolve().parents[2] / "harness/building/issue-readers"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PACKAGE_DIR = REPO_ROOT / "harness/building/issue-readers"
 SCRIPT = PACKAGE_DIR / "scripts/issue_context.py"
 REPOSITORY = "example/project"
 
@@ -810,6 +811,9 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-readers"] = replace(_stage_previous_1_6_9(tmp_path), requires=())
+    previous_catalogue["pi-issue-workflows"] = replace(
+        load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=()
+    )
     common = [
         *(["--root", str(project)] if scope == "project" else []),
         "--platform", platform.value,
@@ -887,6 +891,9 @@ def test_upgrade_from_1_6_9_preserves_user_edited_starters_and_writes_safe_updat
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-readers"] = replace(_stage_previous_1_6_9(tmp_path), requires=())
+    previous_catalogue["pi-issue-workflows"] = replace(
+        load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=()
+    )
     common = ["--root", str(project), "--platform", platform.value, "--scope", "project", "--json"]
 
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
@@ -938,7 +945,7 @@ def test_upgrade_from_1_6_9_preserves_user_edited_starters_and_writes_safe_updat
     assert not target.destination_path("skills", "review-this/scripts/issue_context.py").exists()
 
 
-def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers_and_bridge(
+def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     tmp_path, monkeypatch, capsys,
 ):
     project = make_repo(tmp_path, name="project")
@@ -950,6 +957,12 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers_and_bridge(
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-readers"] = replace(_stage_previous_1_6_9(tmp_path), requires=())
+    previous_catalogue["pi-issue-workflows"] = replace(
+        load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=()
+    )
+    # Include archived pi-issue-workflows so the simulated 1.6.9 issue-readers install resolves its old dependency.
+    archived_workflows = replace(load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=())
+    previous_catalogue["pi-issue-workflows"] = archived_workflows
     common = ["--root", str(project), "--platform", "pi", "--scope", "project", "--json"]
 
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
@@ -958,25 +971,27 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers_and_bridge(
 
     platform_root = project / ".pi"
     assert (package_root(platform_root, "issue-readers") / "extensions/.harness-issue-readers/index.ts").is_file()
-    assert (package_root(platform_root, "issue-writers") / "extensions/.harness-issue-writers/index.ts").is_file()
     assert (package_root(platform_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
+    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+        assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
-    # Upgrade to 1.7.0: issue-readers becomes standalone skills; issue-writers & pi-issue-workflows survive.
+    # Upgrade to 1.7.0: issue-readers becomes standalone skills; archived pi-issue-workflows is removed; issue-writers survives.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert not package_root(platform_root, "issue-readers").exists()
+    assert not package_root(platform_root, "pi-issue-workflows").exists()
     assert (platform_root / "skills/address-this/SKILL.md").is_file()
     assert (platform_root / "skills/address-this/scripts/issue_context.py").is_file()
     assert (platform_root / "skills/review-this/SKILL.md").is_file()
     assert (platform_root / "skills/review-this/scripts/issue_context.py").is_file()
-    assert (package_root(platform_root, "issue-writers") / "extensions/.harness-issue-writers/index.ts").is_file()
-    assert (package_root(platform_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
+    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+        assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
-    # Uninstall issue-readers: issue-writers & pi-issue-workflows still survive.
+    # Uninstall issue-readers: standalone issue-writers still survives.
     assert cli_main(["uninstall", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert not (platform_root / "skills/address-this").exists()
     assert not (platform_root / "skills/review-this").exists()
-    assert (package_root(platform_root, "issue-writers") / "extensions/.harness-issue-writers/index.ts").is_file()
-    assert (package_root(platform_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
+    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+        assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()

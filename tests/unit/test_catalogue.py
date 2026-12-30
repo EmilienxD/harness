@@ -1501,7 +1501,7 @@ def test_every_catalogue_manifest_loads():
             "redirect-subagents", "usage-limit-wait",
         },
         "vscode": {"aboard", "auto"},
-        "internal": {"pi-transport", "pi-issue-workflows"},
+        "internal": {"pi-transport"},
     }
     actual_categories = {}
     catalogue_root = next(parent for parent in tools["aboard"].root.parents if parent.name == "harness")

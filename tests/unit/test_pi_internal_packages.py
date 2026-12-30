@@ -10,7 +10,6 @@ from harness_cli.receipts import ReceiptStore
 from harness_cli.pi_packages import package_root
 
 
-ISSUES = {"issue-writers"}
 TRANSPORT_ONLY = {
     "command-guard", "prefer-fewer-comments", "no-new-documents",
     "grill-me-in-cloud", "enable-desktop-notification",
@@ -70,7 +69,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
     assert not (target.install_root / "hooks").exists()
     command_skills = {
         "auto": ("auto",),
-        "issue-writers": ("publish-issues",),
         "no-new-documents": ("approve-doc-draft", "reject-doc-draft"),
         "enable-desktop-notification": ("enable-desktop-notification",),
         "subagents": ("reply-to-agent-with-previous-message",),
@@ -80,8 +78,11 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
         assert (installed / "extensions").is_dir(), package
         for name in names:
             assert not (installed / "skills" / name).exists(), (package, name)
+    # Standalone issue-writers skills install directly under skills/ with zero Pi extensions.
+    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+        assert (target.install_root / "skills" / skill_name / "SKILL.md").is_file()
+    assert not package_root(target.install_root, "issue-writers").exists()
     # Agent workflows in mixed command/skill packages still load their instructions.
-    assert (package_root(target.install_root, "issue-writers") / "skills/draft-issue/SKILL.md").is_file()
     assert (package_root(target.install_root, "subagents") / "skills/reply-to-agent/SKILL.md").is_file()
     assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
     assert (package_root(target.install_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
@@ -97,7 +98,7 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
     assert not (target.install_root / "hooks").exists()
 
 
-@pytest.mark.parametrize("name", sorted(ISSUES | TRANSPORT_ONLY))
+@pytest.mark.parametrize("name", sorted(TRANSPORT_ONLY))
 def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
     # These checks exercise file/dependency ownership, not host product actions.
     available = {key: replace(tool, actions=()) for key, tool in discover().items()}
@@ -106,15 +107,13 @@ def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
     expected = {name, "pi-transport"}
-    if name in ISSUES:
-        expected.add("pi-issue-workflows")
 
     installer.reconcile({name})
 
     assert set(installer.installation["packages"]) == expected
     support = package_root(installer.target.install_root, name) / "harness"
     assert (support / "pi-transport/transport.ts").is_file()
-    assert (support / "pi-issue-workflows/workflows.ts").is_file() == (name in ISSUES)
+    assert not (support / "pi-issue-workflows/workflows.ts").exists()
     installer.reconcile(set())
     assert installer.installation["packages"] == {}
     assert not (support / "pi-transport").exists()
@@ -126,29 +125,24 @@ def test_shared_transport_survives_removal_of_other_helper_families(tmp_path):
         available, Target.for_project(tmp_path / "project", Platform.PI),
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
-    installer.reconcile({"subagents", "issue-writers", "command-guard"})
-    installer.reconcile({"issue-writers", "command-guard"})
+    installer.reconcile({"subagents", "command-guard"})
+    installer.reconcile({"command-guard"})
     platform = installer.target.install_root
     assert not package_root(platform, "pi-subagents-toolkit").exists()
-    assert (package_root(platform, "issue-writers") / "harness/pi-issue-workflows/workflows.ts").is_file()
-    assert (package_root(platform, "command-guard") / "harness/pi-transport/transport.ts").is_file()
-    installer.reconcile({"command-guard"})
-    assert not package_root(platform, "pi-issue-workflows").exists()
     assert (package_root(platform, "command-guard") / "harness/pi-transport/transport.ts").is_file()
     installer.reconcile(set())
     assert not package_root(platform, "pi-transport").exists()
 
 
 @pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI])
-def test_platform_filtered_coupled_dependencies(tmp_path, platform):
+def test_issue_packages_install_without_internal_dependencies(tmp_path, platform):
     available = {key: replace(tool, requires=()) for key, tool in discover().items()}
     installer = CatalogueInstaller(
         available, Target.for_project(tmp_path / "project", platform),
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
     installer.reconcile({"issue-readers", "issue-writers"})
-    pi_deps = {"pi-issue-workflows", "pi-transport"} if platform is Platform.PI else set()
-    assert set(installer.installation["packages"]) == {"issue-readers", "issue-writers"} | pi_deps
+    assert set(installer.installation["packages"]) == {"issue-readers", "issue-writers"}
     installer.reconcile({"issue-readers"})
     assert set(installer.installation["packages"]) == {"issue-readers"}
     installer.reconcile(set())

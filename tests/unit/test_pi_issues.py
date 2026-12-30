@@ -1,17 +1,14 @@
-"""Complete paginated issue context and Pi issue-writer session isolation."""
+"""Complete paginated issue context for portable issue-readers."""
 import json
 from pathlib import Path
 import sys
 import subprocess
-import uuid
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "harness/building/issue-readers/scripts"))
-sys.path.insert(0, str(ROOT / "harness/building/issue-writers"))
 import issue_context as readers
-import issue_writers_pi as writers
 
 
 def issue(number, **values):
@@ -153,55 +150,3 @@ def test_literal_address_has_no_github_lookup(monkeypatch, tmp_path):
     result = readers.prepare_address("fix the bug mentioned in #1", root)
     assert result["lookup_performed"] is False
     assert result["issues"] == []
-
-
-def test_pi_identity_is_namespaced_and_reproducible():
-    native = str(uuid.uuid4())
-    session = writers.issues_session_id(native)
-    assert uuid.UUID(session).version == 5
-    assert session == writers.issues_session_id(native)
-    assert session != native
-    assert session != str(uuid.uuid5(uuid.NAMESPACE_URL, f"harness:issues:chatgpt:{native}"))
-    assert session != writers.issues_session_id(str(uuid.uuid4()))
-    with pytest.raises(ValueError):
-        writers.issues_session_id("")
-
-
-@pytest.mark.parametrize("skill", ["draft-issue", "draft-issues", "to-spec-draft-issue"])
-def test_all_drafting_skills_prepare_native_session_store(monkeypatch, tmp_path, skill):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
-    session = writers.issues_session_id("native-id")
-    request = {"version": 1, "cwd": str(tmp_path), "sessionId": "native-id", "operation": "prepare", "skill": skill}
-    assert writers.evaluate(request)["ok"]
-    drafts = tmp_path / writers.core.DRAFTS_DIR
-    assert (drafts / ".gitignore").read_text() == "*\n"
-    (drafts / writers.core.draft_name(session, 0)).write_text("# Draft\n")
-    next_path = writers.core.next_draft_path(tmp_path, session)
-    assert next_path.name == writers.core.draft_name(session, 1)
-
-
-def test_response_only_spec_leaves_draft_store_untouched(monkeypatch, tmp_path):
-    monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
-    request = {"version": 1, "cwd": str(tmp_path), "sessionId": "native-id",
-               "operation": "prepare", "skill": "to-spec"}
-    assert writers.evaluate(request)["ok"]
-    assert not (tmp_path / writers.core.DRAFTS_DIR).exists()
-
-
-def test_notice_consumed_by_same_pi_session_only(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
-    session = writers.issues_session_id("one")
-    writers.core.queue_notice(tmp_path, session, [], 1)
-    request = {"version": 1, "cwd": str(tmp_path), "operation": "notice", "sessionId": "two"}
-    assert not writers.evaluate(request)["message"]
-    request["sessionId"] = "one"
-    assert writers.evaluate(request)["message"]
-    assert not writers.evaluate(request)["message"]
-
-
-def test_publish_unknown_arguments_never_mutates(monkeypatch, tmp_path):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(writers.core, "publish_issues", lambda *args: pytest.fail("Invalid command published"))
-    assert writers.evaluate({"version": 1, "cwd": str(tmp_path), "sessionId": "native", "operation": "publish", "argument": "--unknown"})["ok"]

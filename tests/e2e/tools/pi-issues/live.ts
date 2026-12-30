@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFile, readdir, writeFile, access } from "node:fs/promises";
+import { readFile, writeFile, access } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { createPiFixture } from "../../core/pi-fixture.js";
@@ -27,13 +27,29 @@ function text(value: unknown): string {
   return "";
 }
 
+function parseJsonBlock(rendered: string): Record<string, unknown> {
+  for (let i = 0; i < rendered.length; i += 1) {
+    if (rendered[i] !== "{") continue;
+    for (let end = rendered.length; end > i; end -= 1) {
+      if (rendered[end - 1] !== "}") continue;
+      try {
+        const parsed = JSON.parse(rendered.slice(i, end)) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "ok" in parsed) {
+          return parsed as Record<string, unknown>;
+        }
+      } catch { }
+    }
+  }
+  throw new OpenAiProtocolError("$.input", "live Pi command did not emit JSON", "pi-live-issues");
+}
+
 /** Real Pi + fake inference + real gh. Mutations stay in the exact private disposable repository. */
 export async function runLivePiIssues(scope: "project" | "user") {
   assert.equal(await gh("api", "user", "--jq", ".login"), "EmilienxD");
   assert.deepEqual(JSON.parse(await gh("repo", "view", REPOSITORY, "--json", "nameWithOwner,isPrivate")), { nameWithOwner: REPOSITORY, isPrivate: true });
   const originalLabels = await labels();
-  for (const name of ["[AI]-routine-difficulty", "[AI]-basic-difficulty", "[AI]-advanced-difficulty", "[AI]-expert-difficulty", "[AI]-afk", "[AI]-hitl", "[AI]-chrome"]) {
-    assert.ok(originalLabels.includes(name), "Live Pi fixture requires the canonical seven labels; leave unprepared repositories untouched");
+  for (const name of ["[AI]-routine-difficulty", "[AI]-basic-difficulty", "[AI]-advanced-difficulty", "[AI]-expert-difficulty", "[AI]-afk", "[AI]-hitl"]) {
+    assert.ok(originalLabels.includes(name), "Live Pi fixture requires canonical workflow labels; leave unprepared repositories untouched");
   }
   const shell = process.platform === "win32" ? "powershell" : "bash";
   const python = await pythonCommand();
@@ -41,16 +57,22 @@ export async function runLivePiIssues(scope: "project" | "user") {
   const titleParent = `${prefix} parent`;
   const titleChild = `${prefix} child`;
   const draftMarker = `[E2E:${prefix}:draft]`;
+  const publishMarker = `[E2E:${prefix}:publish]`;
   const addressMarker = `[E2E:${prefix}:address]`;
   const reviewMarker = `[E2E:${prefix}:review]`;
   let parentNumber = 0;
   let childNumber = 0;
+  let batchId = "";
+  let batchRelPath = "";
+  let draftCmd = "";
+  let publishCmd = "";
   let addressCmd = "";
   let reviewCmd = "";
+
   const verifyLiveGraph = (output: unknown) => {
     const rendered = text(output);
     const parsed = JSON.parse(rendered.slice(rendered.indexOf("{"))) as {
-      issues: { number: number; parent: { number: number } | null; sub_issues: { number: number }[]; comments: { body: string }[] }[];
+      issues: { number: number; parent: { number: number } | null; sub_issues: { number: number }[]; blocked_by: { number: number }[]; comments: { body: string }[] }[];
     };
     const child = parsed.issues.find((item) => item.number === childNumber);
     const parent = parsed.issues.find((item) => item.number === parentNumber);
@@ -58,17 +80,33 @@ export async function runLivePiIssues(scope: "project" | "user") {
       throw new OpenAiProtocolError("$.input", "live GitHub relationships or comments missing", "pi-live-issues");
     }
   };
+
   const fixture = await createPiFixture({ scenarioCatalogHash: prefix, transition: (request) => {
     const userText = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
+    const outputs = request.input.filter((item) => item.type === "function_call_output" || item.type === "custom_tool_call_output");
     if (userText.includes(draftMarker)) {
-      const destination = /Draft file path: (\S+)/.exec(userText)?.[1];
-      if (!destination || !containsPath(fixture.workspace.projectRoot, join(fixture.workspace.projectRoot, destination))) throw new OpenAiProtocolError("$.input", "missing contained draft destination", "pi-live-issues");
-      const match = /([0-9a-f-]{36})\.issue-(\d+)\.md$/.exec(destination);
-      if (!match) throw new OpenAiProtocolError("$.input", "invalid draft identity", "pi-live-issues");
-      const next = destination.replace(/issue-\d+\.md$/, `issue-${Number(match[2]) + 1}.md`);
-      return createPiToolScenario({ name: "pi-live-draft", marker: draftMarker, steps: [
-        { checkpoint: "draft-parent", tool: "write", input: { path: destination, content: `# ${titleParent}\n\n> difficulty:routine, mode:afk\n\nParent acceptance requirements.\n` } },
-        { checkpoint: "draft-child", tool: "write", input: { path: next, content: `# ${titleChild}\n\n> difficulty:basic, mode:hitl\n\n## Parent\n\n${match[1]}/${match[2]}\n\n## Requirements\n\nImplement the parent requirements from ${match[1]}/${match[2]}.\n` } },
+      const startOut = outputs.find((item) => item.call_id === "call_live_start");
+      if (!startOut) {
+        return { scenario: "pi-live-draft", checkpoint: "start", output: { type: "function_call", id: "fc_live_start", call_id: "call_live_start", name: shell, arguments: JSON.stringify({ command: `${draftCmd} start --name live-batch --json` }), status: "completed" } };
+      }
+      const started = parseJsonBlock(text(startOut));
+      batchId = String(started.id);
+      batchRelPath = String(started.path);
+      if (!containsPath(fixture.workspace.projectRoot, join(fixture.workspace.projectRoot, batchRelPath))) {
+        throw new OpenAiProtocolError("$.input", "escaping batch destination", "pi-live-issues");
+      }
+      if (!outputs.some((item) => item.call_id === "call_live_parent")) {
+        return { scenario: "pi-live-draft", checkpoint: "draft-parent", output: { type: "function_call", id: "fc_live_parent", call_id: "call_live_parent", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/01-parent.md`, content: `# ${titleParent}\n\n> difficulty:routine, mode:afk\n\nParent acceptance requirements.\n` }), status: "completed" } };
+      }
+      if (!outputs.some((item) => item.call_id === "call_live_child")) {
+        return { scenario: "pi-live-draft", checkpoint: "draft-child", output: { type: "function_call", id: "fc_live_child", call_id: "call_live_child", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/02-child.md`, content: `# ${titleChild}\n\n> difficulty:basic, mode:hitl\n\n## Parent\n\n01-parent.md\n\n## Requirements\n\nImplement the parent requirements from 01-parent.md.\n` }), status: "completed" } };
+      }
+      return { scenario: "pi-live-draft", checkpoint: "complete", output: { type: "message", id: "msg_live_draft_done", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Drafted live batch.", annotations: [] }] } };
+    }
+    if (userText.includes(publishMarker)) {
+      return createPiToolScenario({ name: "pi-live-publish", marker: publishMarker, steps: [
+        { checkpoint: "dry-run", tool: shell, input: { command: `${publishCmd} publish --batch "${batchId}" --dry --json` } },
+        { checkpoint: "publish", tool: shell, input: { command: `${publishCmd} publish --batch "${batchId}" --json` } },
       ] }).transition(request);
     }
     const kind = userText.includes(addressMarker) ? "address" : userText.includes(reviewMarker) ? "review" : undefined;
@@ -85,13 +123,13 @@ export async function runLivePiIssues(scope: "project" | "user") {
       ],
     }).transition(request);
   } });
+
   const ownIssues = async (): Promise<{ number: number; title: string; state: string }[]> => (JSON.parse(await gh("issue", "list", "--repo", REPOSITORY, "--state", "all", "--limit", "100", "--json", "number,title,state")) as { number: number; title: string; state: string }[]).filter((item) => item.title === titleParent || item.title === titleChild);
   try {
-    // Explicit GitHub credential handoff in memory only; personal model credentials remain excluded.
     fixture.workspace.env.GH_TOKEN = await gh("auth", "token", "--hostname", "github.com");
     fixture.workspace.env.GH_HOST = "github.com";
     const project = fixture.workspace.projectRoot;
-    await writeFile(join(project, ".gitignore"), ".pi/\n.harness/\n");
+    await writeFile(join(project, ".gitignore"), ".pi/\n");
     await writeFile(join(project, "baseline.txt"), "fixture\n");
     await initializeRepository(project);
     await exec("git", ["remote", "add", "origin", `https://github.com/${REPOSITORY}.git`], { cwd: project, windowsHide: true });
@@ -101,23 +139,14 @@ export async function runLivePiIssues(scope: "project" | "user") {
     await writeFile(settingsPath, JSON.stringify(settings));
     await runFixtureInstaller(fixture.workspace, "install", ["issue-readers", "issue-writers"], { scope });
     const platform = scope === "project" ? join(project, ".pi") : fixture.workspace.agentDir;
-    const addressSkill = join(platform, "skills", "address-this", "SKILL.md");
-    const reviewSkill = join(platform, "skills", "review-this", "SKILL.md");
-    addressCmd = bundledCommand(addressSkill, "issue_context.py", python, shell).shell;
-    reviewCmd = bundledCommand(reviewSkill, "issue_context.py", python, shell).shell;
-    const draftSkill = join(platform, "npm/node_modules/harness-pi-issue-writers/skills/draft-issues/SKILL.md");
-    const originalDraftSkill = await readFile(draftSkill, "utf8");
-    await writeFile(draftSkill, originalDraftSkill + `\n${draftMarker}\n`);
+    addressCmd = bundledCommand(join(platform, "skills", "address-this", "SKILL.md"), "issue_context.py", python, shell).shell;
+    reviewCmd = bundledCommand(join(platform, "skills", "review-this", "SKILL.md"), "issue_context.py", python, shell).shell;
+    draftCmd = bundledCommand(join(platform, "skills", "draft-issues", "SKILL.md"), "issue_drafts.py", python, shell).shell;
+    publishCmd = bundledCommand(join(platform, "skills", "publish-issues", "SKILL.md"), "issue_drafts.py", python, shell).shell;
+
     const rpc = fixture.rpc({ timeoutMs: 180_000 });
-    assert.equal((await rpc.prompt("/skill:draft-issues fixture batch", 60_000)).status, "success");
-    assert.equal(fixture.assertions().inferenceRequests, 3);
-    const drafts = join(project, ".harness", "issue-drafts");
-    assert.equal((await readdir(drafts)).filter((file) => file.endsWith(".md")).length, 2);
-    assert.equal((await rpc.prompt("/publish-issues --dry", 60_000)).status, "handled");
-    assert.equal((await ownIssues()).length, 0);
-    assert.deepEqual(await labels(), originalLabels);
-    assert.equal((await rpc.prompt("/publish-issues", 120_000)).status, "handled");
-    assert.equal(fixture.assertions().inferenceRequests, 3);
+    assert.equal((await rpc.prompt(`/skill:draft-issues fixture batch ${draftMarker}`, 60_000)).status, "success");
+    assert.equal((await fixture.runJson({ prompt: `/skill:publish-issues ${publishMarker}` })).status, "success");
     const created = await ownIssues();
     assert.equal(created.length, 2);
     parentNumber = created.find((item) => item.title === titleParent)!.number;
@@ -125,20 +154,15 @@ export async function runLivePiIssues(scope: "project" | "user") {
     const child = JSON.parse(await gh("issue", "view", String(childNumber), "--repo", REPOSITORY, "--json", "body,labels")) as { body: string; labels: { name: string }[] };
     assert.equal(child.body.trim(), `## Requirements\n\nImplement the parent requirements from #${parentNumber}.`);
     assert.deepEqual(child.labels.map((label) => label.name).sort(), ["[AI]-basic-difficulty", "[AI]-hitl"]);
-    assert.deepEqual(await readdir(drafts), [".gitignore"]);
-    assert.equal((await rpc.prompt("/publish-issues", 60_000)).status, "handled");
-    assert.equal(fixture.assertions().inferenceRequests, 3);
     await gh("issue", "comment", String(childNumber), "--repo", REPOSITORY, "--body", `${prefix} maintainer acceptance comment`);
     assert.equal((await fixture.runJson({ prompt: `/skill:address-this ${childNumber} ${addressMarker}` })).status, "success");
     assert.equal(await readFile(join(project, "address.json"), "utf8"), JSON.stringify({ parentNumber, childNumber }) + "\n");
     assert.equal((await fixture.rpc().prompt(`/skill:review-this https://github.com/${REPOSITORY}/issues/${childNumber} ${reviewMarker}`, 120_000)).status, "success");
     assert.equal(await readFile(join(project, "review.json"), "utf8"), JSON.stringify({ parentNumber, childNumber }) + "\n");
-    assert.equal(fixture.assertions().inferenceRequests, 9);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
-    await writeFile(draftSkill, originalDraftSkill);
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-writers", "issue-readers"], { scope });
-    await assert.rejects(access(join(platform, "npm/node_modules/harness-pi-pi-issue-workflows", "harness", "pi-issue-workflows", "workflows.ts")));
-    return { version: fixture.version, scope, repository: REPOSITORY, publishedIssues: [parentNumber, childNumber], inferenceRequests: 9, publishInferenceRequests: 0 };
+    await assert.rejects(access(join(platform, "skills", "publish-issues", "SKILL.md")));
+    return { version: fixture.version, scope, repository: REPOSITORY, publishedIssues: [parentNumber, childNumber], inferenceRequests: fixture.assertions().inferenceRequests };
   } finally {
     try {
       for (const issue of await ownIssues()) {

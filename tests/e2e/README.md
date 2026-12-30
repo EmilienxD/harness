@@ -498,18 +498,18 @@ user RPC and lifecycle journeys. Shell mutations and competing tool replacements
 
 ## Pi issue workflows
 
-`test:pi-issues` installs `issue-readers` (as standalone native skills with bundled `scripts/issue_context.py`, no Pi extension, and no `pi-issue-workflows` dependency) and `issue-writers` (with its coupled `pi-issue-workflows` bridge) at project and user scope. Real Pi 1.2.0 JSON/RPC sessions verify native `/skill:address-this` and `/skill:review-this` discovery (with no `/address-this` or `/review-this` extension aliases and no pre-inference prompt injection), explicit agent execution of each skill's bundled `scripts/issue_context.py` for complete paginated issue context, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and clean receipt-driven removal. The `issue-writers` journeys continue to invoke the four writing skills, publish through the native command with zero inference, and preview/publish through the installed script with automatic identity. A local fake `gh` records read and publish effects; no GitHub credentials or external tracker mutations are involved. Python unit tests exercise complete paginated context, literal/offline requests, relation deduplication, Markdown link filtering, dangling vs primary errors, interactive dirty/closed handling, strict automated admission, pinned continuations, root-commit review, upgrades from 1.6.9 (including preserved user-edited starters and `SKILL.harness-new.md` update copies), and clean uninstall across Claude Code, ChatGPT, and Pi.
+`test:pi-issues` installs `issue-readers` and `issue-writers` as standalone native skills (each with its bundled Python CLI, no hooks, no Pi extension, and no `pi-issue-workflows` dependency) at project and user scope. Real Pi JSON/RPC sessions verify native `/skill:address-this`, `/skill:review-this`, `/skill:to-spec`, `/skill:draft-issues`, and `/skill:publish-issues` discovery (with no extension command aliases and no pre-inference prompt injection), explicit agent execution of `scripts/issue_context.py` and `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`), no-write conversational `/skill:to-spec`, portable `.harness/issue-drafts/<batch>/` directories ignored via `.git/info/exclude`, verified native GitHub sub-issue and blocking dependency links, cross-conversation continuation, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and independent receipt-driven removal. A local fake `gh` records read, create, comment, parent, and blocker API calls; no GitHub credentials or external tracker mutations are involved. Python unit tests additionally exercise concurrent batches, cross-provider continuation, age beyond a week, legacy `2.3.14` flat-draft & `.publishing` migration/recovery, offline dry-run validation, Final Label Policy (opt-outs, custom labels, no `chrome` alias, malformed metadata), spec + three sequential children graph verification, injected timeouts after create/comment/parent/blocker links, concurrent publish/edit protection, `2.3.14 -> 3.0.0` upgrades with receipt-based removal of archived `pi-issue-workflows`, and clean uninstall across Claude Code, ChatGPT, and Pi.
 
 `npm run e2e:pi-issues:live` additionally exercises the exact private
 `EmilienxD/harness-e2e` repository with the real authenticated `gh` CLI, while retaining
 fake Responses inference and isolated real Pi JSON/RPC at project and user scope. It publishes
-a parent/child draft batch, verifies labels and rewritten references, adds a maintainer comment,
-and verifies both readers run their bundled `scripts/issue_context.py` to receive the live issue graph. Dry-run leaves GitHub untouched;
-publication and repeat publication make zero inference requests. The active GitHub account must
-be `EmilienxD`. A token is passed to the isolated child environment in memory only.
-The run closes only its UUID-tagged issues and restores any gateway label it added; it never
-resets the fixture, changes branches, or recreates the repository. Run this explicit live command
-when GitHub acceptance is needed; `npm test` retains credential-free local journeys.
+a parent/child draft batch through `scripts/issue_drafts.py`, verifies labels, native links, and
+rewritten references, adds a maintainer comment, and verifies both readers run their bundled
+`scripts/issue_context.py` to receive the live issue graph. Dry-run leaves GitHub untouched.
+The active GitHub account must be `EmilienxD`. A token is passed to the isolated child environment
+in memory only. The run closes only its UUID-tagged issues and restores any gateway label it added;
+it never resets the fixture, changes branches, or recreates the repository. Run this explicit live
+command when GitHub acceptance is needed; `npm test` retains credential-free local journeys.
 
 ## Pi document drafts and Git cleanup
 
