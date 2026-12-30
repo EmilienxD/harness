@@ -15,7 +15,6 @@ function session(id: string, finished = false) {
     active_round_number: 1,
     answered_count: 0,
     question_count: 1,
-    aboard: null,
   };
 }
 
@@ -37,7 +36,6 @@ function round(id: string) {
       ],
     },
     answers: [],
-    prompt_snapshots: [],
   };
 }
 
@@ -48,7 +46,7 @@ function deferred() {
 }
 
 function detail(id: string) {
-  return { session: session(id), rounds: [{ id: `round-${id}`, number: 1, status: "active" }], aboard: null };
+  return { session: session(id), rounds: [{ id: `round-${id}`, number: 1, status: "active" }] };
 }
 
 // Let the browser consume the released response and React commit before checking the DOM.
@@ -62,22 +60,23 @@ async function board(page: Page, initial = [session("a"), session("b")]) {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
     // These race fixtures deliberately change on every poll to exercise in-flight responses.
-    if (path === "changes") return route.fulfill({ json: { content: String(++revision), presence: "online" } });
+    if (path === "changes") return route.fulfill({ json: { content: String(++revision) } });
     if (path === "sessions") return route.fulfill({ json: { sessions } });
-    if (path.startsWith("sessions/chatgpt/")) {
-      const id = path.split("/")[2];
+    if (path.startsWith("interviews/")) {
+      const ref = decodeURIComponent(path.slice("interviews/".length));
+      const id = ref.includes(":") ? ref.split(":")[1] : ref;
       const item = sessions.find((item) => item.id === id);
       if (route.request().method() === "DELETE") {
         sessions = sessions.filter((item) => item.id !== id);
-        return route.fulfill({ json: { deleted: true } });
+        return route.fulfill({ json: { ok: true } });
       }
       if (!item)
         return route.fulfill({
           status: 404,
-          json: { error: { code: "session_not_found", message: "Session not found." } },
+          json: { error: { code: "interview_not_found", message: "Interview not found." } },
         });
       return route.fulfill({
-        json: { session: item, rounds: [{ id: `round-${id}`, number: 1, status: "active" }], aboard: null },
+        json: { session: item, rounds: [{ id: `round-${id}`, number: 1, status: "active" }] },
       });
     }
     if (path.startsWith("rounds/round-")) {
@@ -117,7 +116,7 @@ for (const stage of ["detail", "round"] as const) {
     const started = deferred();
     const release = deferred();
     const completed = deferred();
-    const path = stage === "detail" ? "sessions/chatgpt/a" : "rounds/round-a";
+    const path = stage === "detail" ? "interviews/chatgpt%3Aa" : "rounds/round-a";
     await page.route(
       `**/api/v1/${path}`,
       async (route) => {
@@ -133,7 +132,7 @@ for (const stage of ["detail", "round"] as const) {
     await expect(page.getByRole("heading", { name: "Question for b" })).toBeVisible();
     // Hold B's next poll so it cannot conceal an incorrectly accepted A response.
     const hold = (route: Route) => route.abort();
-    await page.route("**/api/v1/sessions/chatgpt/b", hold);
+    await page.route("**/api/v1/interviews/chatgpt%3Ab", hold);
     release.resolve();
     await completed.promise;
     await settle(page);
@@ -171,13 +170,13 @@ test("deleting the selection prefers an active session over finished sessions", 
   const started = deferred();
   const release = deferred();
   const completed = deferred();
-  await page.route("**/api/v1/sessions/chatgpt/a", async (route) => {
+  await page.route("**/api/v1/interviews/chatgpt%3Aa", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     started.resolve();
     await release.promise;
     await route.fulfill({
       status: 404,
-      json: { error: { code: "session_not_found", message: "Session not found." } },
+      json: { error: { code: "interview_not_found", message: "Interview not found." } },
     });
     completed.resolve();
   });
@@ -245,7 +244,7 @@ test("unchanged revisions avoid content reads; remote answers update without res
   let listReads = 0;
   await page.route("**/api/v1/changes", (route) => {
     checks += 1;
-    return route.fulfill({ json: { content, presence: "online" } });
+    return route.fulfill({ json: { content } });
   });
   await page.route("**/api/v1/sessions", (route) => {
     listReads += 1;
@@ -259,7 +258,6 @@ test("unchanged revisions avoid content reads; remote answers update without res
           round: {
             id: "round-a",
             status: "active",
-            prompt_snapshots: [],
             answers:
               content === "1"
                 ? []
@@ -304,7 +302,7 @@ test("hidden boards stop checking and refresh immediately on return", async ({ p
   let checks = 0;
   await page.route("**/api/v1/changes", (route) => {
     checks += 1;
-    return route.fulfill({ json: { content: "1", presence: "online" } });
+    return route.fulfill({ json: { content: "1" } });
   });
   await page.goto("/?session=chatgpt%3Aa");
   await expect(page.getByRole("heading", { name: "Question for a" })).toBeVisible();
@@ -328,13 +326,13 @@ test("a failed session switch retries even when the database revision stays unch
   let checks = 0;
   await page.route("**/api/v1/changes", (route) => {
     checks += 1;
-    return route.fulfill({ json: { content: "1", presence: "online" } });
+    return route.fulfill({ json: { content: "1" } });
   });
   await page.goto("/?session=chatgpt%3Aa");
   await expect(page.getByRole("heading", { name: "Question for a" })).toBeVisible();
   await expect.poll(() => checks).toBeGreaterThanOrEqual(1);
   await page.route(
-    "**/api/v1/sessions/chatgpt/b",
+    "**/api/v1/interviews/chatgpt%3Ab",
     (route) =>
       route.fulfill({
         status: 503,

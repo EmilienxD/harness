@@ -452,7 +452,6 @@ kbd {
 }
 /* Top badges share one look; only their icon carries color. Centered on the 30px toggle beside them. */
 .session-id-badge,
-.aboard-badge,
 .save-badge__pill {
   display: inline-flex;
   align-items: center;
@@ -476,8 +475,7 @@ kbd {
   gap: 10px;
   min-height: 30px;
 }
-.content__badges .rail-toggle,
-.content__badges .aboard-badge {
+.content__badges .rail-toggle {
   position: static;
   transform: none;
 }
@@ -502,11 +500,6 @@ kbd {
   outline: none;
   box-shadow: var(--focus);
 }
-.content__badges .aboard-badge {
-  margin-left: auto;
-  flex: none;
-  order: 3;
-}
 .content__badges .save-badge {
   top: 1px;
   flex: none;
@@ -522,27 +515,6 @@ kbd {
     transform: none;
     margin-left: auto;
   }
-  .content__badges .aboard-badge {
-    margin-left: 0;
-  }
-}
-.aboard-badge {
-  position: absolute;
-  top: 15px;
-  right: 16px;
-  z-index: 20;
-  gap: 7px;
-  padding: 0 12px 0 9px;
-}
-.aboard-badge__dot {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--danger);
-}
-.aboard-badge.is-online .aboard-badge__dot {
-  background: var(--success);
 }
 /* Floats over the page's top edge so it never competes with a card's own buttons. */
 .save-badge {

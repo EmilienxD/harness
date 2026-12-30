@@ -1,7 +1,7 @@
 import type { AgentType } from "../domain/contracts.js";
 
-type CodexHookEvent = "SessionStart" | "UserPromptSubmit" | "SessionEnd" | "Stop" | "StopFailure" | "PostCompact" | "PreToolUse";
-type AboardHookRoute = "session-start" | "prompt-submit" | "session-end" | "worker-stop" | "worker-stop-failure" | "worker-reground" | "worker-post-compact" | "worker-guard";
+type CodexHookEvent = "SessionStart" | "SessionEnd" | "Stop" | "StopFailure" | "PostCompact" | "PreToolUse";
+type AboardHookRoute = "session-start" | "session-end" | "worker-stop" | "worker-stop-failure" | "worker-reground" | "worker-post-compact" | "worker-guard";
 
 interface CodexCommandHook {
   readonly type: "command";
@@ -43,8 +43,6 @@ export function codexHookDefinitions(script: string, agentType: AgentType, guard
         ...(reporting ? [{ matcher: "compact", hooks: [command(script, "worker-reground", { timeout: 120 })] }] : []),
       ],
     },
-    // Confirms a prompt Aboard typed; in the background so it never delays the user's own prompts.
-    { event: "UserPromptSubmit", groups: [{ hooks: [command(script, "prompt-submit", { async: true })] }] },
     { event: "SessionEnd", groups: [{ hooks: [command(script, "session-end", { timeout: 3 })] }] },
     { event: "Stop", groups: [{ hooks: [command(script, "worker-stop")] }] },
     ...(reporting ? [

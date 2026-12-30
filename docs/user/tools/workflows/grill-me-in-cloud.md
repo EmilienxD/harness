@@ -1,6 +1,7 @@
 # Grill me in cloud
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Supported installer targets: **Claude Code, ChatGPT, Pi**.
+Portable skill payload: works in any coding agent runtime that loads `SKILL.md` and can run Python 3.11+ (for example, Antigravity via `.agents/skills/grill-me-in-cloud/`).
 
 Turn a plan or design into a visual interview on your own private board. Compare options, explore explanations, and answer questions from your computer or phone. Each round builds on your answers until you and the agent agree on what to build.
 
@@ -14,7 +15,7 @@ If you prefer to keep the interview entirely in your conversation, use [grill-me
 
 You need your own private board, a Vercel account, and a Supabase project. Follow the [private deployment setup](https://github.com/EmilienxD/harness/tree/main/apps/grill#personal-deployment) before connecting the tool. There is no shared public instance. Keep your deployment address and access code private.
 
-Install for the agent you use. Run the matching command below, not all three. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
+Install for the supported Harness target you use. Run the matching command below, not all three. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
 
 ```bash
 harness install grill-me-in-cloud --platform claude
@@ -22,21 +23,29 @@ harness install grill-me-in-cloud --platform chatgpt
 harness install grill-me-in-cloud --platform pi
 ```
 
-Restart Claude Code or ChatGPT after installation. In Pi, restart or run `/reload` and approve the installed project resources when prompted.
+The package installs only the shared skill (`SKILL.md`, `scripts/grill.py`, and Codex discovery metadata for ChatGPT). It installs no hooks, no Pi extension, no background daemon, and requires neither Aboard nor Paseo. Restart Claude Code or ChatGPT after installation if needed; in Pi, restart or run `/reload`.
 
-Set `HARNESS_GRILL_URL` to your deployment address and `HARNESS_GRILL_CODE` to its four-digit access code in the environment that launches your agent. Keep the code out of version control. You can also save private connection settings through [Configuration](../../configuration.md#hosted-grill-board).
+### Using the portable payload in Antigravity or other runtimes
 
-Pi can return answers directly to its originating session. For direct delivery to Claude Code or ChatGPT, use [Aboard](../extensions/aboard.md). Copy and paste works without Aboard.
+Harness officially installs and tracks receipts for Claude Code, ChatGPT, and Pi. Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory works directly in other runtimes that support project skills—without installing Codex hooks or depending on Paseo:
+
+- **Antigravity project skills:** place the skill directory at `.agents/skills/grill-me-in-cloud/` containing `SKILL.md` and `scripts/grill.py` (installing `--platform chatgpt` at project scope places that exact payload in `.agents/skills/grill-me-in-cloud/` with no `.codex/` hooks, or you can copy `SKILL.md` and `scripts/grill.py` directly).
+- **Other runtimes:** place `SKILL.md` and `scripts/grill.py` in the runtime's skill folder and configure `HARNESS_GRILL_URL` and `HARNESS_GRILL_CODE`.
+
+### Configure your private board
+
+Set `HARNESS_GRILL_URL` to your deployment address and `HARNESS_GRILL_CODE` to its four-digit access code in the environment that launches your agent. Keep the code out of version control. You can also save private connection settings through [Configuration](../../configuration.md#hosted-grill-board) (`.harness/config.local.json`, `.harness/config.json` for URL only, or `~/.harness/config.json`).
 
 ## Start an interview
 
-Give the agent your proposal and the constraints you already know. For example:
+Invoke the skill manually and give the agent your proposal and the constraints you already know. For example:
 
 - **Claude Code:** `/grill-me-in-cloud Review the checkout redesign`
 - **ChatGPT:** `$grill-me-in-cloud Review the checkout redesign`
-- **Pi:** `/grill-me-in-cloud Review the checkout redesign` or `/skill:grill-me-in-cloud Review the checkout redesign`
+- **Pi:** `/skill:grill-me-in-cloud Review the checkout redesign`
+- **Antigravity / portable runtimes:** invoke `grill-me-in-cloud` using the runtime's skill trigger.
 
-Open the private session link returned by the agent and enter your access code.
+The agent starts an interview, prepares round files and any media outside your project checkout, publishes the round, and shows you the round number, question count, and clickable board link before waiting for your answers. Open the link and enter your access code.
 
 ![Grill-Me board showing a checkout comparison, recommended answer, and three example project sessions](../../assets/grill-interview.png)
 
@@ -49,25 +58,27 @@ All screenshots on this page show the locally running app with fictional project
 1. Read the question, explanation, and recommendation. Explore any visual comparisons or interactive explanations.
 2. Select an option or write a custom answer. Add a note when your reasoning matters. Your edits save automatically.
 3. Continue through the questions. Use **Add Additional Notes** after the final question for context that applies to the whole round.
-4. Choose **Review prompt** and check the combined answers before sending them.
+4. Choose **Review prompt** and check the combined answers before submitting them.
 
 ![Prompt review showing two selected answers and additional notes for the checkout example](../../assets/grill-rounds.png)
 
-The review shows the exact prompt you will return to the agent, including selected answers and additional notes. Use the copy button to paste it yourself. Direct sending becomes available when the matching agent session is connected.
+The review shows the exact prompt that will be released to your agent, including selected answers, additional notes, and any edited diagram summaries.
 
-## Send answers and continue
+## Submit answers, waiting, and continuation
 
-Choose the delivery method that matches your setup:
+Choose **Submit answers** inside the prompt review dialog when your answers are ready:
 
-- **Send to Pi** returns answers to a connected Pi session. Wait for that session to be idle.
-- **Send via Aboard** returns answers to a connected Claude Code or ChatGPT session.
-- **Copy** lets you paste the reviewed prompt into the original conversation yourself.
+- **Submit answers** works whether your agent is currently waiting or completely offline. Draft edits stay private on the board until you explicitly submit them.
+- Each submission creates an immutable version (including pinned revisions of any edited diagrams). While the round is still active, you can revise your answers and confirm a new submission; earlier rounds remain read-only.
+- **Copy** remains available if you prefer to paste the reviewed prompt into any conversation yourself.
 
-Wait for delivery confirmation before sending the same answers again. The agent uses them to prepare the next round, keeping unanswered decisions open. Continue until the decisions are settled and you confirm the shared understanding.
+While an agent is active, it waits for your submission through a single ordinary CLI command (`grill.py wait`). When you submit answers on the board, the waiting process returns your reviewed prompt—and downloads any pinned edited diagram PNGs automatically—so the agent continues directly to the next round.
+
+If you stop the agent, close your laptop, or switch to a different provider while answering on your phone, you can still submit your answers on the board. Submitting will not wake up a stopped agent automatically. When you come back, open any agent session (even a different provider), ask it to continue the interview (or pass the board link), and it discovers the interview, reads prior rounds and your latest submission through `list` / `history` / `wait`, and continues cleanly.
 
 ## Answer from your phone
 
-Open your own board on your phone to continue an interview away from your desk. You can read explanations, choose answers, and add context just as you would on a computer. Use the question buttons to move through the round. Your answers save automatically.
+Open your own board on your phone to continue an interview away from your desk. You can read explanations, choose answers, add context, and submit the round just as you would on a computer. Use the question buttons to move through the round. Your answers save automatically.
 
 ![Mobile Grill-Me board showing an offline editing question for the fictional Field Notes project](../../assets/grill-mobile.png)
 
@@ -77,14 +88,24 @@ In this example, Field Notes is choosing how offline editing should work. The re
 
 Ask the agent for media when it helps explain a decision. Images need no additional video software. Video publication requires FFmpeg on your computer. Keep clips short, with each video under 20 MiB. A round supports up to 30 assets totaling 50 MiB.
 
-Edited diagrams can accompany reviewed answers. Follow the retrieval instructions shown with the prompt when needed.
+Edited diagrams save automatically and pin their rendered PNGs to each submission version. When the agent receives your submission through the CLI, it retrieves the pinned PNG files into a temporary directory outside your checkout so it can inspect them directly.
 
-Keep session links and your access code private. Each user hosts their own instance.
+Keep session links and your access code private. Each user hosts their own instance. Older `provider:session` board links continue to resolve to their historical interviews and assets.
 
-## If something goes wrong
+## Upgrading from older releases and recovering interrupted work
 
-If the board cannot connect, check your deployment address, access code, and network connection. If direct delivery is unavailable, your saved answers remain on the board. Copy the reviewed prompt into the original session instead.
+Older releases (`2.x`) used provider hooks, a Pi extension, and optional Aboard/Pi terminal relays. When upgrading:
 
-If delivery expires, reconnect and review a new send rather than repeatedly submitting the old one. Start a new interview explicitly in a forked conversation rather than assuming an old board belongs to it.
+1. **Database first:** run `supabase db push` in `apps/grill` so the forward migrations create immutable submissions, migrate historical terminal-submitted answers, and retire the old relay tables while keeping historical interviews, rounds, assets, and old `provider:session` links intact.
+2. **Board app second:** deploy the updated `apps/grill` build to Vercel and reload open board tabs.
+3. **Agent package last:** run `harness upgrade` (or `harness install grill-me-in-cloud --platform <target>`) to switch to `3.0.0`. Harness removes only its own legacy Grill hook fragments, scripts, and Pi extension while preserving unrelated hooks, shared dependencies needed by other packages (such as `pi-transport` for `subagents`), and your private board config.
 
-Keep both the installed tool and your private board up to date.
+If an older `2.x` session had unfinished local drafts or outbox files staged before upgrading, Harness leaves them untouched outside the repository under your local state directory (`~/.local/state/harness/grill/` on Linux/macOS, `%LOCALAPPDATA%\harness\grill\` on Windows, or `$HARNESS_STATE_DIR/grill/`). Inspect `inboxes/` and `outbox/` there to recover any unpublished round JSON before clearing old directories manually.
+
+## Support limits and troubleshooting
+
+- **No automatic wake-up:** submitting answers while the agent is stopped stores them safely on the board; restart or message an agent to resume.
+- **No external relay or daemon:** Aboard and Pi relays are retired. You do not need VS Code, Aboard, Paseo, or background hooks to use Grill me in cloud.
+- **Connection errors:** check `HARNESS_GRILL_URL`, `HARNESS_GRILL_CODE`, `.harness/config.local.json`, and your network connection.
+- **Forked conversations:** start a new interview explicitly if you want a separate board thread rather than continuing the previous interview ID.
+- **Keep versions aligned:** upgrade your database, private board deployment, and installed Harness package together.

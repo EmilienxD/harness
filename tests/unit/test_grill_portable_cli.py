@@ -22,7 +22,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "harness" / "planning" / "grill-me-in-cloud"
 CLI_SCRIPT = PACKAGE / "scripts" / "grill.py"
-PORTABLE_SKILL = PACKAGE / "SKILL.portable.md"
+PORTABLE_SKILL = PACKAGE / "SKILL.md"
 
 TINY_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="

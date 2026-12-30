@@ -28,7 +28,7 @@
     "test:pi-web-toolkit": "esbuild test/pi-web-toolkit.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/pi-web-toolkit.test.js && node --test dist/test/pi-web-toolkit.test.js",
     "test:pi-shared-skills": "esbuild test/pi-shared-skills.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/pi-shared-skills.test.js && node --test dist/test/pi-shared-skills.test.js",
     "check": "tsc --noEmit",
-    "e2e:grill-images": "esbuild ../../apps/aboard/src/grill/images.ts --bundle --platform=node --format=cjs --target=node22 --outfile=../../apps/aboard/dist/grill-image-acceptance.js && esbuild tools/grill-images/run.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/tools/grill-images/run.js && node dist/tools/grill-images/run.js",
+    "e2e:grill-images": "esbuild tools/grill-images/run.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/tools/grill-images/run.js && node dist/tools/grill-images/run.js",
     "test:build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && esbuild test/*.test.ts --bundle --platform=node --format=cjs --target=node22 --outdir=dist/test && npm run e2e:subagents:bridge",
     "test": "npm run test:build && node --test --test-concurrency=2 dist/test/*.test.js",
     "test:pi-all": "esbuild test/pi*.test.ts --bundle --platform=node --format=cjs --target=node22 --outdir=dist/test && node --test --test-concurrency=1 dist/test/pi*.test.js",

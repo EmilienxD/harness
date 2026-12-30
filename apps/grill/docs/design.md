@@ -4,10 +4,10 @@ Grill-Me board should feel like a calm, tactile review desk: warm paper, crisp i
 
 ## Principles
 
-- Keep the current question central. Navigation, history, and delivery status are supporting information.
-- Make state explicit in words as well as color: recommended, selected, saving, saved, read only, online, and error.
+- Keep the current question central. Navigation, history, and submission status are supporting information.
+- Make state explicit in words as well as color: recommended, selected, saving, saved, submitted, read only, and error.
 - Preserve a paper-and-card character through solid borders, restrained shadows, and compact radii.
-- Prefer short labels and direct verbs. Use **Review prompt**, **Copy prompt**, and **Send via Aboard** consistently.
+- Prefer short labels and direct verbs. Use **Review prompt**, **Copy prompt**, and **Submit answers** consistently.
 - Keep destructive actions visually separate and require confirmation.
 
 ## Color
@@ -26,7 +26,7 @@ The core palette is:
 | Faint ink | `#736f68` | Low-priority labels and disabled text |
 | Accent | `#5b53ff` | Focus, active selection, links, and recommendations |
 | Accent wash | `#e6e5ff` | Selected and recommendation backgrounds |
-| Success | `#12b76a` | Answered questions and live presence |
+| Success | `#12b76a` | Answered questions and submitted status |
 | Success wash | `#dbf4e9` | Answered-state backgrounds |
 | Danger | `#c0392b` | Errors and destructive intent |
 
@@ -73,7 +73,7 @@ Motion is quick and functional:
 
 Keep control transitions near 120ms. Honor reduced-motion preferences: remove the question transition and all animation or transition supplied inside agent-authored explanations. Loading feedback may remain when needed to communicate ongoing work.
 
-Show errors near the action that caused them when possible; use the page banner for loading or session-level failures. Temporary success feedback should be concise, such as a copied icon, a brief saved label, or a delivery-queued message. Never describe terminal submission as provider receipt.
+Show errors near the action that caused them when possible; use the page banner for loading or session-level failures. Temporary success feedback should be concise, such as a copied icon, a brief saved label, or a submitted-version status. Never describe a saved submission as agent receipt.
 
 ## Explanation content
 
@@ -92,4 +92,4 @@ Interactive explanation content is illustrative only. It must not imitate answer
 
 ## Voice
 
-Copy is plain, compact, and literal. Prefer “saved,” “read only,” “submitted to terminal,” and “awaiting input” over celebratory or agent-like language. The board is a review instrument; it should report what happened without claiming more than it knows.
+Copy is plain, compact, and literal. Prefer “saved,” “read only,” “submitted,” and “awaiting answers” over celebratory or agent-like language. The board is a review instrument; it should report what happened without claiming more than it knows.

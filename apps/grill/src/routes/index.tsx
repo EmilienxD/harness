@@ -53,7 +53,6 @@ type SessionSummary = {
   active_submission_id?: string | null;
   active_submission_version?: number;
   active_submitted_at?: string | null;
-  aboard: { workspace_name: string | null; workspace_path: string | null } | null;
 };
 type RoundSummary = {
   id: string;
@@ -76,7 +75,6 @@ type Round = {
   status: "active" | "superseded";
   payload: { questions: GrillQuestion[] };
   answers: Answer[];
-  prompt_snapshots: Array<{ reason: "copy" | "aboard"; grill_deliveries: Array<{ status: string }> }>;
   latest_submission_id?: string | null;
   latest_submission_version?: number;
   latest_submitted_at?: string | null;
@@ -84,17 +82,12 @@ type Round = {
 type SessionDetail = {
   session: SessionSummary;
   rounds: RoundSummary[];
-  aboard: {
-    workspace_name: string | null;
-    workspace_path: string | null;
-    last_heartbeat_at: string;
-  } | null;
 };
 type BoardSelection =
   | { kind: "interview"; id: string; key: string; url: string }
   | { kind: "legacy"; provider: string; sessionId: string; key: string; url: string };
 
-type BoardRevision = { content: string; presence: string };
+type BoardRevision = { content: string };
 
 class ApiError extends Error {
   public constructor(
@@ -451,11 +444,8 @@ function GrillBoard() {
     loadingSelection.current = current;
     const isCurrent = () => selection.current === current && !deleting.current.has(target.key);
     try {
-      const endpoint =
-        target.kind === "interview"
-          ? `interviews/${encodeURIComponent(target.id)}`
-          : `sessions/${encodeURIComponent(target.provider)}/${encodeURIComponent(target.sessionId)}`;
-      const next = await api<SessionDetail>(endpoint);
+      const ref = target.kind === "interview" ? target.id : `${target.provider}:${target.sessionId}`;
+      const next = await api<SessionDetail>(`interviews/${encodeURIComponent(ref)}`);
       if (!isCurrent()) return false;
       const generation = writes.current.generation;
       const loaded: Round[] = [];
@@ -512,7 +502,7 @@ function GrillBoard() {
         const next = await api<BoardRevision>("changes");
         if (!live || document.hidden) return;
         const previous = revision.current;
-        const changed = !previous || next.content !== previous.content || next.presence !== previous.presence;
+        const changed = !previous || next.content !== previous.content;
         // A failed navigation must retry even when the database has not changed.
         if (changed || (selection.current.target && loadedSelection.current !== selection.current)) {
           const listed = !changed || (await loadSessions());
@@ -673,11 +663,7 @@ function GrillBoard() {
 
   const setFinished = useCallback(
     async (session: SessionSummary, finished: boolean) => {
-      const endpoint =
-        session.provider && session.provider_session_id
-          ? `sessions/${encodeURIComponent(session.provider)}/${encodeURIComponent(session.provider_session_id)}/${finished ? "finish" : "restore"}`
-          : `interviews/${encodeURIComponent(session.id)}/${finished ? "finish" : "restore"}`;
-      await api(endpoint, {
+      await api(`interviews/${encodeURIComponent(session.id)}/${finished ? "finish" : "restore"}`, {
         method: "POST",
         body: "{}",
       });
@@ -697,11 +683,7 @@ function GrillBoard() {
       const deletingKeys = [targetSelection.key, `interview:${session.id}`];
       for (const k of deletingKeys) deleting.current.add(k);
       try {
-        const endpoint =
-          session.provider && session.provider_session_id
-            ? `sessions/${encodeURIComponent(session.provider)}/${encodeURIComponent(session.provider_session_id)}`
-            : `interviews/${encodeURIComponent(session.id)}`;
-        await api(endpoint, {
+        await api(`interviews/${encodeURIComponent(session.id)}`, {
           method: "DELETE",
         });
         // A list fetched before the delete must not restore the deleted session afterward.

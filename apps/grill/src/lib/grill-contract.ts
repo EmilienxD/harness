@@ -119,23 +119,6 @@ export const createInterviewSchema = z.object({
   provider: optionalProviderSchema,
 });
 
-export const publicationSchema = z
-  .object({
-    provider: z.enum(PROVIDERS),
-    session_id: z.string().min(1).max(512),
-    title: z.string().max(200).optional().default(""),
-    project: z
-      .object({
-        name: z.string().trim().min(1).max(200),
-        path: z.string().trim().min(1).max(2_000),
-      })
-      .optional(),
-    schema_version: z.literal(SCHEMA_VERSION),
-    payload: roundPayloadSchema,
-    assets: z.array(assetManifestSchema).max(MAX_ASSETS).default([]),
-  })
-  .superRefine(validateRoundAssets);
-
 export const portablePublicationSchema = z
   .object({
     title: z.string().trim().max(200).optional().default(""),
@@ -225,6 +208,6 @@ export function compilePrompt(
   }
   const notes = queued.get(NOTES_ID)?.note?.trim();
   if (notes) sections.push(`Additional Notes: ${notes}`);
-  // Flatten before review and snapshotting so copy and delivery use the same single line.
+  // Flatten before review and submission so copy and board submissions share the same single line.
   return sections.map((section) => section.replace(/\s*[\r\n\u0085\u2028\u2029]+\s*/gu, " ")).join(" | ");
 }

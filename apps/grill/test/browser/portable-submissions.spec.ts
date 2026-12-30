@@ -770,6 +770,17 @@ test("unknown and missing providers, project isolation, discovery, history recov
     await page.goto(`/?interview=${encodeURIComponent(missing.interview.id)}`);
     await expect(page.getByRole("heading", { name: "Independent interview in same project" })).toBeVisible();
     await expect(page.locator('img[src="/provider-generic.svg"]').first()).toBeVisible();
+
+    // Retired relay, delivery, presence, and legacy publication endpoints are gone (404).
+    for (const retired of [
+      () => request.post("/api/v1/aboard/sync", { headers: AUTH, data: {} }),
+      () => request.post("/api/v1/pi/sync", { headers: AUTH, data: {} }),
+      () => request.post("/api/v1/publications/prepare", { headers: AUTH, data: {} }),
+      () => request.post(`/api/v1/prompt-snapshots/${randomUUID()}/deliveries`, { headers: AUTH, data: {} }),
+      () => request.get(`/api/v1/deliveries/${randomUUID()}`, { headers: AUTH }),
+    ]) {
+      expect((await retired()).status()).toBe(404);
+    }
   } finally {
     await anonymous.dispose();
     for (const id of ids) {

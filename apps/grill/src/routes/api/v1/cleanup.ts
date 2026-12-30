@@ -17,14 +17,6 @@ async function cleanup(request: Request): Promise<Response> {
   const now = new Date();
   const nowIso = now.toISOString();
   const publicationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
-  const presenceCutoff = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
-
-  await supabaseAdmin.from("grill_aboard_presence").delete().lt("last_heartbeat_at", presenceCutoff);
-  await supabaseAdmin
-    .from("grill_deliveries")
-    .update({ status: "expired", completed_at: nowIso })
-    .in("status", ["pending", "claimed"])
-    .lte("expires_at", nowIso);
 
   const { data: stalePublications } = await supabaseAdmin
     .from("grill_publications")
@@ -97,13 +89,6 @@ async function cleanup(request: Request): Promise<Response> {
     const { error: roundsError } = await supabaseAdmin.from("grill_rounds").delete().eq("session_id", session.id);
     if (roundsError) continue;
     if (publicationIds.length) await supabaseAdmin.from("grill_publications").delete().in("id", publicationIds);
-    if (session.provider && session.provider_session_id) {
-      await supabaseAdmin
-        .from("grill_aboard_presence")
-        .delete()
-        .eq("provider", session.provider)
-        .eq("provider_session_id", session.provider_session_id);
-    }
     const { error } = await supabaseAdmin.from("grill_sessions").delete().eq("id", session.id);
     if (error) continue;
     removed += 1;

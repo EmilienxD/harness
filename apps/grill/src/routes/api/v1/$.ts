@@ -13,7 +13,6 @@ import {
 import {
   BUCKET,
   canonicalInterviewUrl,
-  canonicalSessionUrl,
   computeInterviewState,
   enrichSubmission,
   fingerprint,
@@ -25,12 +24,11 @@ import {
   resolveInterviewRef,
   touchSession,
   validatePortablePublication,
-  validatePublication,
   type SessionRow,
   type SubmissionRow,
 } from "@/lib/grill-api.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { createInterviewSchema, NOTES_ID, PROVIDERS, submitRoundSchema, type RoundPayload } from "@/lib/grill-contract";
+import { createInterviewSchema, NOTES_ID, submitRoundSchema, type RoundPayload } from "@/lib/grill-contract";
 import { KNOWN_PROVIDERS } from "@/lib/grill-providers";
 import { diagramOperation } from "@/lib/diagram-api.server";
 import { assetResponse, mediaMatches } from "@/lib/grill-assets.server";
@@ -56,38 +54,9 @@ const answerBody = z.object({
   note: z.string().max(10_000).nullable(),
   state: z.enum(["draft", "queued"]),
 });
-const syncBody = z.object({
-  instance_id: z.string().min(1).max(200),
-  workspace: z.object({ name: z.string().min(1).max(200), path: z.string().min(1).max(1000) }).optional(),
-  sessions: z
-    .array(
-      z.object({
-        provider: z.enum(PROVIDERS),
-        session_id: z.string().min(1).max(512),
-        active_round_id: z.string().uuid().optional(),
-        accepting: z.boolean().optional(),
-      }),
-    )
-    .max(200),
-  acknowledgements: z
-    .array(
-      z.object({
-        delivery_id: z.string().uuid(),
-        status: z.enum(["submitted-to-terminal", "failed"]),
-        failure_message: z.string().max(500).optional(),
-      }),
-    )
-    .max(200),
-});
 
 function isMachineOnly(path: string, method: string): boolean {
-  if (
-    path.startsWith("publications/") ||
-    path === "publications/prepare" ||
-    path === "aboard/sync" ||
-    path === "pi/sync"
-  )
-    return true;
+  if (path.startsWith("publications/")) return true;
   if (path === "interviews" && method === "POST") return true;
   if (/^interviews\/[^/]+\/publications\/prepare$/u.test(path) && method === "POST") return true;
   return false;
@@ -122,9 +91,7 @@ async function handle(request: Request, path: string, method: string): Promise<R
   if (path === "capabilities" && method === "GET")
     return json({
       schema_version: 1,
-      providers: PROVIDERS,
       known_providers: KNOWN_PROVIDERS,
-      pi_relay: 1,
       video_assets: 1,
       portable_interviews: 1,
       durable_submissions: 1,
@@ -152,20 +119,6 @@ async function handle(request: Request, path: string, method: string): Promise<R
   const interviewMatch = /^interviews\/([^/]+)$/u.exec(path);
   if (interviewMatch && method === "GET") return readInterview(request, decodeURIComponent(interviewMatch[1] ?? ""));
   if (interviewMatch && method === "DELETE") return deleteInterviewByRef(decodeURIComponent(interviewMatch[1] ?? ""));
-
-  // Legacy session routes (preserved until cutover gate)
-  const finishMatch = /^sessions\/([^/]+)\/(.+)\/(finish|restore)$/u.exec(path);
-  if (finishMatch && method === "POST")
-    return setSessionFinished(
-      decodeURIComponent(finishMatch[1] ?? ""),
-      decodeURIComponent(finishMatch[2] ?? ""),
-      finishMatch[3] === "finish",
-    );
-  const sessionMatch = /^sessions\/([^/]+)\/(.+)$/u.exec(path);
-  if (sessionMatch && method === "GET")
-    return readSession(decodeURIComponent(sessionMatch[1] ?? ""), decodeURIComponent(sessionMatch[2] ?? ""));
-  if (sessionMatch && method === "DELETE")
-    return deleteSession(decodeURIComponent(sessionMatch[1] ?? ""), decodeURIComponent(sessionMatch[2] ?? ""));
 
   // Round status & durable submissions
   const roundStatusMatch = /^rounds\/([0-9a-f-]+)\/status$/u.exec(path);
@@ -210,7 +163,6 @@ async function handle(request: Request, path: string, method: string): Promise<R
   const assetMatch = /^assets\/([0-9a-f-]+)$/u.exec(path);
   if (assetMatch && (method === "GET" || method === "HEAD")) return serveAsset(assetMatch[1] ?? "", method);
 
-  if (path === "publications/prepare" && method === "POST") return preparePublication(request);
   const publicationMatch = /^publications\/([0-9a-f-]+)(?:\/(commit))?$/u.exec(path);
   if (publicationMatch && method === "GET" && !publicationMatch[2]) return publicationStatus(publicationMatch[1] ?? "");
   if (publicationMatch && method === "POST" && publicationMatch[2] === "commit")
@@ -222,13 +174,6 @@ async function handle(request: Request, path: string, method: string): Promise<R
   const promptMatch = /^rounds\/([0-9a-f-]+)\/(prompt-preview|prompt-snapshots)$/u.exec(path);
   if (promptMatch && method === "POST") return promptOperation(request, promptMatch[1] ?? "", promptMatch[2] ?? "");
 
-  const deliveryMatch = /^prompt-snapshots\/([0-9a-f-]+)\/deliveries$/u.exec(path);
-  if (deliveryMatch && method === "POST") return createDelivery(deliveryMatch[1] ?? "", request);
-  const deliveryStatusMatch = /^deliveries\/([0-9a-f-]+)$/u.exec(path);
-  if (deliveryStatusMatch && method === "GET") return deliveryStatus(deliveryStatusMatch[1] ?? "");
-
-  if (path === "aboard/sync" && method === "POST") return syncAboard(request);
-  if (path === "pi/sync" && method === "POST") return syncAboard(request, true);
   return problem(404, "not_found", "Endpoint not found.");
 }
 
@@ -335,20 +280,6 @@ async function readInterview(request: Request, ref: string): Promise<Response> {
     .order("number", { ascending: false });
   if (roundsError) return problem(500, "database_error", "Interview rounds could not be loaded.");
   const active = (rounds ?? []).find((round) => round.status === "active") ?? null;
-  let presence = null;
-  if (session.provider && session.provider_session_id) {
-    const cutoff = new Date(Date.now() - 15_000).toISOString();
-    const { data } = await supabaseAdmin
-      .from("grill_aboard_presence")
-      .select("instance_id,workspace_name,workspace_path,last_heartbeat_at")
-      .eq("provider", session.provider)
-      .eq("provider_session_id", session.provider_session_id)
-      .gte("last_heartbeat_at", cutoff)
-      .order("last_heartbeat_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    presence = data ?? null;
-  }
   const requestOrigin = new URL(request.url).origin;
   const interview = {
     ...formatInterviewRecord(session, requestOrigin),
@@ -370,7 +301,6 @@ async function readInterview(request: Request, ref: string): Promise<Response> {
       display_provider: session.display_provider ?? session.provider ?? null,
     },
     rounds: rounds ?? [],
-    aboard: presence,
   });
 }
 
@@ -518,15 +448,6 @@ async function deleteSessionRecord(session: {
   if (publicationIds.length) {
     const { error: pubDeleteError } = await supabaseAdmin.from("grill_publications").delete().in("id", publicationIds);
     if (pubDeleteError) return problem(500, "delete_failed", "The session could not be fully deleted.");
-  }
-
-  if (session.provider && session.provider_session_id) {
-    const { error: presenceError } = await supabaseAdmin
-      .from("grill_aboard_presence")
-      .delete()
-      .eq("provider", session.provider)
-      .eq("provider_session_id", session.provider_session_id);
-    if (presenceError) return problem(500, "delete_failed", "The session could not be deleted.");
   }
 
   const { error: sessionDeleteError } = await supabaseAdmin.from("grill_sessions").delete().eq("id", session.id);
@@ -786,102 +707,26 @@ async function listSessions(): Promise<Response> {
     )
     .order("last_activity_at", { ascending: false });
   if (error) return problem(500, "database_error", "Sessions could not be loaded.");
-  const cutoff = new Date(Date.now() - 15_000).toISOString();
-  const { data: presence } = await supabaseAdmin
-    .from("grill_aboard_presence")
-    .select("provider,provider_session_id,workspace_name,workspace_path,last_heartbeat_at")
-    .gte("last_heartbeat_at", cutoff)
-    .order("last_heartbeat_at", { ascending: true });
-  const presenceMap = new Map((presence ?? []).map((item) => [`${item.provider}:${item.provider_session_id}`, item]));
-  const sessions = (data ?? []).map((session) => {
-    const legacyKey =
-      session.provider && session.provider_session_id ? `${session.provider}:${session.provider_session_id}` : null;
-    return {
-      id: session.id,
-      provider: session.provider,
-      provider_session_id: session.provider_session_id,
-      display_provider: session.display_provider ?? session.provider ?? null,
-      display_title: session.display_title,
-      project_name: session.project_name,
-      project_path: session.project_path,
-      last_activity_at: session.last_activity_at,
-      finished_at: session.finished_at,
-      expires_at: session.expires_at,
-      active_round_id: session.active_round_id,
-      active_round_number: session.active_round_number,
-      answered_count: session.answered_count,
-      question_count: session.question_count,
-      active_submission_id: session.active_submission_id ?? null,
-      active_submission_version: session.active_submission_version ?? 0,
-      active_submitted_at: session.active_submitted_at ?? null,
-      aboard: legacyKey ? (presenceMap.get(legacyKey) ?? null) : null,
-    };
-  });
+  const sessions = (data ?? []).map((session) => ({
+    id: session.id,
+    provider: session.provider,
+    provider_session_id: session.provider_session_id,
+    display_provider: session.display_provider ?? session.provider ?? null,
+    display_title: session.display_title,
+    project_name: session.project_name,
+    project_path: session.project_path,
+    last_activity_at: session.last_activity_at,
+    finished_at: session.finished_at,
+    expires_at: session.expires_at,
+    active_round_id: session.active_round_id,
+    active_round_number: session.active_round_number,
+    answered_count: session.answered_count,
+    question_count: session.question_count,
+    active_submission_id: session.active_submission_id ?? null,
+    active_submission_version: session.active_submission_version ?? 0,
+    active_submitted_at: session.active_submitted_at ?? null,
+  }));
   return json({ sessions });
-}
-
-async function readSession(provider: string, sessionId: string): Promise<Response> {
-  if (!(PROVIDERS as readonly string[]).includes(provider))
-    return problem(404, "session_not_found", "Session not found.");
-  const { data: session, error } = await supabaseAdmin
-    .from("grill_sessions")
-    .select("*")
-    .eq("provider", provider)
-    .eq("provider_session_id", sessionId)
-    .maybeSingle();
-  if (error || !session) return problem(404, "session_not_found", "Session not found.");
-  const { data: rounds } = await supabaseAdmin
-    .from("grill_rounds")
-    .select("id,number,status,created_at,latest_submission_id,latest_submission_version,latest_submitted_at")
-    .eq("session_id", session.id)
-    .order("number", { ascending: false });
-  const cutoff = new Date(Date.now() - 15_000).toISOString();
-  const { data: presence } = await supabaseAdmin
-    .from("grill_aboard_presence")
-    .select("instance_id,workspace_name,workspace_path,last_heartbeat_at")
-    .eq("provider", provider)
-    .eq("provider_session_id", sessionId)
-    .gte("last_heartbeat_at", cutoff)
-    .order("last_heartbeat_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return json({
-    session: { ...session, display_provider: session.display_provider ?? session.provider ?? null },
-    rounds: rounds ?? [],
-    aboard: presence ?? null,
-  });
-}
-
-async function setSessionFinished(provider: string, sessionId: string, finished: boolean): Promise<Response> {
-  if (!(PROVIDERS as readonly string[]).includes(provider))
-    return problem(404, "session_not_found", "Session not found.");
-  const { data: session, error } = await supabaseAdmin
-    .from("grill_sessions")
-    .select("id,finished_at")
-    .eq("provider", provider)
-    .eq("provider_session_id", sessionId)
-    .maybeSingle();
-  if (error || !session) return problem(404, "session_not_found", "Session not found.");
-  if (Boolean(session.finished_at) === finished) return json({ ok: true });
-  const { error: updateError } = await supabaseAdmin.rpc("grill_set_session_finished", {
-    target_session: session.id,
-    is_finished: finished,
-  });
-  if (updateError) return problem(500, "session_update_failed", "The session could not be updated.");
-  return json({ ok: true });
-}
-
-async function deleteSession(provider: string, sessionId: string): Promise<Response> {
-  if (!(PROVIDERS as readonly string[]).includes(provider))
-    return problem(404, "session_not_found", "Session not found.");
-  const { data: session, error: sessionError } = await supabaseAdmin
-    .from("grill_sessions")
-    .select("id,provider,provider_session_id")
-    .eq("provider", provider)
-    .eq("provider_session_id", sessionId)
-    .maybeSingle();
-  if (sessionError || !session) return problem(404, "session_not_found", "Session not found.");
-  return deleteSessionRecord(session);
 }
 
 async function serveAsset(assetId: string, method: string): Promise<Response> {
@@ -967,70 +812,7 @@ async function preparePortablePublication(request: Request, ref: string): Promis
   return publicationResponse(publication);
 }
 
-async function preparePublication(request: Request): Promise<Response> {
-  const key = request.headers.get("idempotency-key")?.trim();
-  if (!key || key.length > 200)
-    return problem(400, "missing_idempotency_key", "A valid Idempotency-Key header is required.");
-  const checked = validatePublication(await readJson(request));
-  if (!checked.success)
-    return problem(422, "invalid_payload", "The publication payload is invalid.", checked.error.flatten());
-  const input = checked.data;
-  const contentFingerprint = fingerprint(input);
-  const { data: existing } = await supabaseAdmin
-    .from("grill_publications")
-    .select("*")
-    .eq("provider", input.provider)
-    .eq("provider_session_id", input.session_id)
-    .eq("idempotency_key", key)
-    .maybeSingle();
-  if (existing) {
-    if (existing.content_fingerprint !== contentFingerprint)
-      return problem(409, "idempotency_conflict", "This key was already used for different content.");
-    return publicationResponse(existing);
-  }
-  const publicationId = randomUUID();
-  const sessionHash = createHash("sha256").update(`${input.provider}:${input.session_id}`).digest("hex").slice(0, 24);
-  const manifest = input.assets.map((asset) => {
-    const id = randomUUID();
-    return {
-      ...asset,
-      id,
-      // References with identical bytes still need distinct immutable objects and asset rows.
-      object_path: `${sessionHash}/${publicationId}/${id}/${asset.sha256}`,
-    };
-  });
-  const { data: publication, error } = await supabaseAdmin
-    .from("grill_publications")
-    .insert({
-      id: publicationId,
-      provider: input.provider,
-      provider_session_id: input.session_id,
-      idempotency_key: key,
-      content_fingerprint: contentFingerprint,
-      schema_version: input.schema_version,
-      original_payload: { title: input.title, project: input.project, payload: input.payload },
-      asset_manifest: manifest,
-      status: manifest.length ? "uploading" : "prepared",
-    })
-    .select("*")
-    .single();
-  if (error) {
-    const { data: raced } = await supabaseAdmin
-      .from("grill_publications")
-      .select("*")
-      .eq("provider", input.provider)
-      .eq("provider_session_id", input.session_id)
-      .eq("idempotency_key", key)
-      .maybeSingle();
-    if (!raced) return problem(500, "prepare_failed", "The publication could not be prepared.");
-    if (raced.content_fingerprint !== contentFingerprint)
-      return problem(409, "idempotency_conflict", "This key was already used for different content.");
-    return publicationResponse(raced);
-  }
-  return publicationResponse(publication);
-}
-
-/** The hook decodes HTML entities while discovering assets, so the stored markup may still encode them. */
+/** The CLI decodes HTML entities while discovering assets, so the stored markup may still encode them. */
 function referenceVariants(reference: string): string[] {
   if (!reference.includes("&")) return [reference];
   return [reference, ...["&amp;", "&#38;", "&#x26;"].map((entity) => reference.split("&").join(entity))];
@@ -1160,54 +942,14 @@ async function commitPublication(request: Request, id: string): Promise<Response
   if (!publication) return problem(404, "publication_not_found", "Publication not found.");
   if (!key || key !== publication.idempotency_key)
     return problem(409, "idempotency_conflict", "The publication key does not match.");
+  if (!publication.interview_id)
+    return problem(
+      409,
+      "publication_not_committable",
+      "Legacy publications are retired; prepare against an interview.",
+    );
   const requestOrigin = new URL(request.url).origin;
-
-  if (publication.interview_id) {
-    return commitPortablePublication(publication, requestOrigin);
-  }
-
-  if (publication.status === "committed") return committedResponse(publication, requestOrigin);
-  if (!(["prepared", "uploading"] as string[]).includes(publication.status))
-    return problem(409, "publication_not_committable", "The publication cannot be committed.");
-  const manifest = publication.asset_manifest as Array<{
-    id: string;
-    reference: string;
-    object_path: string;
-    media_type: string;
-    byte_size: number;
-    sha256: string;
-  }>;
-  const original = publication.original_payload as {
-    title?: string;
-    project?: { name: string; path: string };
-    payload: { questions: Array<{ explanation_html: string }> };
-  };
-  // Prepared publications from older publishers must pass the same completeness check.
-  const checked = validatePublication({
-    provider: publication.provider,
-    session_id: publication.provider_session_id,
-    schema_version: publication.schema_version,
-    ...original,
-    assets: manifest,
-  });
-  if (!checked.success)
-    return problem(422, "invalid_payload", "The publication payload is invalid.", checked.error.flatten());
-  const assetsResult = await verifyAndRewriteAssets(manifest, original.payload);
-  if ("failure" in assetsResult) return assetsResult.failure;
-  const { data, error } = await supabaseAdmin.rpc("grill_commit_publication", {
-    target_publication: publication.id,
-    target_title: original.title ?? "",
-    rewritten_payload: assetsResult.rewritten,
-    assets: assetsResult.verified,
-  });
-  if (error || !data?.[0]) return problem(500, "commit_failed", "The round could not be committed.");
-  return json({
-    provider: publication.provider,
-    session_id: publication.provider_session_id,
-    round_id: data[0].round_id,
-    round_number: data[0].round_number,
-    url: canonicalSessionUrl(publication.provider, publication.provider_session_id, requestOrigin),
-  });
+  return commitPortablePublication(publication, requestOrigin);
 }
 
 async function commitPortablePublication(
@@ -1323,28 +1065,6 @@ async function committedPortableResponse(
   });
 }
 
-async function committedResponse(
-  publication: {
-    provider: string;
-    provider_session_id: string;
-    committed_round_id: string | null;
-  },
-  requestOrigin: string,
-): Promise<Response> {
-  const { data: round } = await supabaseAdmin
-    .from("grill_rounds")
-    .select("id,number")
-    .eq("id", publication.committed_round_id ?? "")
-    .maybeSingle();
-  return json({
-    provider: publication.provider,
-    session_id: publication.provider_session_id,
-    round_id: round?.id,
-    round_number: round?.number,
-    url: canonicalSessionUrl(publication.provider, publication.provider_session_id, requestOrigin),
-  });
-}
-
 async function saveAnswer(request: Request, roundId: string, questionId: string): Promise<Response> {
   const parsed = answerBody.safeParse(await readJson(request));
   if (!parsed.success) return problem(422, "invalid_answer", "The answer is invalid.");
@@ -1431,12 +1151,12 @@ async function promptOperation(request: Request, roundId: string, operation: str
   if (result.round.status !== "active") return problem(409, "stale_round", "Historical rounds are read-only.");
   const parsed = z
     .object({
-      reason: z.enum(["copy", "aboard"]),
+      reason: z.literal("copy"),
       expected_prompt: z.string().max(100_000),
       expected_diagram_revisions: z.record(z.string()).optional(),
     })
     .safeParse(input);
-  if (!parsed.success) return problem(422, "invalid_snapshot_reason", "Snapshot reason must be copy or aboard.");
+  if (!parsed.success) return problem(422, "invalid_snapshot_reason", "Snapshot reason must be copy.");
   if (!result.prompt) return problem(422, "empty_prompt", "Answer a question or add notes first.");
   if (parsed.data.expected_prompt !== result.prompt)
     return problem(409, "stale_prompt", "The answers changed. Review the regenerated prompt before continuing.");
@@ -1462,101 +1182,4 @@ async function promptOperation(request: Request, roundId: string, operation: str
     );
   await touchSession(result.round.session_id as string);
   return json({ snapshot: data[0] });
-}
-
-async function createDelivery(snapshotId: string, request: Request): Promise<Response> {
-  const parsed = z.object({ delivery_id: z.string().uuid().optional() }).safeParse(await readJson(request));
-  if (!parsed.success) return problem(422, "invalid_delivery", "Invalid delivery identity.");
-  const deliveryId = parsed.data.delivery_id ?? randomUUID();
-  const { data: snapshot } = await supabaseAdmin
-    .from("grill_prompt_snapshots")
-    .select(
-      "id,reason,round_id,grill_rounds!inner(session_id,status,grill_sessions!inner(provider,provider_session_id))",
-    )
-    .eq("id", snapshotId)
-    .maybeSingle();
-  if (!snapshot) return problem(404, "snapshot_not_found", "Prompt snapshot not found.");
-  const round = snapshot.grill_rounds as unknown as {
-    session_id: string;
-    status: string;
-    grill_sessions: { provider: string | null; provider_session_id: string | null };
-  };
-  if (round.status !== "active") return problem(409, "stale_round", "Historical rounds cannot create deliveries.");
-  if (!round.grill_sessions.provider || !round.grill_sessions.provider_session_id)
-    return problem(409, "aboard_unavailable", "Portable interviews do not use the legacy terminal relay.");
-  const cutoff = new Date(Date.now() - 15_000).toISOString();
-  const { data: presence } = await supabaseAdmin
-    .from("grill_aboard_presence")
-    .select("instance_id")
-    .eq("provider", round.grill_sessions.provider)
-    .eq("provider_session_id", round.grill_sessions.provider_session_id)
-    .gte("last_heartbeat_at", cutoff)
-    .limit(1)
-    .maybeSingle();
-  if (!presence) return problem(409, "aboard_unavailable", "The answer relay is not connected to this exact session.");
-  // A gesture owns a delivery identity; retries reuse it, deliberate resends get a new identity.
-  const { data: existing } = await supabaseAdmin
-    .from("grill_deliveries")
-    .select("*")
-    .eq("id", deliveryId)
-    .eq("prompt_snapshot_id", snapshotId)
-    .maybeSingle();
-  if (existing) return json({ delivery: existing });
-  const { data, error } = await supabaseAdmin
-    .from("grill_deliveries")
-    .insert({
-      id: deliveryId,
-      prompt_snapshot_id: snapshotId,
-      provider: round.grill_sessions.provider,
-      provider_session_id: round.grill_sessions.provider_session_id,
-    })
-    .select("*")
-    .single();
-  if (error) {
-    const { data: raced } = await supabaseAdmin
-      .from("grill_deliveries")
-      .select("*")
-      .eq("id", deliveryId)
-      .eq("prompt_snapshot_id", snapshotId)
-      .maybeSingle();
-    if (raced) return json({ delivery: raced });
-    const { data: active } = await supabaseAdmin
-      .from("grill_deliveries")
-      .select("*")
-      .eq("prompt_snapshot_id", snapshotId)
-      .in("status", ["pending", "claimed"])
-      .maybeSingle();
-    return active ? json({ delivery: active }) : problem(500, "delivery_failed", "The delivery could not be created.");
-  }
-  await touchSession(round.session_id);
-  return json({ delivery: data }, 201);
-}
-
-async function deliveryStatus(id: string): Promise<Response> {
-  const { data } = await supabaseAdmin
-    .from("grill_deliveries")
-    .select("id,status,failure_message")
-    .eq("id", id)
-    .maybeSingle();
-  return data ? json({ delivery: data }) : problem(404, "delivery_not_found", "Delivery not found.");
-}
-
-async function syncAboard(request: Request, piRelay = false): Promise<Response> {
-  const parsed = syncBody.safeParse(await readJson(request));
-  if (!parsed.success)
-    return problem(422, "invalid_sync", "The Aboard sync payload is invalid.", parsed.error.flatten());
-  const input = parsed.data;
-  if (
-    piRelay &&
-    input.sessions.some(
-      (session) => session.provider !== "pi" || !session.active_round_id || session.accepting === undefined,
-    )
-  )
-    return problem(422, "invalid_sync", "Pi presence requires the exact active round and acceptance state.");
-  const { data, error } = await supabaseAdmin.rpc("grill_sync", {
-    target_input: input,
-    target_native_pi: piRelay,
-  });
-  if (error) return problem(503, "relay_unavailable", "Cloud answers could not be synchronized. Retrying shortly.");
-  return json(data);
 }

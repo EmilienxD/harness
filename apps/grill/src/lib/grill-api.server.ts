@@ -4,7 +4,6 @@ import {
   compilePrompt,
   NOTES_ID,
   portablePublicationSchema,
-  publicationSchema,
   type AnswerDraft,
   type RoundPayload,
   type SubmissionDiagramImage,
@@ -36,10 +35,6 @@ export async function readJson(request: Request): Promise<unknown> {
 
 export function fingerprint(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
-}
-
-export function validatePublication(value: unknown) {
-  return publicationSchema.safeParse(value);
 }
 
 export function validatePortablePublication(value: unknown) {
@@ -98,7 +93,7 @@ export async function getRound(roundId: string, cachedContent = false) {
         .maybeSingle()
     : await query.select("*").eq("id", roundId).maybeSingle();
   if (error || !round) return null;
-  const [answerResult, assetResult, snapshotResult] = await Promise.all([
+  const [answerResult, assetResult] = await Promise.all([
     supabaseAdmin
       .from("grill_answer_drafts")
       .select("question_id,selected_option,note,state,updated_at,queued_at")
@@ -109,27 +104,18 @@ export async function getRound(roundId: string, cachedContent = false) {
           .from("grill_round_assets")
           .select("id,original_reference,media_type,byte_size,sha256")
           .eq("round_id", roundId),
-    supabaseAdmin
-      .from("grill_prompt_snapshots")
-      .select("id,reason,grill_deliveries!inner(status)")
-      .eq("round_id", roundId)
-      .eq("grill_deliveries.status", "submitted-to-terminal")
-      .limit(1, { referencedTable: "grill_deliveries" })
-      .limit(1),
   ]);
-  if (answerResult.error || assetResult.error || snapshotResult.error)
-    throw new Error("Round updates could not be loaded. Retry shortly.");
+  if (answerResult.error || assetResult.error) throw new Error("Round updates could not be loaded. Retry shortly.");
   return {
     ...round,
     answers: answerResult.data ?? [],
     ...(cachedContent ? {} : { assets: assetResult.data ?? [] }),
-    prompt_snapshots: snapshotResult.data ?? [],
   };
 }
 
 export async function promptForRound(roundId: string) {
   // Explicit review needs question source and saved diagram feedback. Keep those reads
-  // separate from the board's lightweight answer and delivery updates.
+  // separate from the board's lightweight answer and submission updates.
   const [
     { data: round, error },
     { data: answers },
