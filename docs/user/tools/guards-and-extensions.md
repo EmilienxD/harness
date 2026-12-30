@@ -14,17 +14,17 @@ Installed starter policies are preserved when you upgrade.
 | --- | --- | --- |
 | [`aboard`](extensions/aboard.md) | Claude Code, ChatGPT, Pi | Aboard VS Code integration for interactive and background agents and Auto Run |
 | [`auto`](extensions/auto.md) | Claude Code, ChatGPT, Pi | Routes /auto and /auto --dry to an active Aboard session |
-| [`command-guard`](guards/command-guard.md) | Claude Code, ChatGPT, Pi | Guard that denies configured dangerous Bash and PowerShell commands |
+| [`command-guard`](guards/command-guard.md) | Claude Code, ChatGPT, Pi, Antigravity | Guard that denies configured dangerous Bash and PowerShell commands |
 | [`exclude-unwanted-tools`](guards/exclude-unwanted-tools.md) | Pi | Exclude powershell, codemode, find, grep, and ls from Pi's tool registry |
 | [`no-new-documents`](guards/no-new-documents.md) | Claude Code, ChatGPT, Pi | Cross-platform guard that routes new files in configured documentation directories through user-approved drafts |
-| [`prefer-fewer-comments`](guards/prefer-fewer-comments.md) | Claude Code, ChatGPT, Pi | Advisory comment and docstring budgets over newly written commentary, with native Pi mutation snapshots |
+| [`prefer-fewer-comments`](guards/prefer-fewer-comments.md) | Claude Code, ChatGPT, Pi, Antigravity | Advisory comment and docstring budgets over newly written commentary, with native Pi mutation snapshots |
 | [`redirect-subagents`](guards/redirect-subagents.md) | Claude Code | Redirect Claude Code's built-in Agent tool subagents to alternate providers, avoiding Claude subscription usage |
 | [`slash-command-guard`](guards/slash-command-guard.md) | Pi | Reject unknown leading slash commands in Pi before they reach the model |
 | [`usage-limit-wait`](guards/usage-limit-wait.md) | Claude Code, ChatGPT | Blocks the session until an exhausted Claude or ChatGPT subscription usage window resets, instead of failing the turn |
 
 ## Configure guard policies
 
-Editable policies live at `.harness/guards/<package>.toml` for a project or `~/.harness/guards/<package>.toml` for user scope. All begin with `version = 1`. User rules load first and project rules follow. Ordered exclusions or exemptions can override earlier matches. The `.claude/` and `.codex/` folders contain provider hook registration and executables, not these policies.
+Editable policies live at `.harness/guards/<package>.toml` for a project or `~/.harness/guards/<package>.toml` for user scope. All begin with `version = 1`. User rules load first and project rules follow. Ordered exclusions or exemptions can override earlier matches. The `.claude/`, `.codex/`, and `.agents/` folders contain provider hook registration and executables, not these policies.
 
 The `redirect-subagents` and `usage-limit-wait` packages have no TOML starter policy.
 

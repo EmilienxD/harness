@@ -228,8 +228,11 @@ class AntigravityAdapter(PlatformAdapter):
 
     def placeholders(self, scope_root: Path, is_user: bool) -> dict[str, str]:
         values = super().placeholders(scope_root, is_user)
-        if not is_user:
-            values["${HOOKS_DIR}"] = f"{self.project_platform_dir}/hooks"
+        # Antigravity resolves relative hook command paths against the directory
+        # containing hooks.json (.agents/ for project, ~/.gemini/config/ for user).
+        # Keeping this relative avoids Windows cmd.exe dual-quote pitfalls and
+        # keeps project checkouts relocatable.
+        values["${HOOKS_DIR}"] = "hooks"
         return values
 
 

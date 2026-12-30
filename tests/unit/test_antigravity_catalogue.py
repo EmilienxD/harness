@@ -54,9 +54,12 @@ ANTIGRAVITY_PORTABLE_PACKAGES = (
     "zoom-out",
 )
 
-UNSUPPORTED_HOOK_PACKAGES = (
+ANTIGRAVITY_GUARD_PACKAGES = (
     "command-guard",
     "prefer-fewer-comments",
+)
+
+UNSUPPORTED_HOOK_PACKAGES = (
     "no-new-documents",
     "enable-desktop-notification",
     "mid-prompt-skills",
@@ -106,8 +109,8 @@ def test_antigravity_supported_set_matches_the_27_portable_packages_exactly():
         for name, tool in available.items()
         if tool.support_for(Platform.ANTIGRAVITY).status is SupportStatus.SUPPORTED
     }
-    assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES)
-    assert len(supported) == 27
+    assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES) | set(ANTIGRAVITY_GUARD_PACKAGES)
+    assert len(supported) == 29
     for hook_pkg in UNSUPPORTED_HOOK_PACKAGES:
         assert available[hook_pkg].support_for(Platform.ANTIGRAVITY).status is SupportStatus.UNSUPPORTED
     assert DEFAULT_PLATFORMS == (Platform.CLAUDE, Platform.CHATGPT)
@@ -227,7 +230,7 @@ def test_cli_lifecycle_list_info_preview_install_upgrade_uninstall(
     args = antigravity_env.cli_args(scope)
 
     # Info reports Antigravity support accurately.
-    assert main(["info", "caveman", "command-guard", "--json"]) == 0
+    assert main(["info", "caveman", "no-new-documents", "--json"]) == 0
     info = json.loads(capsys.readouterr().out)
     assert info["packages"][0]["platforms"]["antigravity"] == {"status": "supported"}
     assert info["packages"][1]["platforms"]["antigravity"]["status"] == "unsupported"
@@ -281,16 +284,16 @@ def test_default_platforms_and_unsupported_hook_behavior_stay_intact(antigravity
     default_plan = json.loads(capsys.readouterr().out)
     assert default_plan["platforms"] == ["claude", "chatgpt"]
 
-    # Hook package alone on Antigravity fails cleanly and touches nothing.
-    assert main(["install", "command-guard", *antigravity_env.cli_args("project")]) == 1
+    # Unsupported hook package alone on Antigravity fails cleanly and touches nothing.
+    assert main(["install", "no-new-documents", *antigravity_env.cli_args("project")]) == 1
     err = json.loads(capsys.readouterr().out)
     assert err["ok"] is False
     assert "none of the requested packages support the selected platforms" in err["error"]["message"]
     assert not (antigravity_env.project / ".agents").exists()
 
-    # Hook package across chatgpt + antigravity installs Codex hooks only, never .agents/hooks.json.
+    # Unsupported hook package across chatgpt + antigravity installs Codex hooks only, never .agents/hooks.json.
     assert main([
-        "install", "command-guard", *antigravity_env.cli_args("project", "chatgpt", "antigravity"),
+        "install", "no-new-documents", *antigravity_env.cli_args("project", "chatgpt", "antigravity"),
     ]) == 0
     mixed = json.loads(capsys.readouterr().out)
     assert mixed["ok"] is True
@@ -299,12 +302,12 @@ def test_default_platforms_and_unsupported_hook_behavior_stay_intact(antigravity
     assert not (antigravity_env.project / ".agents/hooks").exists()
     ag_result = next(r for r in mixed["results"] if r["platform"] == "antigravity")
     assert ag_result["changes"] == []
-    assert [s["package"] for s in ag_result["skipped"]] == ["command-guard"]
+    assert [s["package"] for s in ag_result["skipped"]] == ["no-new-documents"]
 
 
 def test_tui_offers_antigravity_explicitly_and_marks_unsupported_packages(antigravity_env, monkeypatch):
     available = discover()
-    subset = [available["caveman"], available["command-guard"]]
+    subset = [available["caveman"], available["no-new-documents"]]
     events = []
     reconciled = {}
 
@@ -382,9 +385,9 @@ def test_tui_offers_antigravity_explicitly_and_marks_unsupported_packages(antigr
     pkg_step = next(e for e in events if e[0] == "multiselect" and e[1] == "Select packages")
     badges = dict(pkg_step[2])
     assert badges["caveman"] == ""
-    assert badges["command-guard"] == "Antigravity not supported"
+    assert badges["no-new-documents"] == "Antigravity not supported"
     summary = next(e for e in events if e[0] == "note" and e[1] == "Installation Summary")
-    assert any("command-guard: skipped for Antigravity" in line for line in summary[2])
+    assert any("no-new-documents: skipped for Antigravity" in line for line in summary[2])
     assert reconciled == {Platform.ANTIGRAVITY: {"caveman"}}
 
 

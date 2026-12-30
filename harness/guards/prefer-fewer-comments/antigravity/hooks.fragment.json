@@ -1,0 +1,28 @@
+{
+  "harness-prefer-fewer-comments": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} ${HOOKS_DIR}/prefer_fewer_comments_antigravity.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} ${HOOKS_DIR}/prefer_fewer_comments_antigravity.py",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -96,11 +96,23 @@ def _command_operand_tail(command) -> tuple | None:
         normalized = token.replace("\\", "/")
         if not normalized.lower().endswith((".py", ".sh", ".js", ".ts", ".ps1", ".bash")):
             continue
-        for root in (".codex/hooks/", ".claude/hooks/", ".agents/hooks/"):
+        for root in (".codex/hooks/", ".claude/hooks/"):
             marker = f"/{root}"
             if marker in normalized:
                 normalized = root + normalized.rsplit(marker, 1)[1]
                 break
+        else:
+            for ag_root in (".agents/hooks/", ".gemini/config/hooks/"):
+                if normalized.startswith(ag_root):
+                    normalized = "hooks/" + normalized[len(ag_root):]
+                    break
+                marker = f"/{ag_root}"
+                if marker in normalized:
+                    normalized = "hooks/" + normalized.rsplit(marker, 1)[1]
+                    break
+            else:
+                if normalized.startswith("./hooks/"):
+                    normalized = normalized[2:]
         return (normalized, *tokens[i + 1 :])
     return None
 

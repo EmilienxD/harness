@@ -1,5 +1,5 @@
 name = "command-guard"
-version = "2.2.8"
+version = "2.3.0"
 description = "Cross-platform PreToolUse guard that denies configured dangerous Bash and PowerShell commands"
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#hooks"
 
@@ -16,12 +16,24 @@ fragment = "chatgpt/hooks.fragment.json"
 [platforms.pi]
 status = "supported"
 
+[platforms.antigravity]
+status = "supported"
+fragment = "antigravity/hooks.fragment.json"
+
 # Shared Python policy core imported by every provider, including the Pi helper.
 [[files]]
 src = "command_guard_hook.py"
 dest = "command_guard_hook.py"
 root = "hooks"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
+executable = true
+
+# Antigravity PreToolUse translator reusing the shared core.
+[[files]]
+src = "command_guard_antigravity.py"
+dest = "command_guard_antigravity.py"
+root = "hooks"
+platforms = ["antigravity"]
 executable = true
 
 [[files]]
@@ -44,12 +56,12 @@ dest = ".harness-command-guard/index.ts"
 root = "extensions"
 platforms = ["pi"]
 
-# Provider-neutral starter policy shared by Claude and ChatGPT installations.
+# Provider-neutral starter policy shared by Claude, ChatGPT, and Antigravity installations.
 [[files]]
 src = "command-guard.toml"
 dest = ".harness/guards/command-guard.toml"
 root = "workspace"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 starter = true
 
 # Pi project scope shares the same workspace policy path.
