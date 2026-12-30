@@ -85,7 +85,6 @@ export default function aboard(pi: ExtensionAPI): void {
   pi.on("before_agent_start", async (_event, ctx) => {
     if (!managed) return;
     if (!ready) { process.exitCode = 1; process.exit(1); }
-    await post("/hooks/prompt-submit", ctx);
     const guidance = process.env.ABOARD_WORKTREE_GUIDANCE;
     if (guidance) return { message: { customType: "aboard-worktree", content: guidance, display: false } };
   });

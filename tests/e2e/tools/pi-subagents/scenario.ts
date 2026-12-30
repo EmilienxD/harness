@@ -50,7 +50,7 @@ function inbox(request: OpenAiResponsesRequest): string {
   return match[1]!;
 }
 
-export function subagentsScenario(options: { alternateRoot?: boolean; explicitModel?: boolean; grilling?: boolean; childProvider?: "pi" | "chatgpt"; shellWrite?: boolean; failedWrite?: boolean; busyParent?: boolean; skill?: "none" | "found" | "missing" } = {}) {
+export function subagentsScenario(options: { alternateRoot?: boolean; explicitModel?: boolean; grilling?: boolean; grillTitle?: string; childProvider?: "pi" | "chatgpt"; shellWrite?: boolean; failedWrite?: boolean; busyParent?: boolean; skill?: "none" | "found" | "missing" } = {}) {
   return {
     scenarioCatalogHash: createHash("sha256").update(JSON.stringify({ NAME, routes: ["auto", "interactive"], options, version: 2 })).digest("hex"),
     transition(request: OpenAiResponsesRequest): OpenAiScenarioResponse {
@@ -85,7 +85,7 @@ export function subagentsScenario(options: { alternateRoot?: boolean; explicitMo
       const calls = request.input.filter((item) => item.type === "function_call" && item.call_id !== "call_enable_inbox");
       const results = request.input.filter((item) => item.type === "function_call_output" && item.call_id !== "call_enable_inbox");
       const callId = `call_harness_subagents_${route}_write`;
-      if (calls.length > (options.grilling || options.busyParent ? 2 : 1) || results.length !== calls.length) reject("$.input", "parent tool history is incomplete");
+      if (calls.length > (options.grilling ? 4 : options.busyParent ? 2 : 1) || results.length !== calls.length) reject("$.input", "parent tool history is incomplete");
       const requestPath = `${inbox(request)}${inbox(request).includes("\\") ? "\\" : "/"}${REQUEST_FILE}`;
       const requestContent = requestBody(route, options.explicitModel, options.childProvider, options.skill, options.alternateRoot);
       const tool = options.shellWrite ? (request.tools.some((item) => item.name === "powershell") ? "powershell" : "bash") : "write";
@@ -120,17 +120,42 @@ export function subagentsScenario(options: { alternateRoot?: boolean; explicitMo
         if (!delivered) reject("$.input", "the first model request after the busy tool did not receive the child result");
       }
       if (options.grilling && delivered) {
-        const source = users.join("\n").split("\n").map((line) => line.trim()).find((line) => /[\\/]round-\d{3}\.json$/u.test(line));
-        if (!source) reject("$.input", "cloud round path missing in combined workflow");
+        const shell = request.tools.some((item) => item.name === "powershell") ? "powershell" : "bash";
+        const pythonBin = process.platform === "win32" ? "python" : "python3";
+        const title = options.grillTitle ?? "Combined subagents E2E";
         if (calls.length === 1) {
           return {
-            scenario: NAME, checkpoint: "publish-delegated-preview",
-            output: { type: "function_call", id: "fc_combined_round", call_id: "call_combined_round", name: "write", arguments: JSON.stringify({ path: source, content: JSON.stringify(roundPayload) }), status: "completed" },
+            scenario: NAME, checkpoint: "grill-start",
+            output: {
+              type: "function_call", id: "fc_grill_start", call_id: "call_grill_start", name: shell,
+              arguments: JSON.stringify({ command: `${pythonBin} ".pi/skills/grill-me-in-cloud/scripts/grill.py" start --title "${title}" --provider pi --json` }),
+              status: "completed",
+            },
           };
         }
-        if (calls[1]!.call_id !== "call_combined_round" || results[1]!.call_id !== "call_combined_round" || calls[1]!.name !== "write") reject("$.input", "unknown round tool identity");
-        const round = JSON.parse(String(calls[1]!.arguments));
-        if (round.path !== source || round.content !== JSON.stringify(roundPayload)) reject("$.input", "unexpected round mutation");
+        if (calls[1]!.call_id !== "call_grill_start" || results[1]!.call_id !== "call_grill_start") reject("$.input", "unknown grill start identity");
+        const started = JSON.parse(text(results[1]!.output).trim()) as { interview_id: string; round_json: string };
+        if (!started.interview_id || !started.round_json) reject("$.input", "grill start returned incomplete metadata");
+        if (calls.length === 2) {
+          return {
+            scenario: NAME, checkpoint: "publish-delegated-preview",
+            output: { type: "function_call", id: "fc_combined_round", call_id: "call_combined_round", name: "write", arguments: JSON.stringify({ path: started.round_json, content: JSON.stringify(roundPayload) }), status: "completed" },
+          };
+        }
+        if (calls[2]!.call_id !== "call_combined_round" || results[2]!.call_id !== "call_combined_round" || calls[2]!.name !== "write") reject("$.input", "unknown round tool identity");
+        const round = JSON.parse(String(calls[2]!.arguments));
+        if (round.path !== started.round_json || round.content !== JSON.stringify(roundPayload)) reject("$.input", "unexpected round mutation");
+        if (calls.length === 3) {
+          return {
+            scenario: NAME, checkpoint: "grill-publish",
+            output: {
+              type: "function_call", id: "fc_grill_publish", call_id: "call_grill_publish", name: shell,
+              arguments: JSON.stringify({ command: `${pythonBin} ".pi/skills/grill-me-in-cloud/scripts/grill.py" publish "${started.interview_id}" --json` }),
+              status: "completed",
+            },
+          };
+        }
+        if (calls[3]!.call_id !== "call_grill_publish" || results[3]!.call_id !== "call_grill_publish") reject("$.input", "unknown grill publish identity");
       }
       return delivered ? message(route, "parent-integrated", parentDone(route)) : message(route, "parent-waiting", `Waiting for agent-1 (${route}).`);
     },

@@ -13,15 +13,17 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
   playwright,
 }) => {
   test.setTimeout(120_000);
-  const session = `diagram-durable-${randomUUID()}`;
-  const publish = async () => {
+  let interviewId = "";
+  const publish = async (predecessor?: { roundId: string; version: number }) => {
     const key = randomUUID();
-    const prepared = await request.post("/api/v1/publications/prepare", {
+    const prepared = await request.post(`/api/v1/interviews/${interviewId}/publications/prepare`, {
       headers: { ...headers, "Idempotency-Key": key },
       data: {
         provider: "chatgpt",
-        session_id: session,
         title: "Durable diagram acceptance",
+        ...(predecessor
+          ? { expected_round_id: predecessor.roundId, expected_submission_version: predecessor.version }
+          : {}),
         schema_version: 1,
         payload: {
           questions: [1, 2].map((index) => ({
@@ -45,12 +47,18 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
   };
   const anonymous = await playwright.request.newContext({ baseURL: "http://localhost:8087" });
   try {
+    const created = await request.post("/api/v1/interviews", {
+      headers,
+      data: { title: "Durable diagram acceptance", provider: "chatgpt" },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    interviewId = (await created.json()).interview.id;
     const roundId = await publish();
     const scenePath = `/api/v1/rounds/${roundId}/scenes`;
     const scenes = async () => (await (await request.get(scenePath, { headers })).json()).scenes;
     await request.post("/api/v1/access", { data: { code: "1234" } });
     await page.context().addCookies((await request.storageState()).cookies);
-    await page.goto(`/?session=${encodeURIComponent(`chatgpt:${session}`)}`);
+    await page.goto(`/?interview=${encodeURIComponent(interviewId)}`);
     const card = page.locator("article.question:visible");
     const editor = card.locator('[data-diagram-editor="flow"]');
     await expect(editor.locator("canvas").first()).toBeVisible({ timeout: 30_000 });
@@ -204,6 +212,22 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     expect((await anonymous.get(`/api/v1/prompt-snapshots/${first.id}`)).status()).toBe(401);
     const cookieImage = await page.request.get(`/api/v1/assets/${image.asset_id}`);
     expect(cookieImage.status()).toBe(200);
+    // Explicit submission pins the reviewed PNG revision immutably; later diagram edits do not mutate v1.
+    const submitKey = randomUUID();
+    const previewBody = await preview.json();
+    const submitted = await request.post(`/api/v1/rounds/${roundId}/submissions`, {
+      headers: { ...headers, "Idempotency-Key": submitKey },
+      data: {
+        expected_prompt: previewBody.prompt,
+        expected_diagram_revisions: previewBody.diagram_revisions,
+      },
+    });
+    expect(submitted.status(), await submitted.text()).toBe(201);
+    const v1 = (await submitted.json()).submission;
+    expect(v1.images).toHaveLength(1);
+    expect(v1.images[0].asset_id).toBe(image.asset_id);
+
+    // A later revision cannot mutate the original baseline or a reviewed PNG.
     const latest = (await scenes()).find(
       (row: { question_id: string; diagram_id: string }) => row.question_id === "Q1" && row.diagram_id === "flow",
     );
@@ -230,42 +254,10 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     const storedSnapshot = await request.get(`/api/v1/prompt-snapshots/${first.id}`, { headers });
     expect((await storedSnapshot.json()).snapshot.images).toEqual(first.images);
     expect(await (await request.get(`/api/v1/assets/${image.asset_id}`, { headers })).body()).toEqual(bytes);
-    const sync = {
-      instance_id: `durable-${randomUUID()}`,
-      sessions: [{ provider: "chatgpt", session_id: session }],
-      acknowledgements: [],
-    };
-    expect((await request.post("/api/v1/aboard/sync", { headers, data: sync })).ok()).toBeTruthy();
-    const delivery = await request.post(`/api/v1/prompt-snapshots/${first.id}/deliveries`, { headers, data: {} });
-    expect(delivery.ok()).toBeTruthy();
-    const claimed = await request.post("/api/v1/aboard/sync", { headers, data: sync });
-    const deliveries = (await claimed.json()).deliveries;
-    expect(deliveries).toHaveLength(1);
-    expect(deliveries[0].snapshot_id).toBe(first.id);
-    expect(deliveries[0].images).toEqual(first.images);
-    const originalDelivery = (await delivery.json()).delivery;
-    await request.post("/api/v1/aboard/sync", {
-      headers,
-      data: {
-        ...sync,
-        acknowledgements: [
-          { delivery_id: originalDelivery.id, status: "failed", failure_message: "Fixture preparation failed" },
-        ],
-      },
-    });
-    const retryId = randomUUID();
-    const retryRequest = { headers, data: { delivery_id: retryId } };
-    const retried = await request.post(`/api/v1/prompt-snapshots/${first.id}/deliveries`, retryRequest);
-    expect(retried.ok()).toBeTruthy();
-    expect((await retried.json()).delivery.id).toBe(retryId);
-    expect(retryId).not.toBe(originalDelivery.id);
-    const repeated = await request.post(`/api/v1/prompt-snapshots/${first.id}/deliveries`, retryRequest);
-    expect((await repeated.json()).delivery.id).toBe(retryId);
-    expect(
-      (await (await request.get(`/api/v1/prompt-snapshots/${first.id}`, { headers })).json()).snapshot.images,
-    ).toEqual(first.images);
+    const storedV1 = await (await request.get(`/api/v1/rounds/${roundId}/submissions/1`, { headers })).json();
+    expect(storedV1.submission.images[0].asset_id).toBe(image.asset_id);
 
-    await publish();
+    await publish({ roundId, version: 1 });
     await page.reload();
     const historical = page.locator(".round-card").first();
     await expect(
@@ -276,17 +268,18 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
         await request.put(`${scenePath}/Q1/flow`, { headers, data: { ...latest, expected_revision: latest.revision } })
       ).status(),
     ).toBe(409);
+    // Existing interview deletion also removes scene rows, submissions, and every private export object.
     const local = JSON.parse(execSync("npx supabase status -o json", { encoding: "utf8" }));
     const objectUrl = `${local.API_URL}/storage/v1/object/authenticated/grill-assets/${roundId}/diagrams/${image.asset_id}.png`;
     const storageHeaders = { Authorization: `Bearer ${local.SERVICE_ROLE_KEY}`, apikey: local.SERVICE_ROLE_KEY };
     expect((await request.get(objectUrl, { headers: storageHeaders })).status()).toBe(200);
-    expect((await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers })).ok()).toBeTruthy();
+    expect((await request.delete(`/api/v1/interviews/${interviewId}`, { headers })).ok()).toBeTruthy();
     expect((await request.get(`/api/v1/assets/${image.asset_id}`, { headers })).status()).toBe(404);
     expect((await request.get(`/api/v1/prompt-snapshots/${first.id}`, { headers })).status()).toBe(404);
     expect((await request.get(scenePath, { headers })).status()).toBe(404);
     expect((await request.get(objectUrl, { headers: storageHeaders })).status()).not.toBe(200);
   } finally {
     await anonymous.dispose();
-    await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers });
+    if (interviewId) await request.delete(`/api/v1/interviews/${interviewId}`, { headers });
   }
 });

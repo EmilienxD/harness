@@ -13,6 +13,7 @@ PI_SKILL_PACKAGES = (
     "setup-git-worktree-maker",
     "audit",
     "grill-me",
+    "grill-me-in-cloud",
     "breakdown-help-wanted-issue",
     "read-all-adrs",
     "writing-adrs",
@@ -78,6 +79,7 @@ def test_pi_skill_package_installs_independently_and_removes_owned_files(
         "tdd": {"tests.md", "mocking.md"},
         "prototype": {"LOGIC.md", "UI.md"},
         "writing-for-agents": {"SKILL-MECHANICS.md"},
+        "grill-me-in-cloud": {"grill.py"},
     }.get(name, set())
     assert {path.name for path in installed_paths if path.name != "SKILL.md"} == expected_support
     assert installer.reconcile({name}) == []

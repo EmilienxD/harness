@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   Lock,
   PanelLeft,
+  RefreshCw,
   Send,
   Trash2,
   Undo2,
@@ -21,6 +22,7 @@ import { discoverDiagrams, type DiagramTarget } from "@/lib/diagram-discovery";
 import { extractAuthoredDiagrams } from "@/lib/grill-diagrams";
 import { DiagramSceneStore } from "@/lib/diagram-scene";
 import { NOTES_ID, type AnswerDraft, type GrillQuestion } from "@/lib/grill-contract";
+import { resolveProviderDisplay } from "@/lib/grill-providers";
 import {
   ignoresShortcuts,
   leaveTextEntry,
@@ -35,8 +37,9 @@ export const Route = createFileRoute("/")({ component: GrillBoard });
 
 type SessionSummary = {
   id: string;
-  provider: string;
-  provider_session_id: string;
+  provider: string | null;
+  provider_session_id: string | null;
+  display_provider?: string | null;
   display_title: string | null;
   project_name: string | null;
   project_path: string | null;
@@ -47,9 +50,19 @@ type SessionSummary = {
   active_round_number: number | null;
   answered_count: number;
   question_count: number;
-  aboard: { workspace_name: string | null; workspace_path: string | null } | null;
+  active_submission_id?: string | null;
+  active_submission_version?: number;
+  active_submitted_at?: string | null;
 };
-type RoundSummary = { id: string; number: number; status: "active" | "superseded"; created_at: string };
+type RoundSummary = {
+  id: string;
+  number: number;
+  status: "active" | "superseded";
+  created_at: string;
+  latest_submission_id?: string | null;
+  latest_submission_version?: number;
+  latest_submitted_at?: string | null;
+};
 type Answer = AnswerDraft & { updated_at: string; queued_at: string | null };
 type AnswerBody = { selected_option: string | null; note: string | null };
 type SaveAnswer = (roundId: string, questionId: string, body: AnswerBody, keepalive: boolean) => Promise<void>;
@@ -62,24 +75,25 @@ type Round = {
   status: "active" | "superseded";
   payload: { questions: GrillQuestion[] };
   answers: Answer[];
-  prompt_snapshots: Array<{ reason: "copy" | "aboard"; grill_deliveries: Array<{ status: string }> }>;
+  latest_submission_id?: string | null;
+  latest_submission_version?: number;
+  latest_submitted_at?: string | null;
 };
 type SessionDetail = {
   session: SessionSummary;
   rounds: RoundSummary[];
-  aboard: {
-    workspace_name: string | null;
-    workspace_path: string | null;
-    last_heartbeat_at: string;
-  } | null;
 };
+type BoardSelection =
+  | { kind: "interview"; id: string; key: string; url: string }
+  | { kind: "legacy"; provider: string; sessionId: string; key: string; url: string };
 
-type BoardRevision = { content: string; presence: string };
+type BoardRevision = { content: string };
 
 class ApiError extends Error {
   public constructor(
     message: string,
     public readonly code: string,
+    public readonly status = 0,
   ) {
     super(message);
   }
@@ -90,14 +104,77 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
   });
-  const body = (await response.json()) as { error?: { message?: string; code?: string } } & T;
-  if (!response.ok) throw new ApiError(body.error?.message ?? "Request failed", body.error?.code ?? "request_failed");
+  let body = {} as { error?: { message?: string; code?: string } } & T;
+  try {
+    body = (await response.json()) as { error?: { message?: string; code?: string } } & T;
+  } catch {
+    if (!response.ok) throw new ApiError("Request failed", "request_failed", response.status);
+  }
+  if (!response.ok)
+    throw new ApiError(body.error?.message ?? "Request failed", body.error?.code ?? "request_failed", response.status);
   return body;
 }
 
-function requestedSession(): string | null {
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+function selectionForSummary(session: SessionSummary): BoardSelection {
+  if (session.provider && session.provider_session_id) {
+    const legacyKey = `${session.provider}:${session.provider_session_id}`;
+    return {
+      kind: "legacy",
+      provider: session.provider,
+      sessionId: session.provider_session_id,
+      key: legacyKey,
+      url: `/?session=${encodeURIComponent(legacyKey)}`,
+    };
+  }
+  return {
+    kind: "interview",
+    id: session.id,
+    key: `interview:${session.id}`,
+    url: `/?interview=${encodeURIComponent(session.id)}`,
+  };
+}
+
+function requestedSelection(): BoardSelection | null {
   if (typeof window === "undefined") return null;
-  return new URLSearchParams(window.location.search).get("session");
+  const params = new URLSearchParams(window.location.search);
+  const interview = params.get("interview")?.trim();
+  if (interview) {
+    const id = UUID_RE.test(interview) ? interview.toLowerCase() : interview;
+    return {
+      kind: "interview",
+      id,
+      key: `interview:${id}`,
+      url: `/?interview=${encodeURIComponent(id)}`,
+    };
+  }
+  const session = params.get("session")?.trim();
+  if (!session) return null;
+  if (UUID_RE.test(session)) {
+    const id = session.toLowerCase();
+    return {
+      kind: "interview",
+      id,
+      key: `interview:${id}`,
+      url: `/?interview=${encodeURIComponent(id)}`,
+    };
+  }
+  const separator = session.indexOf(":");
+  if (separator < 1) return null;
+  return {
+    kind: "legacy",
+    provider: session.slice(0, separator),
+    sessionId: session.slice(separator + 1),
+    key: session,
+    url: `/?session=${encodeURIComponent(session)}`,
+  };
+}
+
+function selectionMatchesSummary(selected: BoardSelection | null, session: SessionSummary): boolean {
+  if (!selected) return false;
+  if (selected.kind === "interview") return selected.id.toLowerCase() === session.id.toLowerCase();
+  return selected.provider === session.provider && selected.sessionId === session.provider_session_id;
 }
 
 function useConfirmation(): [boolean, () => void] {
@@ -112,21 +189,7 @@ function useConfirmation(): [boolean, () => void] {
   return [confirmed, confirm];
 }
 
-async function awaitDelivery(id: string): Promise<void> {
-  const deadline = Date.now() + 45_000;
-  for (;;) {
-    const { delivery } = await api<{ delivery: { status: string; failure_message: string | null } }>(
-      `deliveries/${id}`,
-    );
-    if (delivery.status === "submitted-to-terminal") return;
-    if (delivery.status === "failed")
-      throw new Error(delivery.failure_message ?? "The answer relay could not send the prompt.");
-    if (delivery.status === "expired" || Date.now() >= deadline)
-      throw new Error("The answer relay did not confirm the prompt in time. Answers remain on the board.");
-    await new Promise((resolve) => window.setTimeout(resolve, 1_000));
-  }
-}
-
+/** Start the clipboard write during the user gesture, including on Safari. */
 function copyText(text: string): Promise<void> {
   const copy = navigator.clipboard.writeText(text);
   return copy.catch(() => {
@@ -134,18 +197,16 @@ function copyText(text: string): Promise<void> {
   });
 }
 
-const PROVIDERS: Record<string, { name: string; icon: string }> = {
-  claude: { name: "Claude", icon: "/anthropic.svg" },
-  chatgpt: { name: "ChatGPT", icon: "/openai.svg" },
-  pi: { name: "Pi", icon: "/pi.svg" },
-};
+function sessionProvider(session: Pick<SessionSummary, "provider" | "display_provider">): string | null {
+  return session.display_provider ?? session.provider ?? null;
+}
 
-function ProviderTag({ provider }: { provider: string }) {
-  const known = PROVIDERS[provider];
+function ProviderTag({ provider }: { provider: string | null | undefined }) {
+  const display = resolveProviderDisplay(provider);
   return (
     <span className="provider-tag">
-      {known ? <img src={known.icon} alt="" /> : null}
-      {known?.name ?? provider}
+      <img src={display.icon} alt="" />
+      {display.name}
     </span>
   );
 }
@@ -173,14 +234,16 @@ function SessionIdBadge({ sessionId, onError }: { sessionId: string; onError: (m
   );
 }
 
-function ProviderIcon({ provider, labelled = false }: { provider: string; labelled?: boolean }) {
-  const known = PROVIDERS[provider];
-  if (!known) return labelled ? <span className="provider-tag">{provider}</span> : null;
-  return <img src={known.icon} alt={labelled ? known.name : ""} title={labelled ? known.name : undefined} />;
+/** A labelled icon stands alone for its provider; an unlabelled one decorates a title that already names it. */
+function ProviderIcon({ provider, labelled = false }: { provider: string | null | undefined; labelled?: boolean }) {
+  const display = resolveProviderDisplay(provider);
+  return <img src={display.icon} alt={labelled ? display.name : ""} title={labelled ? display.name : undefined} />;
 }
 
 function sessionTitle(session: SessionSummary): string {
-  return session.display_title || `${PROVIDERS[session.provider]?.name ?? session.provider} session`;
+  if (session.display_title) return session.display_title;
+  const display = resolveProviderDisplay(sessionProvider(session));
+  return display.id ? `${display.name} session` : "Grill interview";
 }
 
 function preferredSession(sessions: SessionSummary[]): SessionSummary | undefined {
@@ -202,7 +265,7 @@ function SessionRailSection({
 }: {
   title: string;
   sessions: SessionSummary[];
-  selected: string | null;
+  selected: BoardSelection | null;
   onChoose: (session: SessionSummary) => void;
   onFinish: (session: SessionSummary) => void;
   onRestore: (session: SessionSummary) => void;
@@ -216,11 +279,11 @@ function SessionRailSection({
       {sessions.map((session) => (
         <div
           key={session.id}
-          className={`session-row ${selected === `${session.provider}:${session.provider_session_id}` ? "is-selected" : ""} ${session.finished_at ? "is-finished" : ""}`}
+          className={`session-row ${selectionMatchesSummary(selected, session) ? "is-selected" : ""} ${session.finished_at ? "is-finished" : ""}`}
         >
           <button className="session-row__select" onClick={() => onChoose(session)}>
             <span className="session-row__title">
-              <ProviderIcon provider={session.provider} />
+              <ProviderIcon provider={sessionProvider(session)} />
               <b title={sessionTitle(session)}>{sessionTitle(session)}</b>
             </span>
             <span
@@ -241,6 +304,12 @@ function SessionRailSection({
               <span>
                 {session.answered_count}/{session.question_count} answered
               </span>
+              {(session.active_submission_version ?? 0) > 0 && (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <em>Submitted v{session.active_submission_version}</em>
+                </>
+              )}
             </span>
             {session.finished_at && (
               <span className="session-row__retention">Deletes in {daysUntilPurge(session)} days</span>
@@ -294,7 +363,7 @@ function CopyIcon({ size = 17 }: { size?: number }) {
 function GrillBoard() {
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [selected, setSelected] = useState<string | null>(requestedSession);
+  const [selected, setSelected] = useState<BoardSelection | null>(requestedSelection);
   const [detail, setDetail] = useState<SessionDetail | null>(null);
   const [rounds, setRounds] = useState<Round[]>([]);
   const [review, setReview] = useState<{
@@ -318,7 +387,8 @@ function GrillBoard() {
   const roundElements = useRef(new Map<string, HTMLDivElement>());
   const scrolledActiveRound = useRef<{ session: string; roundId: string | null } | null>(null);
   const writes = useRef({ pending: 0, generation: 0 });
-  const selection = useRef({ key: selected });
+  // Identity changes immediately on navigation, before an old request can publish its result.
+  const selection = useRef<{ target: BoardSelection | null }>({ target: selected });
   const loadingSelection = useRef<typeof selection.current | null>(null);
   const loadedSelection = useRef<typeof selection.current | null>(null);
   const sessionListRequest = useRef(0);
@@ -330,17 +400,17 @@ function GrillBoard() {
     setRailOpen(window.matchMedia("(min-width: 901px)").matches);
   }, []);
 
-  const selectSession = useCallback((key: string | null) => {
-    if (selection.current.key === key) return;
-    selection.current = { key };
-    setSelected(key);
+  const selectSession = useCallback((target: BoardSelection | null) => {
+    if (selection.current.target?.key === target?.key) return;
+    selection.current = { target };
+    setSelected(target);
     setDetail(null);
     setRounds([]);
     setDisplayedRoundId(null);
     setReview(null);
     setError("");
-    setSwitching(Boolean(key));
-    window.history.replaceState(null, "", key ? `/?session=${encodeURIComponent(key)}` : "/");
+    setSwitching(Boolean(target));
+    window.history.replaceState(null, "", target ? target.url : "/");
   }, []);
 
   const loadSessions = useCallback(async () => {
@@ -353,7 +423,7 @@ function GrillBoard() {
       setSessions(result.sessions);
       setError("");
       const first = preferredSession(result.sessions);
-      if (!selection.current.key && first) selectSession(`${first.provider}:${first.provider_session_id}`);
+      if (!selection.current.target && first) selectSession(selectionForSummary(first));
       return true;
     } catch (cause) {
       if (request !== sessionListRequest.current) return false;
@@ -365,17 +435,14 @@ function GrillBoard() {
 
   const loadSelected = useCallback(async () => {
     const current = selection.current;
-    const key = current.key;
-    if (!key || deleting.current.has(key)) return true;
+    const target = current.target;
+    if (!target || deleting.current.has(target.key)) return true;
     if (loadingSelection.current === current) return false;
     loadingSelection.current = current;
-    const isCurrent = () => selection.current === current && !deleting.current.has(key);
-    const separator = key.indexOf(":");
+    const isCurrent = () => selection.current === current && !deleting.current.has(target.key);
     try {
-      if (separator < 1) return false;
-      const next = await api<SessionDetail>(
-        `sessions/${encodeURIComponent(key.slice(0, separator))}/${encodeURIComponent(key.slice(separator + 1))}`,
-      );
+      const ref = target.kind === "interview" ? target.id : `${target.provider}:${target.sessionId}`;
+      const next = await api<SessionDetail>(`interviews/${encodeURIComponent(ref)}`);
       if (!isCurrent()) return false;
       const generation = writes.current.generation;
       const loaded: Round[] = [];
@@ -385,6 +452,7 @@ function GrillBoard() {
           loaded.push(cached);
           continue;
         }
+        // Authored content is immutable even while answers and submission state change.
         const { round } = await api<{ round: Round }>(`rounds/${summary.id}`, {
           headers: cached ? { "X-Grill-Content": "cached" } : {},
         });
@@ -429,8 +497,9 @@ function GrillBoard() {
         const next = await api<BoardRevision>("changes");
         if (!live || document.hidden) return;
         const previous = revision.current;
-        const changed = !previous || next.content !== previous.content || next.presence !== previous.presence;
-        if (changed || (selection.current.key && loadedSelection.current !== selection.current)) {
+        const changed = !previous || next.content !== previous.content;
+        // A failed navigation must retry even when the database has not changed.
+        if (changed || (selection.current.target && loadedSelection.current !== selection.current)) {
           const listed = !changed || (await loadSessions());
           if (!live || document.hidden) return;
           const loaded = listed && (await loadSelected());
@@ -472,7 +541,7 @@ function GrillBoard() {
     if (!scroller) return;
     const active = rounds.find((round) => round.status === "active") ?? rounds.at(-1);
     const previous = scrolledActiveRound.current;
-    if (previous?.session === selected && previous.roundId === (active?.id ?? null)) return;
+    if (previous?.session === selected.key && previous.roundId === (active?.id ?? null)) return;
     const target = activeRound.current;
     if (target) {
       const targetTop = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
@@ -481,7 +550,7 @@ function GrillBoard() {
       scroller.scrollTop = scroller.scrollHeight;
     }
     setDisplayedRoundId(active?.id ?? null);
-    scrolledActiveRound.current = { session: selected, roundId: active?.id ?? null };
+    scrolledActiveRound.current = { session: selected.key, roundId: active?.id ?? null };
   }, [rounds, selected]);
 
   useEffect(() => {
@@ -521,9 +590,8 @@ function GrillBoard() {
 
   const chooseSession = useCallback(
     (session: SessionSummary) => {
-      const key = `${session.provider}:${session.provider_session_id}`;
       if (!window.matchMedia("(min-width: 901px)").matches) setRailOpen(false);
-      selectSession(key);
+      selectSession(selectionForSummary(session));
     },
     [selectSession],
   );
@@ -587,13 +655,10 @@ function GrillBoard() {
 
   const setFinished = useCallback(
     async (session: SessionSummary, finished: boolean) => {
-      await api(
-        `sessions/${encodeURIComponent(session.provider)}/${encodeURIComponent(session.provider_session_id)}/${finished ? "finish" : "restore"}`,
-        {
-          method: "POST",
-          body: "{}",
-        },
-      );
+      await api(`interviews/${encodeURIComponent(session.id)}/${finished ? "finish" : "restore"}`, {
+        method: "POST",
+        body: "{}",
+      });
       await Promise.all([loadSessions(), loadSelected()]);
     },
     [loadSelected, loadSessions],
@@ -606,27 +671,26 @@ function GrillBoard() {
 
   const deleteSession = useCallback(
     async (session: SessionSummary) => {
-      const key = `${session.provider}:${session.provider_session_id}`;
-      deleting.current.add(key);
+      const targetSelection = selectionForSummary(session);
+      const deletingKeys = [targetSelection.key, `interview:${session.id}`];
+      for (const k of deletingKeys) deleting.current.add(k);
       try {
-        await api(
-          `sessions/${encodeURIComponent(session.provider)}/${encodeURIComponent(session.provider_session_id)}`,
-          {
-            method: "DELETE",
-          },
-        );
+        await api(`interviews/${encodeURIComponent(session.id)}`, {
+          method: "DELETE",
+        });
+        // A list fetched before the delete must not restore the deleted session afterward.
         sessionListRequest.current += 1;
         const remaining = sessionList.current.filter((item) => item.id !== session.id);
         sessionList.current = remaining;
         setSessions(remaining);
         cache.current.clear();
         setError("");
-        if (selection.current.key === key) {
+        if (selectionMatchesSummary(selection.current.target, session)) {
           const next = preferredSession(remaining);
-          selectSession(next ? `${next.provider}:${next.provider_session_id}` : null);
+          selectSession(next ? selectionForSummary(next) : null);
         }
       } finally {
-        deleting.current.delete(key);
+        for (const k of deletingKeys) deleting.current.delete(k);
       }
     },
     [selectSession],
@@ -694,7 +758,6 @@ function GrillBoard() {
       />
     );
 
-  const online = Boolean(detail?.aboard);
   const saveState = [...saveStates.values()].includes("saving") ? "saving" : saveStates.size ? "saved" : null;
   const reviewed = review && rounds.find((item) => item.id === review.roundId);
   const activeSessions = sessions.filter((session) => !session.finished_at);
@@ -776,25 +839,10 @@ function GrillBoard() {
             )}
             {detail && !switching && (
               <SessionIdBadge
-                key={detail.session.provider_session_id}
-                sessionId={detail.session.provider_session_id}
+                key={detail.session.provider_session_id ?? detail.session.id}
+                sessionId={detail.session.provider_session_id ?? detail.session.id}
                 onError={setError}
               />
-            )}
-            {detail && (
-              <span
-                className={`aboard-badge ${online ? "is-online" : ""}`}
-                role="status"
-                title={
-                  online
-                    ? `Aboard online in ${detail.aboard?.workspace_path ?? detail.aboard?.workspace_name ?? "an unknown project"}`
-                    : "Aboard offline"
-                }
-              >
-                <span className="aboard-badge__dot" aria-hidden="true" />
-                Aboard
-                <span className="visually-hidden">{online ? "online" : "offline"}</span>
-              </span>
             )}
             <div className="save-badge" role="status">
               {saveState && (
@@ -892,9 +940,27 @@ function GrillBoard() {
                       prompt={review.prompt}
                       snapshotId={review.snapshotId}
                       diagramRevisions={review.diagramRevisions}
-                      aboardReady={online}
                       onClose={closeReview}
-                      onReload={() => reloadRound(reviewed.id)}
+                      onRefresh={async () => {
+                        const result = await api<{
+                          snapshot_id: string;
+                          prompt: string;
+                          diagram_revisions: Record<string, string>;
+                        }>(`rounds/${reviewed.id}/prompt-preview`, {
+                          method: "POST",
+                          body: "{}",
+                        });
+                        setReview({
+                          roundId: reviewed.id,
+                          snapshotId: result.snapshot_id,
+                          prompt: result.prompt,
+                          diagramRevisions: result.diagram_revisions ?? {},
+                        });
+                        await reloadRound(reviewed.id);
+                      }}
+                      onReload={async () => {
+                        await Promise.all([reloadRound(reviewed.id), loadSessions()]);
+                      }}
                     />
                   )}
                 </>
@@ -1010,7 +1076,7 @@ function DeleteSessionModal({
         <div>
           <dt>Provider</dt>
           <dd>
-            <ProviderTag provider={session.provider} />
+            <ProviderTag provider={sessionProvider(session)} />
           </dd>
         </div>
         <div>
@@ -1252,7 +1318,8 @@ function Questionnaire({
 
   const answerFor = (id: string) => round.answers.find((answer) => answer.question_id === id);
   const answeredCount = round.answers.filter((answer) => answer.state === "queued").length;
-  const canReview = !readOnly || answeredCount > 0;
+  // An active round's newest edit may still be saving, so its review stays available and saves first.
+  const canReview = !readOnly || answeredCount > 0 || (round.latest_submission_version ?? 0) > 0;
 
   const registerFlush = useCallback((id: string, flush: () => Promise<boolean>) => {
     flushers.current.set(id, flush);
@@ -1592,7 +1659,18 @@ function QuestionCard({
       <div className="question__pad">
         <div className="question__top">
           <div className="qid-slot">{hidden ? null : map}</div>
-          <span className="round-label">Round {round.number}</span>
+          <div className="question__meta">
+            {(round.latest_submission_version ?? 0) > 0 && (
+              <span
+                className="round-submitted-badge"
+                role="status"
+                title={`Answers saved on board (version ${round.latest_submission_version}).`}
+              >
+                <Check size={12} aria-hidden="true" /> Submitted v{round.latest_submission_version}
+              </span>
+            )}
+            <span className="round-label">Round {round.number}</span>
+          </div>
         </div>
         <h2>{question.question}</h2>
         {!isNotes && (
@@ -1849,8 +1927,8 @@ function PromptModal({
   round,
   session,
   prompt,
-  aboardReady,
   onClose,
+  onRefresh,
   onReload,
 }: {
   snapshotId: string;
@@ -1858,77 +1936,129 @@ function PromptModal({
   round: Round;
   session: SessionSummary;
   prompt: string;
-  aboardReady: boolean;
   onClose: () => void;
+  onRefresh: () => Promise<void>;
   onReload: () => Promise<void>;
 }) {
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<"" | "copy" | "submit" | "refresh">("");
   const [copied, confirmCopy] = useConfirmation();
-  const [sent, confirmSend] = useConfirmation();
-  const [confirmingResend, setConfirmingResend] = useState(false);
-  const [message, setMessage] = useState("");
+  const [justSubmitted, confirmSubmit] = useConfirmation();
+  const [confirmingResubmit, setConfirmingResubmit] = useState(false);
+  const [errorState, setErrorState] = useState<{ kind: "stale" | "transient" | "readonly"; message: string } | null>(
+    null,
+  );
+  const [submittedVersion, setSubmittedVersion] = useState<number>(round.latest_submission_version ?? 0);
+  // One intent key per reviewed submission attempt: transient retries reuse it so no extra versions are created.
+  const intentKey = useRef<string>(crypto.randomUUID());
+  const submitLock = useRef(false);
   const shortcuts = useShortcuts();
   const readOnly = round.status !== "active";
-  const alreadySent = round.prompt_snapshots.some((item) =>
-    item.grill_deliveries.some((delivery) => delivery.status === "submitted-to-terminal"),
-  );
 
-  const snapshot = useCallback(
-    async (reason: "copy" | "aboard") => {
-      setBusy(reason);
-      setMessage("");
-      const record = () =>
-        api<{ snapshot: { id: string; prompt: string } }>(`rounds/${round.id}/prompt-snapshots`, {
+  useEffect(() => {
+    const serverVersion = round.latest_submission_version ?? 0;
+    if (serverVersion > submittedVersion) setSubmittedVersion(serverVersion);
+  }, [round.latest_submission_version, submittedVersion]);
+
+  const alreadySubmitted = submittedVersion > 0;
+
+  const copyPrompt = useCallback(async () => {
+    setBusy("copy");
+    setErrorState(null);
+    const recordCopySnapshot = () =>
+      api<{ snapshot: { id: string; prompt: string } }>(`rounds/${round.id}/prompt-snapshots`, {
+        method: "POST",
+        body: JSON.stringify({
+          reason: "copy",
+          snapshot_id: snapshotId,
+          expected_prompt: prompt,
+          expected_diagram_revisions: diagramRevisions,
+        }),
+      }).then((result) => result.snapshot);
+    try {
+      const recorded = readOnly ? Promise.resolve({ prompt }) : recordCopySnapshot();
+      // Start clipboard permission within the gesture; Safari awaits the snapshot Blob.
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            "text/plain": recorded.then((value) => new Blob([value.prompt], { type: "text/plain" })),
+          }),
+        ]);
+      } else {
+        await recorded;
+        await copyText(prompt);
+      }
+      confirmCopy();
+    } catch (cause) {
+      const code = cause instanceof ApiError ? cause.code : "";
+      if (code === "stale_prompt" || code === "stale_diagrams" || code === "diagram_export_required") {
+        setErrorState({ kind: "stale", message: (cause as Error).message });
+      } else {
+        setErrorState({ kind: "transient", message: (cause as Error).message });
+      }
+    } finally {
+      setBusy("");
+    }
+  }, [confirmCopy, diagramRevisions, prompt, readOnly, round.id, snapshotId]);
+
+  const refreshReview = useCallback(async () => {
+    setBusy("refresh");
+    setErrorState(null);
+    try {
+      await onRefresh();
+      intentKey.current = crypto.randomUUID();
+    } catch (cause) {
+      setErrorState({ kind: "transient", message: (cause as Error).message });
+    } finally {
+      setBusy("");
+    }
+  }, [onRefresh]);
+
+  const submitAnswers = useCallback(async () => {
+    if (submitLock.current) return;
+    submitLock.current = true;
+    setBusy("submit");
+    setErrorState(null);
+    try {
+      const result = await api<{ submission: { id: string; version: number }; created: boolean }>(
+        `rounds/${round.id}/submissions`,
+        {
           method: "POST",
+          headers: { "Idempotency-Key": intentKey.current },
           body: JSON.stringify({
-            reason,
-            snapshot_id: snapshotId,
             expected_prompt: prompt,
             expected_diagram_revisions: diagramRevisions,
           }),
-        }).then((result) => result.snapshot);
-      if (reason === "copy") {
-        try {
-          const recorded = readOnly ? Promise.resolve({ prompt }) : record();
-          if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-            await navigator.clipboard.write([
-              new ClipboardItem({
-                "text/plain": recorded.then((value) => new Blob([value.prompt], { type: "text/plain" })),
-              }),
-            ]);
-          } else {
-            await recorded;
-            await copyText(prompt);
-          }
-          confirmCopy();
-        } catch (cause) {
-          setMessage((cause as Error).message);
-        } finally {
-          setBusy("");
-        }
-        return;
-      }
-      try {
-        const recorded = await record();
-        const { delivery } = await api<{ delivery: { id: string } }>(`prompt-snapshots/${recorded.id}/deliveries`, {
-          method: "POST",
-          body: JSON.stringify({ delivery_id: crypto.randomUUID() }),
+        },
+      );
+      setSubmittedVersion(result.submission.version);
+      intentKey.current = crypto.randomUUID();
+      confirmSubmit();
+      // The submission is already durable on the board; ignore transient reload blips so polling reconciles.
+      await onReload().catch(() => undefined);
+    } catch (cause) {
+      const code = cause instanceof ApiError ? cause.code : "";
+      if (code === "stale_prompt" || code === "stale_diagrams" || code === "diagram_export_required") {
+        setErrorState({ kind: "stale", message: (cause as Error).message });
+      } else if (code === "stale_round") {
+        setErrorState({ kind: "readonly", message: (cause as Error).message });
+        void onReload();
+      } else {
+        // Keep intentKey.current intact on transient/network failures so retrying cannot create extra versions.
+        setErrorState({
+          kind: "transient",
+          message: cause instanceof Error && cause.message ? cause.message : "Could not save submission. Retry.",
         });
-        await awaitDelivery(delivery.id);
-        confirmSend();
-        await onReload();
-      } catch (cause) {
-        setMessage((cause as Error).message);
-      } finally {
-        setBusy("");
       }
-    },
-    [confirmCopy, confirmSend, onReload, prompt, readOnly, round.id, diagramRevisions, snapshotId],
-  );
+    } finally {
+      submitLock.current = false;
+      setBusy("");
+    }
+  }, [confirmSubmit, diagramRevisions, onReload, prompt, round.id]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (ignoresShortcuts(event) || confirmingResend) return;
+      // This listener registers before the warning's, so it must stand down or Escape would close both.
+      if (ignoresShortcuts(event) || confirmingResubmit) return;
       if (matchesShortcut(event, "closeOverlay")) {
         event.preventDefault();
         onClose();
@@ -1936,13 +2066,13 @@ function PromptModal({
       }
       if (shortcuts.enabled && matchesShortcut(event, "copyPrompt") && prompt && !busy) {
         event.preventDefault();
-        void snapshot("copy");
+        void copyPrompt();
         return;
       }
     };
     window.addEventListener("keydown", handleShortcut, true);
     return () => window.removeEventListener("keydown", handleShortcut, true);
-  }, [aboardReady, busy, confirmingResend, onClose, prompt, readOnly, shortcuts.enabled, snapshot]);
+  }, [busy, confirmingResubmit, copyPrompt, onClose, prompt, shortcuts.enabled]);
 
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-label="Prompt review">
@@ -1950,16 +2080,16 @@ function PromptModal({
         type="button"
         className="modal__scrim"
         aria-label="Back to questions"
-        inert={confirmingResend ? true : undefined}
+        inert={confirmingResubmit ? true : undefined}
         onClick={onClose}
       />
-      <div className="modal__card" inert={confirmingResend ? true : undefined}>
+      <div className="modal__card" inert={confirmingResubmit ? true : undefined}>
         <div className="modal__top">
           <button type="button" className="icon-button" aria-label="Back to questions" onClick={onClose}>
             <ChevronLeft size={17} />
           </button>
           <span className="modal__label">
-            <ProviderIcon provider={session.provider} labelled />
+            <ProviderIcon provider={sessionProvider(session)} labelled />
             <span className="modal__title" title={session.display_title ?? undefined}>
               {session.display_title || "Grill review"}
             </span>
@@ -1975,7 +2105,7 @@ function PromptModal({
             aria-keyshortcuts={shortcuts.aria("copyPrompt")}
             disabled={!prompt || Boolean(busy)}
             title={shortcuts.title(copied ? "Prompt copied" : "Copy prompt", "copyPrompt")}
-            onClick={() => void snapshot("copy")}
+            onClick={() => void copyPrompt()}
           >
             {busy === "copy" ? (
               <LoaderCircle className="spin" size={16} />
@@ -1988,51 +2118,71 @@ function PromptModal({
         </div>
         <pre>{prompt || "Nothing is answered yet."}</pre>
         <div className="modal__foot">
-          {message && (
-            <span className="modal__message" role="alert">
-              {message}
+          {errorState ? (
+            <span className={`modal__message ${errorState.kind === "stale" ? "is-stale" : ""}`} role="alert">
+              {errorState.message}
             </span>
-          )}
-          <button
-            type="button"
-            className="submit modal__send"
-            disabled={!prompt || readOnly || !aboardReady || Boolean(busy)}
-            title={
-              readOnly
-                ? "Historical rounds cannot be sent"
-                : sent
-                  ? "Prompt sent"
-                  : aboardReady
-                    ? session.provider === "pi"
-                      ? "Send to Pi"
-                      : "Send via Aboard"
-                    : "The answer relay is not connected to this session"
-            }
-            onClick={() => (alreadySent ? setConfirmingResend(true) : void snapshot("aboard"))}
-          >
-            {busy === "aboard" ? (
-              <LoaderCircle className="spin" size={14} />
-            ) : sent ? (
-              <Check size={14} />
-            ) : (
-              <Send size={14} />
-            )}{" "}
-            {session.provider === "pi" ? "Send to Pi" : "Send via Aboard"}
-          </button>
+          ) : alreadySubmitted ? (
+            <span className="modal__status" role="status">
+              <Check size={14} aria-hidden="true" />
+              Saved on board (v{submittedVersion})
+            </span>
+          ) : null}
+          <div className="modal__actions">
+            {errorState?.kind === "stale" && (
+              <button
+                type="button"
+                className="submit is-ghost modal__send"
+                disabled={Boolean(busy)}
+                onClick={() => void refreshReview()}
+              >
+                {busy === "refresh" ? <LoaderCircle className="spin" size={14} /> : <RefreshCw size={14} />} Refresh
+                review
+              </button>
+            )}
+            <button
+              type="button"
+              className="submit modal__send"
+              disabled={!prompt || readOnly || Boolean(busy) || errorState?.kind === "stale"}
+              title={
+                readOnly
+                  ? "Historical rounds are read-only"
+                  : errorState?.kind === "stale"
+                    ? "Refresh review before submitting"
+                    : alreadySubmitted
+                      ? "Submit revised answers to the board"
+                      : "Save reviewed answers on the board"
+              }
+              onClick={() => (alreadySubmitted ? setConfirmingResubmit(true) : void submitAnswers())}
+            >
+              {busy === "submit" ? (
+                <LoaderCircle className="spin" size={14} />
+              ) : justSubmitted ? (
+                <Check size={14} />
+              ) : (
+                <Send size={14} />
+              )}{" "}
+              {alreadySubmitted ? "Resubmit answers" : "Submit answers"}
+            </button>
+          </div>
         </div>
       </div>
-      {confirmingResend && (
+      {confirmingResubmit && (
         <ConfirmModal
-          title="Re-send for this round?"
-          cancelLabel="Cancel re-send"
+          title="Resubmit answers for this round?"
+          cancelLabel="Cancel resubmission"
+          confirmLabel="Submit revision"
           tone="neutral"
-          onCancel={() => setConfirmingResend(false)}
+          onCancel={() => setConfirmingResubmit(false)}
           onConfirm={async () => {
-            setConfirmingResend(false);
-            void snapshot("aboard");
+            setConfirmingResubmit(false);
+            await submitAnswers();
           }}
         >
-          <p className="delete-modal__note">This round&apos;s prompt was already sent to the session.</p>
+          <p className="delete-modal__note">
+            Round {round.number} already has submitted answers (v{submittedVersion}) saved on the board. Resubmitting
+            saves a new version (v{submittedVersion + 1}) while preserving earlier versions.
+          </p>
         </ConfirmModal>
       )}
     </div>

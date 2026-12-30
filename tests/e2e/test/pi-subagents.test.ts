@@ -32,7 +32,7 @@ for (const [route, pinnedRuntimes] of [["auto", false], ["auto", true], ["intera
     assert.equal(result.childThinkingLevel, "medium");
     assert.equal(result.childSessionSaved, true);
     assert.equal(result.requestFilesRemaining, 0);
-    assert.equal(result.inferenceRequests, 6);
+    assert.equal(result.inferenceRequests, 8);
     assert.equal(result.unexpectedRequests, 0);
     if (route === "interactive") assert.equal(result.previousReplyInferenceRequests, 0);
   });

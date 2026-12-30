@@ -10,23 +10,31 @@ const database = createClient(local.API_URL, local.SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-test("large rounds and snapshot history do not grow idle polling, summaries or cached updates", async ({ request }) => {
-  const session = `egress-${randomUUID()}`;
-  const instance = randomUUID();
+test("large rounds and submission history do not grow idle polling, summaries or cached updates", async ({
+  request,
+}) => {
   const headers = { Authorization: "Bearer 1234" };
+  let interviewId = "";
   const changes = async () => {
     const response = await request.get("/api/v1/changes", { headers });
     expect(response.ok(), await response.text()).toBeTruthy();
-    return response.json();
+    return response.json() as Promise<{ content: string; presence?: unknown }>;
   };
   const initial = await changes();
+  expect(initial.presence).toBeUndefined();
   try {
+    const created = await request.post("/api/v1/interviews", {
+      headers,
+      data: { title: "Egress acceptance", provider: "chatgpt" },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    interviewId = (await created.json()).interview.id;
+
     const key = randomUUID();
-    const prepared = await request.post("/api/v1/publications/prepare", {
+    const prepared = await request.post(`/api/v1/interviews/${interviewId}/publications/prepare`, {
       headers: { ...headers, "Idempotency-Key": key },
       data: {
         provider: "chatgpt",
-        session_id: session,
         schema_version: 1,
         payload: {
           questions: [
@@ -47,7 +55,7 @@ test("large rounds and snapshot history do not grow idle polling, summaries or c
       data: {},
     });
     expect(committed.ok(), await committed.text()).toBeTruthy();
-    const roundId = (await committed.json()).round_id;
+    const roundId = (await committed.json()).round_id as string;
     const published = await changes();
     expect(published.content).not.toBe(initial.content);
 
@@ -82,95 +90,60 @@ test("large rounds and snapshot history do not grow idle polling, summaries or c
     const cachedRound = (await cached.json()).round;
     expect(cachedRound.payload).toBeUndefined();
     expect(cachedRound.answers).toHaveLength(2);
-    expect(cachedRound.prompt_snapshots).toEqual([]);
+    expect(cachedRound.latest_submission_version).toBe(0);
 
-    const snapshot = await database
-      .from("grill_prompt_snapshots")
-      .select("id")
-      .eq("round_id", roundId)
-      .limit(1)
-      .single();
-    expect(snapshot.error).toBeNull();
-    const delivered = await database.from("grill_deliveries").insert({
-      prompt_snapshot_id: snapshot.data!.id,
-      provider: "chatgpt",
-      provider_session_id: session,
-      status: "submitted-to-terminal",
+    const preview = await (
+      await request.post(`/api/v1/rounds/${roundId}/prompt-preview`, { headers, data: {} })
+    ).json();
+    const submitted = await request.post(`/api/v1/rounds/${roundId}/submissions`, {
+      headers: { ...headers, "Idempotency-Key": randomUUID() },
+      data: { expected_prompt: preview.prompt, expected_diagram_revisions: preview.diagram_revisions },
     });
-    expect(delivered.error).toBeNull();
+    expect(submitted.status()).toBe(201);
     const sent = await request.get(`/api/v1/rounds/${roundId}`, {
       headers: { ...headers, "X-Grill-Content": "cached" },
     });
     expect((await sent.body()).byteLength).toBeLessThan(1_200);
-    expect((await sent.json()).round.prompt_snapshots).toHaveLength(1);
+    expect((await sent.json()).round.latest_submission_version).toBe(1);
 
-    const summary = await database
-      .from("grill_session_summaries")
-      .select("*")
-      .eq("provider_session_id", session)
-      .single();
+    const status = await request.get(`/api/v1/rounds/${roundId}/status`, { headers });
+    expect(status.ok()).toBeTruthy();
+    expect((await status.body()).byteLength).toBeLessThan(512);
+
+    // Measure the database response itself, not just the smaller Vercel API result.
+    const summary = await database.from("grill_session_summaries").select("*").eq("id", interviewId).single();
     expect(summary.error).toBeNull();
     expect(Buffer.byteLength(JSON.stringify(summary.data))).toBeLessThan(800);
     expect(summary.data.question_count).toBe(1);
     expect(summary.data.answered_count).toBe(1);
     const list = await request.get("/api/v1/sessions", { headers }).then((response) => response.json());
-    expect(
-      list.sessions.find((item: { provider_session_id: string }) => item.provider_session_id === session)
-        .answered_count,
-    ).toBe(1);
+    expect(list.sessions.find((item: { id: string }) => item.id === interviewId).answered_count).toBe(1);
 
-    const beforeHeartbeat = await changes();
-    const heartbeat = {
-      instance_id: instance,
-      sessions: [{ provider: "chatgpt", session_id: session }],
-      acknowledgements: [],
-    };
-    const sync = () => request.post("/api/v1/aboard/sync", { headers, data: heartbeat });
-    expect((await sync()).ok()).toBeTruthy();
-    const online = await changes();
-    expect(online.content).toBe(beforeHeartbeat.content);
-    expect(online.presence).not.toBe(beforeHeartbeat.presence);
-    expect((await sync()).ok()).toBeTruthy();
-    expect(await changes()).toEqual(online);
-
-    let idleWireBytes = 0;
-    for (const [path, body] of [
-      ["grill_board_changes", {}],
-      ["grill_sync", { target_input: heartbeat, target_native_pi: false }],
-    ] as const) {
-      const response = await fetch(`${local.API_URL}/rest/v1/rpc/${path}`, {
-        method: "POST",
-        headers: {
-          apikey: local.SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${local.SERVICE_ROLE_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      });
-      expect(response.ok).toBeTruthy();
-      const bytes = Buffer.byteLength(await response.text());
-      expect(bytes).toBeLessThan(128);
-      idleWireBytes +=
-        bytes + Buffer.byteLength([...response.headers].map(([name, value]) => `${name}: ${value}\r\n`).join("")) + 32;
-    }
+    // Measure constant-size idle polling response without any relay heartbeats.
+    const response = await fetch(`${local.API_URL}/rest/v1/rpc/grill_board_changes`, {
+      method: "POST",
+      headers: {
+        apikey: local.SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${local.SERVICE_ROLE_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    });
+    expect(response.ok).toBeTruthy();
+    const bytes = Buffer.byteLength(await response.text());
+    expect(bytes).toBeLessThan(64);
+    const idleWireBytes =
+      bytes + Buffer.byteLength([...response.headers].map(([name, value]) => `${name}: ${value}\r\n`).join("")) + 32;
     const monthlyIdleBytes = idleWireBytes * ((30 * 24 * 60 * 60) / 2);
     expect(monthlyIdleBytes).toBeLessThan(2_000_000_000);
     console.log(
-      `Continuous board + relay: ${(monthlyIdleBytes / 1e9).toFixed(2)} GB/month of local HTTP responses including headers`,
+      `Continuous board poll: ${(monthlyIdleBytes / 1e9).toFixed(2)} GB/month of local HTTP responses including headers`,
     );
 
-    const offline = await database
-      .from("grill_aboard_presence")
-      .update({ last_heartbeat_at: new Date(Date.now() - 60_000).toISOString() })
-      .eq("instance_id", instance);
-    expect(offline.error).toBeNull();
-    const expiredPresence = await changes();
-    expect(expiredPresence.content).toBe(online.content);
-    expect(expiredPresence.presence).not.toBe(online.presence);
-    expect((await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers })).ok()).toBeTruthy();
-    expect((await changes()).content).not.toBe(expiredPresence.content);
+    const beforeDelete = await changes();
+    expect((await request.delete(`/api/v1/interviews/${interviewId}`, { headers })).ok()).toBeTruthy();
+    expect((await changes()).content).not.toBe(beforeDelete.content);
   } finally {
-    await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers });
-    await database.from("grill_aboard_presence").delete().eq("instance_id", instance);
+    if (interviewId) await request.delete(`/api/v1/interviews/${interviewId}`, { headers });
   }
 });

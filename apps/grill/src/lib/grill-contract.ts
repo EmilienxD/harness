@@ -4,7 +4,6 @@ import { localAssetReferences } from "./grill-media.ts";
 
 export const SCHEMA_VERSION = 1 as const;
 export const NOTES_ID = "Notes";
-export const PROVIDERS = ["claude", "chatgpt", "pi"] as const;
 export const MEDIA_TYPES = [
   "image/png",
   "image/jpeg",
@@ -73,40 +72,80 @@ export const assetManifestSchema = z
     }
   });
 
-export const publicationSchema = z
+function validateRoundAssets(
+  publication: {
+    payload: z.infer<typeof roundPayloadSchema>;
+    assets: Array<z.infer<typeof assetManifestSchema>>;
+  },
+  context: z.RefinementCtx,
+) {
+  if (publication.assets.reduce((total, asset) => total + asset.byte_size, 0) > MAX_ROUND_BYTES) {
+    context.addIssue({ code: "custom", message: "Round assets exceed 50 MiB" });
+  }
+  if (new Set(publication.assets.map((asset) => asset.reference)).size !== publication.assets.length) {
+    context.addIssue({ code: "custom", message: "Asset references must be unique" });
+  }
+  const uploaded = new Set(publication.assets.map((asset) => asset.reference));
+  for (const [index, question] of publication.payload.questions.entries()) {
+    for (const reference of localAssetReferences(question.explanation_html)) {
+      if (!uploaded.has(reference))
+        context.addIssue({
+          code: "custom",
+          path: ["payload", "questions", index, "explanation_html"],
+          message: `Missing asset manifest entry for ${reference}`,
+        });
+    }
+  }
+}
+
+export const optionalProviderSchema = z
+  .string()
+  .trim()
+  .max(100)
+  .transform((value) => (value.length ? value : null))
+  .nullable()
+  .optional();
+
+export const projectMetadataSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  path: z.string().trim().min(1).max(2_000).optional(),
+});
+
+export const createInterviewSchema = z.object({
+  title: z.string().trim().max(200).optional().default(""),
+  project: projectMetadataSchema.optional(),
+  provider: optionalProviderSchema,
+});
+
+export const portablePublicationSchema = z
   .object({
-    provider: z.enum(PROVIDERS),
-    session_id: z.string().min(1).max(512),
-    title: z.string().max(200).optional().default(""),
-    project: z
-      .object({
-        name: z.string().trim().min(1).max(200),
-        path: z.string().trim().min(1).max(2_000),
-      })
-      .optional(),
+    title: z.string().trim().max(200).optional().default(""),
+    provider: optionalProviderSchema,
+    project: projectMetadataSchema.optional(),
+    expected_round_id: z.string().uuid().nullable().optional().default(null),
+    expected_submission_version: z.number().int().positive().nullable().optional().default(null),
     schema_version: z.literal(SCHEMA_VERSION),
     payload: roundPayloadSchema,
     assets: z.array(assetManifestSchema).max(MAX_ASSETS).default([]),
   })
   .superRefine((publication, context) => {
-    if (publication.assets.reduce((total, asset) => total + asset.byte_size, 0) > MAX_ROUND_BYTES) {
-      context.addIssue({ code: "custom", message: "Round assets exceed 50 MiB" });
-    }
-    if (new Set(publication.assets.map((asset) => asset.reference)).size !== publication.assets.length) {
-      context.addIssue({ code: "custom", message: "Asset references must be unique" });
-    }
-    const uploaded = new Set(publication.assets.map((asset) => asset.reference));
-    for (const [index, question] of publication.payload.questions.entries()) {
-      for (const reference of localAssetReferences(question.explanation_html)) {
-        if (!uploaded.has(reference))
-          context.addIssue({
-            code: "custom",
-            path: ["payload", "questions", index, "explanation_html"],
-            message: `Missing asset manifest entry for ${reference}`,
-          });
-      }
+    validateRoundAssets(publication, context);
+    const hasRound = publication.expected_round_id !== null;
+    const hasVersion = publication.expected_submission_version !== null;
+    if (hasRound !== hasVersion) {
+      context.addIssue({
+        code: "custom",
+        path: ["expected_submission_version"],
+        message: "expected_round_id and expected_submission_version must both be null (round 1) or both be provided",
+      });
     }
   });
+
+export const submitRoundSchema = z.object({
+  expected_prompt: z.string().min(1).max(100_000),
+  expected_diagram_revisions: z.record(z.string()).optional().default({}),
+  submission_key: z.string().trim().min(1).max(200).optional(),
+});
 
 export type RoundPayload = z.infer<typeof roundPayloadSchema>;
 export type GrillQuestion = z.infer<typeof questionSchema>;
@@ -115,6 +154,33 @@ export type AnswerDraft = {
   selected_option: string | null;
   note: string | null;
   state: "draft" | "queued";
+};
+
+export type SubmissionDiagramImage = {
+  asset_id: string;
+  question_id: string;
+  diagram_id: string;
+  scene_revision: string;
+  sha256: string;
+  byte_size: number;
+  media_type: string;
+  reference: string;
+  reference_start?: number;
+  reference_end?: number;
+  summary?: string;
+};
+
+export type SubmittedAnswerEntry = {
+  question_id: string;
+  selected_option: string | null;
+  selected_label: string | null;
+  note: string | null;
+  diagram_feedback: Array<{
+    diagram_id: string;
+    summary: string;
+    scene_revision: string;
+    asset_id: string;
+  }>;
 };
 
 export function compilePrompt(
@@ -139,5 +205,6 @@ export function compilePrompt(
   }
   const notes = queued.get(NOTES_ID)?.note?.trim();
   if (notes) sections.push(`Additional Notes: ${notes}`);
+  // Flatten before review and submission so copy and board submissions share the same single line.
   return sections.map((section) => section.replace(/\s*[\r\n\u0085\u2028\u2029]+\s*/gu, " ")).join(" | ");
 }

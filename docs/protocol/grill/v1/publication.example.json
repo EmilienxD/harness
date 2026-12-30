@@ -1,8 +1,20 @@
 {
-  "prepare_request": {
-    "provider": "claude",
-    "session_id": "provider-session-id",
+  "create_interview_request": {
     "title": "harness",
+    "provider": "claude"
+  },
+  "create_interview_response": {
+    "interview": {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "title": "harness",
+      "provider": "claude",
+      "url": "https://grill.example.test/?interview=00000000-0000-4000-8000-000000000010"
+    },
+    "url": "https://grill.example.test/?interview=00000000-0000-4000-8000-000000000010"
+  },
+  "prepare_request": {
+    "title": "harness",
+    "provider": "claude",
     "schema_version": 1,
     "payload": {
       "questions": [{
@@ -21,19 +33,23 @@
     }]
   },
   "prepare_response": {
-    "publication": { "id": "00000000-0000-4000-8000-000000000001", "status": "uploading" },
+    "publication": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "interview_id": "00000000-0000-4000-8000-000000000010",
+      "status": "uploading"
+    },
     "upload_targets": [{
       "reference": "assets/round-001/flow.png",
-      "path": "session-hash/publication-id/content-digest",
+      "path": "interview-hash/publication-id/content-digest",
       "token": "time-limited-upload-token",
       "signed_url": "https://project.supabase.co/storage/v1/object/upload/sign/grill-assets/object?token=redacted"
     }]
   },
   "commit_response": {
+    "interview_id": "00000000-0000-4000-8000-000000000010",
     "provider": "claude",
-    "session_id": "provider-session-id",
     "round_id": "00000000-0000-4000-8000-000000000002",
     "round_number": 1,
-    "url": "https://grill.example.test/?session=claude%3Aprovider-session-id"
+    "url": "https://grill.example.test/?interview=00000000-0000-4000-8000-000000000010"
   }
 }

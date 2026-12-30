@@ -8,7 +8,7 @@ test("feedback waits for review and reset restores the original native and fallb
 }) => {
   test.setTimeout(120_000);
   const headers = { Authorization: "Bearer 1234" };
-  const session = `diagram-reset-${randomUUID()}`;
+  let interviewId = "";
   const key = randomUUID();
   const figure = (id: string, source: string) =>
     `<figure data-grill-diagram="${id}"><pre class="mermaid">${source}</pre><figcaption>${id}</figcaption></figure>`;
@@ -17,11 +17,16 @@ test("feedback waits for review and reset restores the original native and fallb
     if (req.url().endsWith("/prompt-preview")) previews++;
   });
   try {
-    const prepared = await request.post("/api/v1/publications/prepare", {
+    const created = await request.post("/api/v1/interviews", {
+      headers,
+      data: { title: "Review and reset diagrams", provider: "chatgpt" },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    interviewId = (await created.json()).interview.id;
+    const prepared = await request.post(`/api/v1/interviews/${interviewId}/publications/prepare`, {
       headers: { ...headers, "Idempotency-Key": key },
       data: {
         provider: "chatgpt",
-        session_id: session,
         title: "Review and reset diagrams",
         schema_version: 1,
         payload: {
@@ -52,7 +57,7 @@ test("feedback waits for review and reset restores the original native and fallb
     const drawing = async (id: string) => (await scenes()).find((row: { diagram_id: string }) => row.diagram_id === id);
     await request.post("/api/v1/access", { data: { code: "1234" } });
     await page.context().addCookies((await request.storageState()).cookies);
-    await page.goto(`/?session=${encodeURIComponent(`chatgpt:${session}`)}`);
+    await page.goto(`/?interview=${encodeURIComponent(interviewId)}`);
     const card = page.locator("article.question:visible");
     const flow = card.locator('[data-diagram-editor="flow"]');
     const fallback = card.locator('[data-diagram-editor="fallback"]');
@@ -164,6 +169,6 @@ test("feedback waits for review and reset restores the original native and fallb
     const { snapshot_id: resetSnapshot } = await (await resetPreview).json();
     expect((await request.get(`/api/v1/prompt-snapshots/${resetSnapshot}`, { headers })).status()).toBe(404);
   } finally {
-    await request.delete(`/api/v1/sessions/chatgpt/${session}`, { headers });
+    if (interviewId) await request.delete(`/api/v1/interviews/${interviewId}`, { headers });
   }
 });

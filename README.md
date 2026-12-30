@@ -50,7 +50,7 @@ uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall commit
 Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` explicitly for Pi-supported packages. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
 
 Pi-compatible shared packages are `tdd`, `resolving-merge-conflicts`,
-`setup-git-worktree-maker`, `audit`, `grill-me`, `breakdown-help-wanted-issue`,
+`setup-git-worktree-maker`, `audit`, `grill-me`, `grill-me-in-cloud`, `breakdown-help-wanted-issue`,
 `read-all-adrs`, `writing-adrs`, `writing-for-agents`, `zoom-out`, `prototype`,
 `lavish`, `handoff`, `handoff-grilling`, `todo-hitl`, `decisions`, `next-decision`,
 `stop-overthinking`, `setup-command-aliases`, and `setup-text-replacements`, plus
@@ -124,7 +124,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`breakdown-help-wanted-issue`**: Explores a request against the codebase and helps you agree on what to build, with questions and concrete recommendations. With no argument, it fetches the oldest open `[AI]-help-wanted` GitHub issue.
 
-- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board. Hooks or Pi's native extension supply inbox and asset locations outside the project, upload local explanation images and video previews, publish without waiting for answers, and return the round number, question count, and session URL. Drafts survive refreshes; only queued answers enter the deterministic prompt. Copy the reviewed prompt, send through Aboard for Claude/ChatGPT, or choose **Send to Pi** for Pi's standalone relay. Pi confirms a persisted user message and recovers delivery after reload without resubmission. Pi requires the current hosted app and additive provider migration.
+- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board using a portable skill and bundled Python CLI (`start`, `publish`, `wait`, `list`, `history`). Requires no hooks, daemon, Aboard relay, or Pi extension; works across Claude Code, ChatGPT, Pi (`/skill:grill-me-in-cloud`), and portable skill runtimes such as Antigravity (`.agents/skills/grill-me-in-cloud/`). Publishes local explanation images and video previews from outside the checkout, returns the round number, question count, and board link before waiting, and retrieves immutable reviewed submissions and pinned edited diagram PNGs. Drafts survive refreshes and stay private until you choose **Submit answers** (available even when the agent is offline) or **Copy**. Historical `provider:session` links remain readable.
 
 - **`prototype`**: Builds a throwaway logic or UI prototype to answer one explicit design question. It follows user or project instructions; otherwise it requires a clean working tree, creates and switches to a new `proto/<prototype-name>` branch. It exercises only the decisive paths and reports what the result supports and where its evidence stops.
 
@@ -214,8 +214,6 @@ Install child skills separately. Named tasks, specialized launchers, and built-i
 
 - **`writing-adrs`**: Creates architectural decision records and updates existing records in place when agreed decisions change. It records settled decisions, binding values, terse rules, accepted trade-offs, and ADR cross-references in a refactor-resistant format.
 
-- **`report-gotchas`**: Near the end of complicated implementation work, posts meaningful caveats, failed checks, unfinished work, or required human action to a configured Discord channel. It sends nothing when there is no new caveat. All providers use one shared skill and run the bundled Python reporter directly; see the [guide](docs/user/tools/productivity/report-gotchas.md) to configure the webhook. Submission posts the supplied Markdown directly, waits for Discord to confirm it, and prints "Report successfully posted to Discord." Failures return an error so the agent can preserve the caveat in its final response. Reports contain no automatic Git or session metadata.
-
 ### Hooks
 
 Hooks do not need a skill invocation. Select them in the catalogue and restart the target product so it reloads its configuration.
@@ -229,8 +227,6 @@ Hooks do not need a skill invocation. Select them in the catalogue and restart t
 | `on-read-reminder` | Claude Code, ChatGPT, Pi | Reminds the agent to read required guidance when it reads paths matching configured patterns. |
 | `on-edit-reminder` | Claude Code, ChatGPT, Pi | Lets a matching edit land, then requires the relevant guidance to be read and violations corrected. |
 | `on-edit-block` | Claude Code, ChatGPT, Pi | Denies a matching edit until the required guidance has been read or delivered in the current session branch. |
-| `prefer-read-tool` | Claude Code | Nudges the agent toward the reviewable Read tool after shell-based file reads. |
-| `prefer-edit-tool` | Claude Code | Nudges the agent toward Write/Edit after shell-based file changes. |
 | `prefer-fewer-comments` | Claude Code, ChatGPT, Pi | Flags newly written comments or docstrings that exceed an editable budget. Pi wraps native writes/edits with exact mutation snapshots. |
 | `mid-prompt-skills` | Claude Code, ChatGPT, Pi | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
 | `file-mentions` | Pi | Includes `@file` contents and bounded `@directory` listings directly in the prompt. |
@@ -772,7 +768,7 @@ See the [Aboard README](apps/aboard/README.md) for its visual workflow guide, co
 - `CRON_SECRET`: a separate bearer secret used by the scheduled cleanup route.
 - `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server-only Supabase credentials.
 
-- Configure both your private deployment URL and its four-digit access code for the tool and Aboard.
+- Configure both your private deployment URL and its four-digit access code for the skill CLI.
 - Do not use another person's private instance.
 - Connection settings resolve each field from the first source that sets it:
 
@@ -787,7 +783,7 @@ See the [Aboard README](apps/aboard/README.md) for its visual workflow guide, co
 { "version": 1, "grill": { "url": "https://your-board.example", "code": "1234" } }
 ```
 
-Every file needs `"version": 1`. For Aboard's relay, the environment row means the VS Code extension host's variables, not the agent's. The relay resolves the sources when the project initializes or the window reloads. Each initialized project relays on its own, and Aboard passes the environment values to terminals it launches. The included Vercel cron calls the cleanup route daily and authenticates with `CRON_SECRET`. The application tables have RLS enabled with no `anon` or `authenticated` grants, and the `grill-assets` bucket is private.
+Every file needs `"version": 1`. The included Vercel cron calls the cleanup route daily and authenticates with `CRON_SECRET`. The application tables have RLS enabled with no `anon` or `authenticated` grants, and the `grill-assets` bucket is private.
 
 The access cookie is marked `Secure` whenever the request arrives over HTTPS, so local HTTP development needs no override. From `apps/grill/`, run `npm ci`, `npm run dev`, or `npm run build`.
 
@@ -823,7 +819,7 @@ $checkout = (Get-Location).Path # Run from the Harness checkout.
 $project = "C:\path\to\your-project"
 uvx --no-cache --from "$checkout" harness --local "$checkout" --root "$project"
 # Non-interactive installation:
-uvx --no-cache --from "$checkout" harness --local "$checkout" install report-gotchas subagents --root "$project"
+uvx --no-cache --from "$checkout" harness --local "$checkout" install audit subagents --root "$project"
 ```
 
 `--local` reads the checkout's catalogue and installs its Python runtime tools

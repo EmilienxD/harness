@@ -104,8 +104,6 @@ import { RuntimeLayout } from "./runtime/layout.js";
 import { requireHarnessSkill, requireHarnessWorkerSkills } from "./claude/skills.js";
 import { requireChatGptSkill, requireChatGptWorkerSkills } from "./chatgpt/skills.js";
 import { FileLaunchConfigurationSource } from "./platform/launch-configuration.js";
-import { createGrillCloudRelay, type GrillCloudRelay } from "./grill/cloud-relay.js";
-import { PromptSubmissions } from "./platform/prompt-submissions.js";
 
 let bridge: BridgeRuntime | undefined;
 let commandEndpointRegistry: FileCommandEndpointRegistry | undefined;
@@ -228,8 +226,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
         ...bridgeEnvironment,
         workspaceRoot,
         runtimeRoot: runtime.root,
-        ...(process.env.HARNESS_GRILL_URL === undefined ? {} : { HARNESS_GRILL_URL: process.env.HARNESS_GRILL_URL }),
-        ...(process.env.HARNESS_GRILL_CODE === undefined ? {} : { HARNESS_GRILL_CODE: process.env.HARNESS_GRILL_CODE }),
       };
     },
     terminalIdFactory: () => randomUUID() as TerminalId,
@@ -284,21 +280,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
     const saved = agentId === undefined || agentId === null ? undefined : fleet.get(agentId as AgentId);
     if (saved !== undefined && isLiveSession(saved) && !isHeadlessExecution(saved.identity.type, saved.executionMode)) terminals.adopt(saved, native, saved.cwd ?? workspaceRoot);
   }
-  let grillRelay: GrillCloudRelay | undefined;
-  let grillRelayResolved = false;
-  const promptSubmissions = new PromptSubmissions();
-  const syncGrillRelay = (): void => {
-    const enabled = scaffoldState === "ready";
-    if (enabled === grillRelayResolved) return;
-    grillRelayResolved = enabled;
-    if (!enabled) { grillRelay?.dispose(); grillRelay = undefined; return; }
-    grillRelay = createGrillCloudRelay({ fleet, terminals, workspaceRoot, prompts: promptSubmissions, log: (message) => output.appendLine(message) });
-    grillRelay?.start();
-    output.appendLine(grillRelay === undefined
-      ? "Grill relay is inactive: configure a four-digit grill.code in .harness/config.local.json or ~/.harness/config.json, or this VS Code process's HARNESS_GRILL_CODE. The board defaults to https://grill-me-in-cloud.vercel.app; grill.url is an optional override. After configuring it, reload the window."
-      : `Grill relay started for this project as instance ${grillRelay.instanceId}.`);
-  };
-  context.subscriptions.push({ dispose: () => grillRelay?.dispose() });
   const delegationStateDirectory = join(runtime.root, "delegations");
   const parentTerminalUri = async (childSessionId: string, parentSessionId?: string, runtime?: ManualDelegationLaunch): Promise<string | undefined> => {
     try {
@@ -803,7 +784,7 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
           return autoRun.start(options);
         },
       }),
-      createPlatformLifecycleRoutes({ fleet, platforms, sessions: sessionLifecycle, workers: lifecycle, compactions: workerHooks, sessionBindings: [lease, terminals], proofs: sessionProofs, prompts: promptSubmissions }),
+      createPlatformLifecycleRoutes({ fleet, platforms, sessions: sessionLifecycle, workers: lifecycle, compactions: workerHooks, sessionBindings: [lease, terminals], proofs: sessionProofs }),
       createWorkerHookRoutes(workerHooks),
       createTerminalRoutes(terminals),
       createCommandRoutes(commandTerminals),
@@ -1040,7 +1021,6 @@ export async function activate(context: ExtensionContext): Promise<AboardExtensi
   const publishScaffoldState = async () => {
     scaffoldState = await readScaffoldState(workspaceRoot, expectedScaffoldRevision).catch(() => "uninitialized" as const);
     await startRuntimeBridge();
-    syncGrillRelay();
     await commands.executeCommand("setContext", "aboard.initialized", initialized);
     await commands.executeCommand("setContext", "aboard.scaffoldUpdateRequired", scaffoldState === "update-required");
     if (scaffoldState !== "update-required") scaffoldUpdateWarningShown = false;
