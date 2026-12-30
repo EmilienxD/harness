@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from harness_cli import gitignore, pi_packages, settings_merge, upstream_skills
-from harness_cli.catalogue import CatalogueError, ResolvedPackage, resolve_dependencies, satisfies
+from harness_cli.catalogue import CatalogueError, ResolvedPackage, compare_versions, resolve_dependencies, satisfies
 from harness_cli.host_actions import HostActionError, PreparedAction, apply as apply_host_action
 from harness_cli.host_actions import prepare as prepare_host_action
 from harness_cli.host_actions import describe as describe_host_action
@@ -81,8 +81,8 @@ class Target:
         return self.adapter.platform
 
     def installation(self, store: ReceiptStore, *, create: bool = False) -> dict[str, Any]:
-        if self.platform is Platform.PI and self.is_user:
-            # A project rooted at the agent directory has different payload paths.
+        if self.platform in (Platform.PI, Platform.ANTIGRAVITY) and self.is_user:
+            # User scope uses different payload paths than a project rooted at the same directory.
             return store.installation(self.scope_root, self.platform.value, create, scope="user")
         return store.installation(self.scope_root, self.platform.value, create)
 
@@ -638,20 +638,21 @@ class CatalogueInstaller:
             for installation in self.store.data["installations"].values()
         )
 
-    def _owned_file_in_another_installation(self, path: str) -> dict[str, Any] | None:
+    def _peer_file_owner(self, path: str) -> tuple[dict[str, Any], str, str] | None:
         canonical = _canonical_path(path)
         current = self.installation
-        return next(
-            (
-                record
-                for installation in self.store.data["installations"].values()
-                if installation is not current
-                for receipt in installation.get("packages", {}).values()
-                for record in receipt.get("files", [])
-                if record.get("owned") and _canonical_path(record["path"]) == canonical
-            ),
-            None,
-        )
+        for installation in self.store.data["installations"].values():
+            if installation is current:
+                continue
+            for package_name, receipt in installation.get("packages", {}).items():
+                for record in receipt.get("files", []):
+                    if record.get("owned") and _canonical_path(record["path"]) == canonical:
+                        return record, package_name, str(receipt.get("version", "0.0.0"))
+        return None
+
+    def _owned_file_in_another_installation(self, path: str) -> dict[str, Any] | None:
+        owner = self._peer_file_owner(path)
+        return owner[0] if owner is not None else None
 
     def _file_owned_in_another_installation(self, path: str) -> bool:
         return self._owned_file_in_another_installation(path) is not None
@@ -1071,12 +1072,23 @@ class CatalogueInstaller:
                         and not payload.starter
                     ):
                         raise InstallError(f"refusing to overwrite modified file {destination}")
-                elif (
-                    sha256(destination) != sha256(payload.source)
-                    and not payload.starter
-                    and path_key not in approved
-                ):
-                    unowned.append(destination)
+                elif sha256(destination) != sha256(payload.source) and not payload.starter:
+                    peer_owner = self._peer_file_owner(path)
+                    if peer_owner is not None:
+                        peer_record, _peer_pkg, peer_version = peer_owner
+                        if peer_record.get("digest") != sha256(destination):
+                            raise InstallError(f"refusing to overwrite modified file {destination}")
+                        try:
+                            older_than_peer = compare_versions(item.tool.version, peer_version) < 0
+                        except CatalogueError:
+                            older_than_peer = False
+                        if older_than_peer:
+                            raise InstallError(
+                                f"cannot downgrade shared {item.tool.name} file from {peer_version} "
+                                f"to {item.tool.version}: {destination}"
+                            )
+                    elif path_key not in approved:
+                        unowned.append(destination)
         return unowned
 
     def reconcile(
@@ -1327,13 +1339,52 @@ class CatalogueInstaller:
                 })
                 continue
             if destination.exists() and payload.starter:
-                other_record = self._owned_file_in_another_installation(str(destination))
-                managed_digest = other_record.get("digest") if other_record else None
+                prior = next(
+                    (
+                        record
+                        for record in (prior_receipt or {}).get("files", [])
+                        if _canonical_path(record["path"]) == _canonical_path(destination)
+                    ),
+                    None,
+                )
+                other_owner = self._peer_file_owner(str(destination))
+                other_record = other_owner[0] if other_owner is not None else None
+                managed_digest = (
+                    (prior.get("digest") if prior and prior.get("owned") else None)
+                    or (other_record.get("digest") if other_record else None)
+                )
+                is_owned = bool((prior and prior.get("owned")) or other_record is not None)
+                unmodified_owned_starter = (
+                    is_owned
+                    and managed_digest is not None
+                    and sha256(destination) == managed_digest
+                )
+                if unmodified_owned_starter and sha256(destination) != sha256(payload.source):
+                    older_than_peer = False
+                    if other_owner is not None:
+                        try:
+                            older_than_peer = compare_versions(tool.version, other_owner[2]) < 0
+                        except CatalogueError:
+                            older_than_peer = False
+                    if not older_than_peer:
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        _copy_atomic(payload.source, destination)
+                        if payload.executable:
+                            _make_executable(destination)
+                        digest = sha256(destination)
+                        self._record_shared_digest(tool.name, destination, digest)
+                        files.append({
+                            "path": str(destination.resolve()),
+                            "digest": digest,
+                            "starter": True,
+                            "owned": True,
+                        })
+                        continue
                 files.append({
                     "path": str(destination.resolve()),
                     "digest": managed_digest or sha256(destination),
                     "starter": True,
-                    "owned": other_record is not None,
+                    "owned": is_owned,
                 })
                 if replacing and sha256(destination) != sha256(payload.source):
                     update_copy = _starter_update_path(destination)

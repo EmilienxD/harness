@@ -467,11 +467,11 @@ def test_large_untracked_inventories_stay_bounded_with_an_omitted_count(tmp_path
 
 def test_cleanup_git_manifest_and_standalone_skill_directory(tmp_path):
     tool = discover()["cleanup-git"]
-    assert tool.version == "2.0.0"
+    assert tool.version == "2.1.0"
     assert tool.requires == ("git",)
     assert not tool.dependencies
     assert not tool.actions
-    for platform in (Platform.CLAUDE, Platform.CHATGPT, Platform.PI):
+    for platform in (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY):
         support = tool.support_for(platform)
         assert support.status is SupportStatus.SUPPORTED
         assert tool.fragment_for(platform) == {}
@@ -482,6 +482,7 @@ def test_cleanup_git_manifest_and_standalone_skill_directory(tmp_path):
     ]
     assert [(f.root, f.dest) for f in tool.expand(Platform.CLAUDE, "project")] == expected_skill_files
     assert [(f.root, f.dest) for f in tool.expand(Platform.PI, "project")] == expected_skill_files
+    assert [(f.root, f.dest) for f in tool.expand(Platform.ANTIGRAVITY, "project")] == expected_skill_files
     assert [(f.root, f.dest) for f in tool.expand(Platform.CHATGPT, "project")] == [
         *expected_skill_files,
         ("skills", "cleanup-git/agents/openai.yaml"),
@@ -875,13 +876,13 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
         assert (package_root(target.install_root, "cleanup-git") / "extensions/.harness-cleanup-git/index.ts").is_file()
         assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
 
-    # 2. Upgrade from 1.2.7 to 2.0.0.
+    # 2. Upgrade from 1.2.7 to 2.1.0.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
     assert upgrade_result["ok"] is True
     changes = upgrade_result["results"][0]["changes"]
-    assert {"action": "upgrade", "package": "cleanup-git", "reason": "1.2.7 -> 2.0.0"} in changes
+    assert {"action": "upgrade", "package": "cleanup-git", "reason": "1.2.7 -> 2.1.0"} in changes
     if platform is Platform.PI:
         assert any(c["action"] == "remove" and c["package"] == "pi-transport" for c in changes)
 

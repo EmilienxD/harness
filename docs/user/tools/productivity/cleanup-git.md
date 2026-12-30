@@ -1,6 +1,6 @@
 # Cleanup git
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install cleanup-git`. See [installation and scope](../../getting-started.md).
 
@@ -13,6 +13,7 @@ Install with `harness install cleanup-git`. See [installation and scope](../../g
 | Claude Code | `/cleanup-git` | `/cleanup-git focus on linked worktrees` |
 | ChatGPT | `$cleanup-git` | `$cleanup-git check branches against origin/main` |
 | Pi | `/skill:cleanup-git` | `/skill:cleanup-git inspect merged feature branches` |
+| Antigravity | `/cleanup-git` | `/cleanup-git focus on linked worktrees` |
 
 There are no provider hooks, settings fragments, Pi extensions, or Pi-only `/cleanup-git` aliases.
 

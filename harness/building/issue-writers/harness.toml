@@ -1,5 +1,5 @@
 name = "issue-writers"
-version = "3.0.0"
+version = "3.1.0"
 description = "Draft specifications and GitHub issues as portable Markdown batches and publish them safely"
 requires = ["git", "gh"]
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/issue-writers.md"
@@ -11,6 +11,9 @@ status = "supported"
 status = "supported"
 
 [platforms.chatgpt]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

@@ -1,5 +1,5 @@
 name = "issue-readers"
-version = "1.7.0"
+version = "1.8.0"
 description = "Prepare issue and commit context for address and review workers"
 requires = ["git", "gh"]
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/issue-readers.md"
@@ -11,6 +11,9 @@ status = "supported"
 status = "supported"
 
 [platforms.chatgpt]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

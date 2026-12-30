@@ -4,7 +4,7 @@
 
 Harness is a catalogue and installer for small, independently selectable agent skills, hooks, command-line tools, and the optional Aboard VS Code extension. It supports Claude Code and ChatGPT without making you adopt an all-or-nothing workflow.
 
-Pi is an opt-in installation target. Each [tool guide](docs/user/index.md) lists its supported platforms, configuration, implementation decisions and verification limits.
+Pi and Antigravity are opt-in installation targets. Each [tool guide](docs/user/index.md) lists its supported platforms, configuration, implementation decisions and verification limits.
 
 The project is built around deliberate control. Most skills run only when you invoke them. Hooks act at narrow, visible lifecycle boundaries, with editable policies where configuration is needed. Aboard keeps delegated and automated work in visible terminals that you can inspect, stop, and resume.
 
@@ -16,7 +16,7 @@ Run the latest version of the ephemeral installer:
 uvx --from "git+https://github.com/EmilienxD/harness" harness
 ```
 
-The interactive catalogue asks for Claude Code, ChatGPT, and/or Pi, project or user scope, and the packages you want. Rerun it to add, upgrade, or remove selections. Existing selections start checked, dependencies are handled automatically, user-edited starter files are preserved, and the final plan is shown before anything changes. Removing a selection retains reusable dependencies as independent selections; dependencies declared as coupled components are removed when nothing else requires them. When a package would land on a file Harness does not own, the installer lists those files and asks whether to overwrite them or abandon the installation; approved files become Harness-owned and are removed again on uninstall. A machine-level product a package installs — a `uv` tool or a VS Code extension — gets the same treatment: if one is already present and no Harness receipt accounts for it, the installer names it and asks whether to take ownership, which replaces it with the pinned version and removes it again on uninstall.
+The interactive catalogue asks for Claude Code, ChatGPT, Pi, and/or Antigravity, project or user scope, and the packages you want. Rerun it to add, upgrade, or remove selections. Existing selections start checked, dependencies are handled automatically, user-edited starter files are preserved, and the final plan is shown before anything changes. Removing a selection retains reusable dependencies as independent selections; dependencies declared as coupled components are removed when nothing else requires them. When a package would land on a file Harness does not own, the installer lists those files and asks whether to overwrite them or abandon the installation; approved files become Harness-owned and are removed again on uninstall. A machine-level product a package installs — a `uv` tool or a VS Code extension — gets the same treatment: if one is already present and no Harness receipt accounts for it, the installer names it and asks whether to take ownership, which replaces it with the pinned version and removes it again on uninstall.
 
 When selected packages include skills for Claude Code, the catalogue asks whether to copy the skills or install them in `.agents/skills` and symlink each `.claude/skills/<name>` directory to its counterpart. Copy is the default for a new installation; later runs remember the chosen mode. In a clone or worktree without local receipts, Harness recognizes existing `.claude/skills/<name>` symlinks to the same checkout's `.agents/skills/<name>` and preserves that layout. These pre-existing links remain unowned and survive uninstall; unrelated links and symlinked parent directories are rejected. Differing unowned payload files still require overwrite approval. Non-interactive `install` and `upgrade` accept `--skill-mode copy|symlink` to choose or change it. Hooks and other platform-specific files still use their own provider directories.
 
@@ -47,7 +47,9 @@ uvx --from "git+https://github.com/EmilienxD/harness" harness upgrade
 uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall audit
 ```
 
-Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` explicitly for Pi-supported packages. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
+Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` or `--platform antigravity` explicitly for those providers. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
+
+Antigravity (`agy`) supports 27 portable first-party skill packages via `--platform antigravity`: `audit`, `breakdown-help-wanted-issue`, `caveman`, `cleanup-git`, `decisions`, `flush-out-useless-tests`, `grill-me`, `handoff`, `handoff-grilling`, `issue-readers`, `issue-writers`, `next-decision`, `prototype`, `read-all-adrs`, `resolving-merge-conflicts`, `setup-command-aliases`, `setup-git-worktree-maker`, `setup-help`, `setup-text-replacements`, `stop-overthinking`, `tdd`, `todo-hitl`, `web-toolkit`, `websearch`, `writing-adrs`, `writing-for-agents`, and `zoom-out`. Project skills install to `.agents/skills/` (shared safely with Codex through receipt-based co-ownership without installing Codex-only `agents/openai.yaml` metadata); personal skills install to `~/.gemini/config/skills/`. Hook-based packages (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`, and others) and `grill-me-in-cloud` (pending #30) are not yet enabled for Antigravity. Invoke Antigravity skills with `/skill-name`.
 
 Pi-compatible shared packages are `tdd`, `resolving-merge-conflicts`,
 `setup-git-worktree-maker`, `audit`, `grill-me`, `breakdown-help-wanted-issue`,
@@ -92,7 +94,7 @@ separate integration. See the [policy and Pi coverage](docs/user/tools/guards/pr
 
 ## Reference
 
-Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name` for its supported skills. Deterministic commands such as `/enable-desktop-notification` are consumed by hooks or native Pi commands before a model call.
+Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name`; Antigravity uses `/skill-name` for its supported skills. Deterministic commands such as `/enable-desktop-notification` are consumed by hooks or native Pi commands before a model call.
 
 For Codex, deterministic command failures reject the prompt rather than falling back to a model call. Guard errors deny the proposed action. A post-tool failure is surfaced as tool feedback; it cannot undo an action that has already run. Optional notifications and reminders remain best effort.
 

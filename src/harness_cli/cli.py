@@ -299,7 +299,7 @@ def catalogue_menu(*, local: Path | None = None, root: Path | None = None) -> in
             choice = ui.select(
                 "Skill installation",
                 (
-                    MenuOption("Copy", "Install separate skill files for Claude Code and Codex"),
+                    MenuOption("Copy", "Install separate skill files for Claude Code and shared .agents providers"),
                     MenuOption("Symlink", "Install in .agents and link Claude Code skills there"),
                 ),
                 default=default_mode,

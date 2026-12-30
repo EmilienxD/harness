@@ -96,7 +96,7 @@ def _command_operand_tail(command) -> tuple | None:
         normalized = token.replace("\\", "/")
         if not normalized.lower().endswith((".py", ".sh", ".js", ".ts", ".ps1", ".bash")):
             continue
-        for root in (".codex/hooks/", ".claude/hooks/"):
+        for root in (".codex/hooks/", ".claude/hooks/", ".agents/hooks/"):
             marker = f"/{root}"
             if marker in normalized:
                 normalized = root + normalized.rsplit(marker, 1)[1]

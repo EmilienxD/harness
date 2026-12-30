@@ -6,15 +6,29 @@ Install only the tools you need. Most skills work as soon as you install them. C
 
 ```bash
 harness install grill-me-in-cloud --platform pi
+harness install audit --platform antigravity
 harness install command-guard --platform claude --scope user
 harness install subagents --platform chatgpt --root <project-directory>
 ```
 
 - Replace the tool name with the package you want.
-- Use `--platform claude`, `--platform chatgpt`, or `--platform pi` to select your agent.
+- Use `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform antigravity` to select your agent.
 - Without a platform option, installer commands select Claude Code and ChatGPT.
 - Use `--dry-run` to preview changes.
-- Restart your agent after installation. In Pi, you can use `/reload` instead.
+- Restart your agent (or start a new Antigravity session) after installation. In Pi, you can use `/reload` instead.
+
+## Installation roots and shared ownership
+
+Each provider uses its native skill and configuration roots:
+
+| Provider | Project skills | User skills | Config / hooks |
+| --- | --- | --- | --- |
+| Claude Code (`claude`) | `.claude/skills/` | `~/.claude/skills/` | `.claude/settings.json`, `~/.claude/settings.json` |
+| ChatGPT / Codex (`chatgpt`) | `.agents/skills/` | `~/.agents/skills/` | `.codex/hooks.json`, `~/.codex/hooks.json` |
+| Pi (`pi`) | `.pi/skills/` | `~/.pi/agent/skills/` (or `$PI_CODING_AGENT_DIR/skills/`) | `.pi/settings.json`, `~/.pi/agent/settings.json` |
+| Antigravity (`antigravity`) | `.agents/skills/` | `~/.gemini/config/skills/` | `.agents/hooks.json`, `~/.gemini/config/hooks.json` |
+
+At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness tracks receipt ownership per provider: installing both providers shares the skill files without writing Codex-only `agents/openai.yaml` metadata for Antigravity, refuses to downgrade a shared file from a newer installed version, preserves user-modified starters and files, and removes a shared file only when its last owning provider is uninstalled. `--local` settings files are supported only for Claude Code. Hook-based packages are not yet enabled for Antigravity, and `grill-me-in-cloud` for Antigravity remains pending #30.
 
 ## Hosted Grill board
 

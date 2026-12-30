@@ -1,4 +1,4 @@
-"""Platform adapters for Claude Code, ChatGPT, and Pi install layouts.
+"""Platform adapters for Claude Code, ChatGPT, Pi, and Antigravity install layouts.
 
 The rest of the installer deals in logical destination roots and native JSON
 fragments.  This module is the only place that knows where a platform stores
@@ -20,6 +20,7 @@ class Platform(str, Enum):
     CLAUDE = "claude"
     CHATGPT = "chatgpt"
     PI = "pi"
+    ANTIGRAVITY = "antigravity"
 
     @classmethod
     def parse(cls, value: "Platform | str") -> "Platform":
@@ -217,6 +218,21 @@ class PiAdapter(PlatformAdapter):
         return settings_merge.unmerge(base, fragment)
 
 
+class AntigravityAdapter(PlatformAdapter):
+    """Native Antigravity layout.
+
+    Project skills share ``.agents/skills`` with Codex; personal skills live
+    under ``~/.gemini/config/skills``. Hook configuration (for hook packages
+    when supported) uses ``.agents/hooks.json`` and ``~/.gemini/config/hooks.json``.
+    """
+
+    def placeholders(self, scope_root: Path, is_user: bool) -> dict[str, str]:
+        values = super().placeholders(scope_root, is_user)
+        if not is_user:
+            values["${HOOKS_DIR}"] = f"{self.project_platform_dir}/hooks"
+        return values
+
+
 ADAPTERS: dict[Platform, PlatformAdapter] = {
     Platform.CLAUDE: ClaudeAdapter(
         platform=Platform.CLAUDE,
@@ -250,6 +266,17 @@ ADAPTERS: dict[Platform, PlatformAdapter] = {
         config_name="settings.json",
         supports_local_config=False,
         restart_guidance="Run /reload in Pi (or restart it) and approve the project's resources when prompted.",
+    ),
+    Platform.ANTIGRAVITY: AntigravityAdapter(
+        platform=Platform.ANTIGRAVITY,
+        product_name="Antigravity",
+        project_platform_dir=".agents",
+        user_platform_dir=".gemini/config",
+        project_skills_dir=".agents/skills",
+        user_skills_dir=".gemini/config/skills",
+        config_name="hooks.json",
+        supports_local_config=False,
+        restart_guidance="Start a new Antigravity session to pick up the changes.",
     ),
 }
 

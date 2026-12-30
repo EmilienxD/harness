@@ -1,6 +1,6 @@
 # Issue readers
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install issue-readers`. See [installation and scope](../../getting-started.md).
 
@@ -17,6 +17,7 @@ Both `address-this` and `review-this` are developer-invoked only; agents do not 
 | Claude Code | `/address-this <issue or request>` | `/review-this <target or focus>` |
 | ChatGPT | `$address-this <issue or request>` | `$review-this <target or focus>` |
 | Pi | `/skill:address-this <issue or request>` | `/skill:review-this <target or focus>` |
+| Antigravity | `/address-this <issue or request>` | `/review-this <target or focus>` |
 
 There are no provider hooks, settings fragments, Pi extensions, or Pi-only `/address-this` / `/review-this` aliases.
 

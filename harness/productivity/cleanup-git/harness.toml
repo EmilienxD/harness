@@ -1,5 +1,5 @@
 name = "cleanup-git"
-version = "2.0.0"
+version = "2.1.0"
 description = "Explain every local branch and worktree before confirming cleanup"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/cleanup-git.md"
 requires = ["git"]
@@ -11,6 +11,9 @@ status = "supported"
 status = "supported"
 
 [platforms.chatgpt]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[files]]

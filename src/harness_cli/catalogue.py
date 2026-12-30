@@ -23,6 +23,12 @@ def _version(value: str) -> tuple[int, int, int]:
     return tuple(int(part or 0) for part in match.groups())
 
 
+def compare_versions(left: str, right: str) -> int:
+    """Compare two semantic versions by major.minor.patch, returning -1, 0, or 1."""
+    a, b = _version(left), _version(right)
+    return (a > b) - (a < b)
+
+
 def satisfies(version: str, constraint: str) -> bool:
     if not constraint:
         return True

@@ -31,18 +31,21 @@ def _parse_frontmatter(path: Path) -> dict[str, str]:
 
 def test_audit_manifest_and_portable_skill_metadata():
     tool = discover()["audit"]
-    assert tool.version == "2.0.0"
+    assert tool.version == "2.1.0"
     assert tool.support_for(Platform.CLAUDE).status is SupportStatus.SUPPORTED
     assert tool.support_for(Platform.CHATGPT).status is SupportStatus.SUPPORTED
     assert tool.support_for(Platform.PI).status is SupportStatus.SUPPORTED
+    assert tool.support_for(Platform.ANTIGRAVITY).status is SupportStatus.SUPPORTED
     assert not tool.actions
     assert not tool.requires
 
     claude_files = [(f.root, f.dest) for f in tool.expand(Platform.CLAUDE, "project")]
     pi_files = [(f.root, f.dest) for f in tool.expand(Platform.PI, "project")]
+    antigravity_files = [(f.root, f.dest) for f in tool.expand(Platform.ANTIGRAVITY, "project")]
     chatgpt_files = [(f.root, f.dest) for f in tool.expand(Platform.CHATGPT, "project")]
     assert claude_files == [("skills", "audit/SKILL.md")]
     assert pi_files == [("skills", "audit/SKILL.md")]
+    assert antigravity_files == [("skills", "audit/SKILL.md")]
     assert chatgpt_files == [
         ("skills", "audit/SKILL.md"),
         ("skills", "audit/agents/openai.yaml"),
@@ -70,6 +73,11 @@ def _seed_unrelated_state(root: Path, pi_agent: Path, platform: Platform, scope:
         skill = skill_base / "skills/personal/SKILL.md"
         settings = cfg_base / "hooks.json"
         settings_body = json.dumps({"hooks": {}})
+    elif platform is Platform.ANTIGRAVITY:
+        base = (root / ".agents") if scope == "project" else (root / "home/.gemini/config")
+        skill = base / "skills/personal/SKILL.md"
+        settings = base / "hooks.json"
+        settings_body = json.dumps({"personal-hook": {}})
     else:
         base = (root / ".pi") if scope == "project" else pi_agent
         skill = base / "skills/personal/SKILL.md"
@@ -91,12 +99,14 @@ def _installed_skill_path(project: Path, home: Path, pi_agent: Path, platform: P
         base = (project / ".claude") if scope == "project" else (home / ".claude")
     elif platform is Platform.CHATGPT:
         base = (project / ".agents") if scope == "project" else (home / ".agents")
+    elif platform is Platform.ANTIGRAVITY:
+        base = (project / ".agents") if scope == "project" else (home / ".gemini/config")
     else:
         base = (project / ".pi") if scope == "project" else pi_agent
     return base / "skills/audit/SKILL.md"
 
 
-@pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI])
+@pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY])
 @pytest.mark.parametrize("scope", ["project", "user"])
 def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
     tmp_path, monkeypatch, capsys, platform, scope
@@ -148,13 +158,13 @@ def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
     installed_skill = _installed_skill_path(project, home, pi_agent, platform, scope)
     assert installed_skill.read_bytes() == previous_skill_bytes
 
-    # 2. Upgrade to current 2.0.0 version.
+    # 2. Upgrade to current 2.1.0 version.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda: current_catalogue)
     assert main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
     assert upgrade_result["ok"] is True
     assert upgrade_result["results"][0]["changes"] == [
-        {"action": "upgrade", "package": "audit", "reason": "1.2.2 -> 2.0.0"}
+        {"action": "upgrade", "package": "audit", "reason": "1.2.2 -> 2.1.0"}
     ]
     assert installed_skill.read_bytes() == (AUDIT_DIR / "SKILL.md").read_bytes()
 

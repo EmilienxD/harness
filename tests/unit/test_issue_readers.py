@@ -835,7 +835,7 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
         assert (package_root(target.install_root, "issue-readers") / "extensions/.harness-issue-readers/index.ts").is_file()
         assert (package_root(target.install_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
 
-    # 2. Upgrade unmodified installation from 1.6.9 to 1.7.0.
+    # 2. Upgrade unmodified installation from 1.6.9 to 1.8.0.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_out = capsys.readouterr()
@@ -843,7 +843,7 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
     assert upgrade_result["ok"] is True
     assert "preservedStarters" not in upgrade_result["results"][0]
     changes = upgrade_result["results"][0]["changes"]
-    assert {"action": "upgrade", "package": "issue-readers", "reason": "1.6.9 -> 1.7.0"} in changes
+    assert {"action": "upgrade", "package": "issue-readers", "reason": "1.6.9 -> 1.8.0"} in changes
     if platform is Platform.PI:
         assert any(c["action"] == "remove" and c["package"] == "pi-issue-workflows" for c in changes)
 

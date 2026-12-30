@@ -4,7 +4,7 @@ import type { IconName } from "@/components/docs/content";
 export const siteConfig = {
   name: "Harness",
   title: "Harness documentation",
-  description: "Install and configure Harness skills, hooks, command-line tools and extensions for Claude Code, ChatGPT and Pi.",
+  description: "Install and configure Harness skills, hooks, command-line tools and extensions for Claude Code, ChatGPT, Pi, and Antigravity.",
   repositoryUrl: "https://github.com/EmilienxD/harness",
   repositoryLabel: "Repository",
   // Base URL for "Open in GitHub" links; Markdown paths are appended.

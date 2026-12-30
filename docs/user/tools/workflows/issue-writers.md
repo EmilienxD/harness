@@ -1,12 +1,12 @@
 # Issue writers
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Turn a conversation, request, or plan into editable local Markdown specifications and GitHub issue drafts, then preview offline and publish with verified native GitHub links when ready. Install with `harness install issue-writers`. See [Get started](../../getting-started.md) for provider options.
 
 ## Choose a skill
 
-All three skills are developer-invoked and install as standalone skills across Claude Code (`/name`), ChatGPT (`$name`), and Pi (`/skill:name`), with no provider hooks, settings fragments, or Pi extensions:
+All three skills are developer-invoked and install as standalone skills across Claude Code (`/name`), ChatGPT (`$name`), Pi (`/skill:name`), and Antigravity (`/name`), with no provider hooks, settings fragments, or Pi extensions:
 
 - `to-spec`: synthesizes the conversation and codebase into a specification directly in chat by default (no draft files created), or writes an editable specification draft when explicitly requested.
 - `draft-issues`: drafts either one focused one-agent assignment or a connected multi-issue plan as editable Markdown files. For multi-issue plans, it reviews the proposed breakdown before drafting unless you already approved or explicitly directed immediate drafting.

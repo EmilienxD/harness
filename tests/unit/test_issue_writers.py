@@ -900,7 +900,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
 
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     assert "pi-issue-workflows" not in current_catalogue  # retired & archived!
-    assert current_catalogue["issue-writers"].version == "3.0.0"
+    assert current_catalogue["issue-writers"].version == "3.1.0"
 
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-writers"] = replace(_stage_previous_2_3_14(tmp_path), requires=())
@@ -966,11 +966,11 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         s = json.loads((project / ".pi/settings.json").read_text(encoding="utf-8"))
         assert s == {"theme": "personal", "packages": ["./personal"]}
 
-    # Receipts contain only issue-writers 3.0.0 and issue-readers 1.7.0!
+    # Receipts contain only issue-writers 3.1.0 and issue-readers 1.8.0!
     store = ReceiptStore.load(state / "receipts.json")
     pkgs = store.installation(project, platform.value)["packages"]
     assert set(pkgs) == {"issue-writers", "issue-readers"}
-    assert pkgs["issue-writers"]["version"] == "3.0.0"
+    assert pkgs["issue-writers"]["version"] == "3.1.0"
 
     # Co-installed issue-readers still intact.
     assert (skills_root / "address-this/SKILL.md").is_file()
