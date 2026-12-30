@@ -442,9 +442,9 @@ def test_catalogue_only_labels_unsupported_selected_providers():
     options = {
         tool.name: option
         for tool, option in zip(
-            (tools["aboard"], tools["on-edit-block"], tools["prefer-edit-tool"]),
+            (tools["aboard"], tools["command-guard"], tools["redirect-subagents"]),
             cli._tool_options(
-                [tools["aboard"], tools["on-edit-block"], tools["prefer-edit-tool"]],
+                [tools["aboard"], tools["command-guard"], tools["redirect-subagents"]],
                 set(),
                 (Platform.CLAUDE, Platform.CHATGPT),
             ),
@@ -452,10 +452,10 @@ def test_catalogue_only_labels_unsupported_selected_providers():
     }
 
     assert options["aboard"].badge == ""
-    assert options["on-edit-block"].badge == ""
-    assert options["prefer-edit-tool"].badge == "ChatGPT not supported"
+    assert options["command-guard"].badge == ""
+    assert options["redirect-subagents"].badge == "ChatGPT not supported"
     claude_only = cli._tool_options(
-        [tools["on-edit-block"]], set(), (Platform.CLAUDE,)
+        [tools["command-guard"]], set(), (Platform.CLAUDE,)
     )
     assert claude_only[0].badge == ""
 
@@ -1448,7 +1448,7 @@ def test_every_catalogue_manifest_loads():
             "environment-context",
             "statusline",
             "turn-timer",
-            "agent-launcher", "caveman", "cleanup-git", "setup-command-aliases", "handoff", "handoff-grilling", "mid-prompt-skills", "decisions", "report-gotchas", "subagents", "next-decision",
+            "agent-launcher", "caveman", "cleanup-git", "setup-command-aliases", "handoff", "handoff-grilling", "mid-prompt-skills", "decisions", "subagents", "next-decision",
             "setup-text-replacements", "todo-hitl", "tool-inspector", "writing-for-agents", "stop-overthinking", "zoom-out",
             "polished-code-blocks",
             "web-toolkit",
@@ -1457,7 +1457,7 @@ def test_every_catalogue_manifest_loads():
         },
         "guards": {
             "command-guard", "slash-command-guard", "exclude-unwanted-tools", "no-new-documents", "on-edit-block", "on-edit-reminder", "on-read-reminder",
-            "prefer-edit-tool", "prefer-fewer-comments", "prefer-read-tool",
+            "prefer-fewer-comments",
             "redirect-subagents", "usage-limit-wait",
         },
         "vscode": {"aboard", "auto"},

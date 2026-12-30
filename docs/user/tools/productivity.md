@@ -22,7 +22,6 @@ Install a package from the Harness catalogue, or run `harness install <package>`
 | [`mid-prompt-skills`](productivity/mid-prompt-skills.md) | Claude Code, ChatGPT, Pi | Load skills invoked after other prompt text in Claude Code, ChatGPT, and Pi |
 | [`next-decision`](productivity/next-decision.md) | Claude Code, ChatGPT, Pi | Resolves a plan's open decisions one at a time with focused choices and a recommendation |
 | [`polished-code-blocks`](productivity/polished-code-blocks.md) | Pi | Render numbered Pi code blocks with rounded frames, syntax highlighting and exact-content copying |
-| [`report-gotchas`](productivity/report-gotchas.md) | Claude Code, ChatGPT, Pi | Send noteworthy agent handoff gotchas to Discord |
 | [`setup-command-aliases`](productivity/setup-command-aliases.md) | Claude Code, ChatGPT, Pi | Add or modify cross-platform shell command aliases (PowerShell, Bash, Zsh) |
 | [`setup-text-replacements`](productivity/setup-text-replacements.md) | Claude Code, ChatGPT, Pi | Add or change always-on AutoHotkey text replacements (Windows only) |
 | [`statusline`](productivity/statusline.md) | Pi | Minimal Pi footer with project, branch, provider, model, thinking level, and context usage |

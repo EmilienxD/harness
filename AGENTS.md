@@ -36,6 +36,18 @@ operations distinct from the persistent-session commands `run`, `ask`, `reply`, 
 - `docs/user/configuration.md`: shared installation roots, ownership, settings and dependency packaging.
 - `scripts/update_references.py`: refreshes the mirrored upstream documentation.
 
+## Skill design
+
+- Make skills conversational. A developer should only need the skill name and its purpose.
+  Use sensible defaults when invoked by name alone. Accept scope, focus, and preferences in
+  natural language; ask only for missing information that changes the outcome.
+- Keep judgment in a shared `SKILL.md`, specialized guidance in optional references, and
+  deterministic work in scripts the agent can run explicitly. Put flags and strict syntax on
+  those scripts rather than asking developers to memorize them.
+- Use hooks or extensions when behavior depends on a lifecycle event, such as denying a command
+  before execution. Prefer an explicit script over a hook that only preloads context or saves a
+  model turn. Keep provider adapters thin and verify behavior through the actual provider.
+
 ## Catalogue Package Shape
 
 Each installable tool lives below a category directory and has a `harness.toml` with `name`, `version`,

@@ -33,7 +33,6 @@ npm run test:pi-cleanup-git
 npm run test:pi-test-workflows
 npm run test:pi-commit
 npm run test:pi-desktop-notification
-npm run test:pi-report-gotchas
 npm run test:pi-subagents
 npm run test:pi-web-toolkit
 npm run test:chrome-devtools
@@ -422,43 +421,6 @@ installer ownership are covered; unscripted model selection of the skill remains
 Run `npm run e2e:pi-web-toolkit` for the executable journeys. Chrome, Edge or Chromium is
 required. These Windows headless checks cover native integration; public engine availability,
 POSIX and interactive Pi rendering remain separate acceptance boundaries.
-
-## Pi gotcha reports
-
-`test:pi-report-gotchas` installs the checkout `report-gotchas` skill and executes its bundled
-Python scripts directly in all four project/user and JSON/RPC combinations. It uses real headless Pi 1.2.0 and
-the fake Responses endpoint, with no reporting extension, hooks, transport dependency or Git
-repository. A loopback HTTPS Discord fixture preserves real URL validation, TLS, urllib,
-shell execution and CLI exit status. It requires `openssl` for its temporary certificate;
-its CONNECT proxy refuses every destination except the fixture host and never forwards
-externally. Webhook bodies remain in memory and fixture files stay in the external temporary root.
-
-Checks cover confirmed direct posting, missing configuration, empty reports, Unicode, disabled
-mentions, multipart posts, explicit HTTP/rate-limit errors, exact inference counts, absence of
-local report storage and installer removal. The only reporting state is webhook configuration.
-No unit-test mock replaces the CLI or HTTP client.
-
-`npm run test:report-gotchas-local` additionally runs the bundled scripts through real
-Claude Code and Codex using the same local HTTPS fixture, with three inference requests
-per provider and exact report delivery. No live Discord messages are sent by these tests.
-
-Explicit live acceptance uses the configured real Discord webhook:
-
-```powershell
-npm run e2e:report-gotchas                  # real headless Claude Code and Codex
-npm run e2e:pi-report-gotchas -- --live      # real headless Pi JSON
-```
-
-These commands each post clearly labeled test reports. They read the webhook from the user's
-configuration (or `HARNESS_REPORT_GOTCHAS_E2E_WEBHOOK_URL`) and pass it only in child environment
-variables; diagnostics never contain the URL or message bodies. Inference always goes to the
-fake loopback API. Each live provider journey requires exactly three inference requests and
-checks the real CLI's confirmed Discord success before completing. Before the packaging changes,
-all three live journeys passed on Windows and the user confirmed receipt of the notifications.
-The bundled scripts are verified against the local HTTPS fixture; live posting has not been rerun.
-
-Package managers are offline and no reporting CLI is installed; only Discord uses the network.
-Interactive Pi TUI and POSIX need separate checks.
 
 ## Pi persistent subagents
 

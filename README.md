@@ -214,8 +214,6 @@ Install child skills separately. Named tasks, specialized launchers, and built-i
 
 - **`writing-adrs`**: Creates architectural decision records and updates existing records in place when agreed decisions change. It records settled decisions, binding values, terse rules, accepted trade-offs, and ADR cross-references in a refactor-resistant format.
 
-- **`report-gotchas`**: Near the end of complicated implementation work, posts meaningful caveats, failed checks, unfinished work, or required human action to a configured Discord channel. It sends nothing when there is no new caveat. All providers use one shared skill and run the bundled Python reporter directly; see the [guide](docs/user/tools/productivity/report-gotchas.md) to configure the webhook. Submission posts the supplied Markdown directly, waits for Discord to confirm it, and prints "Report successfully posted to Discord." Failures return an error so the agent can preserve the caveat in its final response. Reports contain no automatic Git or session metadata.
-
 ### Hooks
 
 Hooks do not need a skill invocation. Select them in the catalogue and restart the target product so it reloads its configuration.
@@ -229,8 +227,6 @@ Hooks do not need a skill invocation. Select them in the catalogue and restart t
 | `on-read-reminder` | Claude Code, ChatGPT, Pi | Reminds the agent to read required guidance when it reads paths matching configured patterns. |
 | `on-edit-reminder` | Claude Code, ChatGPT, Pi | Lets a matching edit land, then requires the relevant guidance to be read and violations corrected. |
 | `on-edit-block` | Claude Code, ChatGPT, Pi | Denies a matching edit until the required guidance has been read or delivered in the current session branch. |
-| `prefer-read-tool` | Claude Code | Nudges the agent toward the reviewable Read tool after shell-based file reads. |
-| `prefer-edit-tool` | Claude Code | Nudges the agent toward Write/Edit after shell-based file changes. |
 | `prefer-fewer-comments` | Claude Code, ChatGPT, Pi | Flags newly written comments or docstrings that exceed an editable budget. Pi wraps native writes/edits with exact mutation snapshots. |
 | `mid-prompt-skills` | Claude Code, ChatGPT, Pi | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
 | `file-mentions` | Pi | Includes `@file` contents and bounded `@directory` listings directly in the prompt. |
@@ -823,7 +819,7 @@ $checkout = (Get-Location).Path # Run from the Harness checkout.
 $project = "C:\path\to\your-project"
 uvx --no-cache --from "$checkout" harness --local "$checkout" --root "$project"
 # Non-interactive installation:
-uvx --no-cache --from "$checkout" harness --local "$checkout" install report-gotchas subagents --root "$project"
+uvx --no-cache --from "$checkout" harness --local "$checkout" install audit subagents --root "$project"
 ```
 
 `--local` reads the checkout's catalogue and installs its Python runtime tools
