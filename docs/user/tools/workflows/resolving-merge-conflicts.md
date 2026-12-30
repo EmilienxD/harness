@@ -1,6 +1,6 @@
 # Resolving merge conflicts
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install resolving-merge-conflicts`. See [installation and scope](../../getting-started.md).
 

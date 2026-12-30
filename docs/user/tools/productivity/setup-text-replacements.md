@@ -1,6 +1,6 @@
 # Setup text replacements
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install setup-text-replacements`. See [installation and scope](../../getting-started.md).
 

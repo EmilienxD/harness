@@ -1,6 +1,6 @@
 # Flush out useless tests
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install flush-out-useless-tests`. See [installation and scope](../../getting-started.md).
 

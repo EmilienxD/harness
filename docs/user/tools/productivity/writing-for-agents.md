@@ -1,6 +1,6 @@
 # Writing for agents
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install writing-for-agents`. See [installation and scope](../../getting-started.md).
 

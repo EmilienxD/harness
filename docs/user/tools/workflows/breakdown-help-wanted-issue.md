@@ -1,6 +1,6 @@
 # Break down a help wanted issue
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install breakdown-help-wanted-issue`. See [installation and scope](../../getting-started.md).
 
