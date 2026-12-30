@@ -10,10 +10,9 @@ from harness_cli.receipts import ReceiptStore
 from harness_cli.pi_packages import package_root
 
 
-GUARDS = {"on-read-reminder", "on-edit-reminder", "on-edit-block"}
 ISSUES = {"issue-readers", "issue-writers"}
 TRANSPORT_ONLY = {
-    "command-guard", "prefer-fewer-comments", "no-new-documents", "commit",
+    "command-guard", "prefer-fewer-comments", "no-new-documents",
     "cleanup-git", "grill-me-in-cloud", "enable-desktop-notification",
 }
 
@@ -71,7 +70,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
     assert not (target.install_root / "hooks").exists()
     command_skills = {
         "auto": ("auto",),
-        "commit": ("commit",),
         "issue-writers": ("publish-issues",),
         "no-new-documents": ("approve-doc-draft", "reject-doc-draft"),
         "enable-desktop-notification": ("enable-desktop-notification",),
@@ -99,7 +97,7 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
     assert not (target.install_root / "hooks").exists()
 
 
-@pytest.mark.parametrize("name", sorted(GUARDS | ISSUES | TRANSPORT_ONLY))
+@pytest.mark.parametrize("name", sorted(ISSUES | TRANSPORT_ONLY))
 def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
     # These checks exercise file/dependency ownership, not host product actions.
     available = {key: replace(tool, actions=()) for key, tool in discover().items()}
@@ -108,8 +106,6 @@ def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
     expected = {name, "pi-transport"}
-    if name in GUARDS:
-        expected.update({"pi-path-guards", "path-guard-common"})
     if name in ISSUES:
         expected.add("pi-issue-workflows")
 
@@ -118,8 +114,6 @@ def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
     assert set(installer.installation["packages"]) == expected
     support = package_root(installer.target.install_root, name) / "harness"
     assert (support / "pi-transport/transport.ts").is_file()
-    assert (support / "pi-path-guards/path_guards.ts").is_file() == (name in GUARDS)
-    assert (support / "pi-path-guards/path_guards.py").is_file() == (name in GUARDS)
     assert (support / "pi-issue-workflows/workflows.ts").is_file() == (name in ISSUES)
     installer.reconcile(set())
     assert installer.installation["packages"] == {}
@@ -127,15 +121,15 @@ def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
 
 
 def test_shared_transport_survives_removal_of_other_helper_families(tmp_path):
-    available = discover()
+    available = {key: replace(tool, actions=(), requires=()) for key, tool in discover().items()}
     installer = CatalogueInstaller(
         available, Target.for_project(tmp_path / "project", Platform.PI),
         ReceiptStore.load(tmp_path / "receipts.json"),
     )
-    installer.reconcile({"on-edit-block", "issue-readers", "command-guard"})
+    installer.reconcile({"subagents", "issue-readers", "command-guard"})
     installer.reconcile({"issue-readers", "command-guard"})
     platform = installer.target.install_root
-    assert not package_root(platform, "pi-path-guards").exists()
+    assert not package_root(platform, "pi-subagents-toolkit").exists()
     assert (package_root(platform, "issue-readers") / "harness/pi-issue-workflows/workflows.ts").is_file()
     assert (package_root(platform, "command-guard") / "harness/pi-transport/transport.ts").is_file()
     installer.reconcile({"command-guard"})
@@ -143,3 +137,19 @@ def test_shared_transport_survives_removal_of_other_helper_families(tmp_path):
     assert (package_root(platform, "command-guard") / "harness/pi-transport/transport.ts").is_file()
     installer.reconcile(set())
     assert not package_root(platform, "pi-transport").exists()
+
+
+@pytest.mark.parametrize("platform", [Platform.CLAUDE, Platform.CHATGPT, Platform.PI])
+def test_platform_filtered_coupled_dependencies(tmp_path, platform):
+    available = {key: replace(tool, requires=()) for key, tool in discover().items()}
+    installer = CatalogueInstaller(
+        available, Target.for_project(tmp_path / "project", platform),
+        ReceiptStore.load(tmp_path / "receipts.json"),
+    )
+    installer.reconcile({"issue-readers", "issue-writers"})
+    pi_deps = {"pi-issue-workflows", "pi-transport"} if platform is Platform.PI else set()
+    assert set(installer.installation["packages"]) == {"issue-readers", "issue-writers"} | pi_deps
+    installer.reconcile({"issue-readers"})
+    assert set(installer.installation["packages"]) == {"issue-readers"} | pi_deps
+    installer.reconcile(set())
+    assert installer.installation["packages"] == {}

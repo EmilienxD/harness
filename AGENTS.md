@@ -22,7 +22,7 @@ operations distinct from the persistent-session commands `run`, `ask`, `reply`, 
   implementation decisions and verification limits live in `docs/user/tools/` by tool;
   the root `README.md` is the catalogue overview. Inspect a platform `SKILL.md` when implementation details are needed.
 - `harness/vscode/`: Aboard's VS Code installer package and its coupled Auto Run integration.
-- `harness/internal/`: non-selectable shared dependencies. Pi transport, path guards, and issue
+- `harness/internal/`: non-selectable shared dependencies. Pi transport and issue
   workflows are separate packages; tool-specific entry points and policy cores stay with their tools.
 - `apps/aboard/`: application implementation, with its own user-facing `README.md` and local `AGENTS.md`
   navigation map.

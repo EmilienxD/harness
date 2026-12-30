@@ -30,7 +30,7 @@ Private project settings take priority over shared project settings, personal se
 
 ## Guard policies
 
-Install a guard, then customize its installed policy if your repository needs different rules. Read and edit reminders need rules that identify the affected paths and required guidance. Command Guard includes starter rules for common dangerous commands. Harness preserves your policy edits during upgrades. Start the agent in the project where you configured the policy.
+Install a guard, then customize its installed policy if your repository needs different rules. Command Guard includes starter rules for common dangerous commands. Harness preserves your policy edits during upgrades. Start the agent in the project where you configured the policy.
 
 Guards help prevent mistakes in supported tool calls. They are not security sandboxes.
 

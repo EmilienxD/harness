@@ -10,14 +10,13 @@ import { OpenAiProtocolError, startFakeOpenAiServer, type OpenAiResponsesRequest
 import { canonicalMkdtemp } from "../../core/temp.js";
 import { findHarnessRoot, initializeRepository, isolatedCodexEnvironment, pythonCommand } from "../issues/support.js";
 
-export type HookTool = "auto" | "commit" | "issue-writers" | "mid-prompt-skills" | "grill-me-in-cloud" | "subagents" | "no-new-documents" | "command-guard" | "ship";
+export type HookTool = "auto" | "issue-writers" | "mid-prompt-skills" | "grill-me-in-cloud" | "subagents" | "no-new-documents" | "command-guard" | "ship";
 export type HookEvent = "UserPromptSubmit" | "PreToolUse" | "PostToolUse" | "Stop" | "SessionStart";
 export type Failure = "exception" | "handled" | "policy" | "completed";
 const execFileAsync = promisify(execFile);
 
 const SOURCES: Record<HookTool, string> = {
   auto: "harness/vscode/auto/auto_hook.py",
-  commit: "harness/engineering/commit/commit_hook.py",
   "issue-writers": "harness/building/issue-writers/issue_writers_hook.py",
   "mid-prompt-skills": "harness/productivity/mid-prompt-skills/mid_prompt_skills_hook.py",
   "grill-me-in-cloud": "harness/planning/grill-me-in-cloud/grill_me_in_cloud_hook.py",
@@ -27,7 +26,7 @@ const SOURCES: Record<HookTool, string> = {
   ship: "harness/in-progress/ship/ship_hook.py",
 };
 const TARGETS: Record<HookTool, string> = {
-  auto: "hook.urllib.request.urlopen", commit: "hook._repo_root", "issue-writers": "hook.core.prepare_drafting_context",
+  auto: "hook.urllib.request.urlopen", "issue-writers": "hook.core.prepare_drafting_context",
   "mid-prompt-skills": "hook.handle", "grill-me-in-cloud": "hook.handle", subagents: "hook.handle",
   "no-new-documents": "hook._configuration", "command-guard": "hook.denial_reason", ship: "hook.check",
 };
@@ -75,9 +74,8 @@ export async function runHookFailureJourney(tool: HookTool, event: HookEvent, fa
       'sys.argv = [str(source), "--chatgpt"]',
       'def fail(*args, **kwargs): raise RuntimeError("fixture dependency failure")',
       ...(failure === "exception" ? [`${tool === "no-new-documents" && event === "UserPromptSubmit" ? "hook.handle_prompt" : TARGETS[tool]} = fail`] : []),
-      ...(failure === "handled" && tool === "commit" ? ["hook._repo_root = lambda *args: None"] : []),
       ...(failure === "completed" && tool === "auto" ? ['hook.urllib.request.urlopen = lambda *a, **k: io.StringIO(json.dumps({"message": "fixture completed"}))'] : []),
-      `raise SystemExit(hook.${tool === "commit" || tool === "issue-writers" ? "entrypoint" : "main"}())`,
+      `raise SystemExit(hook.${tool === "issue-writers" ? "entrypoint" : "main"}())`,
       "",
     ].join("\n"), "utf8");
     if (failure === "policy") {
@@ -91,7 +89,6 @@ export async function runHookFailureJourney(tool: HookTool, event: HookEvent, fa
     } }), "utf8");
     await writeFile(join(project, "sentinel.txt"), "before\n", "utf8");
     await initializeRepository(project);
-    if (failure === "completed" && tool === "commit") await writeFile(join(project, "sentinel.txt"), "after\n", "utf8");
     server = await startFakeOpenAiServer({
       scenarioCatalogHash: createHash("sha256").update("hook-failures:v1").digest("hex"),
       transition: (request) => transition(request, event, tool),
@@ -108,15 +105,13 @@ export async function runHookFailureJourney(tool: HookTool, event: HookEvent, fa
       delete env.ABOARD_BRIDGE_PORT;
       delete env.ABOARD_BRIDGE_TOKEN;
     }
-    const prompt = tool === "auto" ? "$auto" : tool === "commit" ? (failure === "completed" ? "$commit fixture completion" : "$commit fixture failure") : tool === "issue-writers" ? "$draft-issue fixture" : "fixture";
+    const prompt = tool === "auto" ? "$auto" : tool === "issue-writers" ? "$draft-issue fixture" : "fixture";
     const result = await runCodex(["exec", "--json", "--dangerously-bypass-hook-trust", "--dangerously-bypass-approvals-and-sandbox", prompt], project, env, 30_000);
     if (result.timedOut) throw new Error(`Codex did not settle for ${tool} ${event}`);
     return {
       code: result.code, inferenceRequests: server.assertions().inferenceRequests,
       unexpectedRequests: server.assertions().unexpectedRequests,
       sentinel: await readFile(join(project, "sentinel.txt"), "utf8"),
-      commitSubject: failure === "completed" && tool === "commit"
-        ? (await execFileAsync("git", ["log", "-1", "--format=%s"], { cwd: project, windowsHide: true, encoding: "utf8" })).stdout.trim() : null,
     };
   } finally {
     await server?.close();

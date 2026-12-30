@@ -23,15 +23,12 @@ npm run e2e:pi
 npm run test:pi
 npm run test:pi-package-precedence
 npm run test:pi-shared-skills
-npm run test:path-guards
-npm run test:pi-path-guards
+npm run test:session-guards
 npm run test:pi-command-guard
 npm run test:pi-prefer-fewer-comments
 npm run test:pi-issues
 npm run test:pi-no-new-documents
 npm run test:pi-cleanup-git
-npm run test:pi-test-workflows
-npm run test:pi-commit
 npm run test:pi-desktop-notification
 npm run test:pi-subagents
 npm run test:pi-web-toolkit
@@ -363,18 +360,7 @@ existing disposable fixture rules from the `harness-e2e` skill. Supply any scope
 credentials explicitly for that journey; keep model-service credentials excluded. Do not reset
 shared remote state to prepare a local Pi smoke run.
 
-## Pi commits and desktop notifications
-
-`test:pi-commit` installs the actual `commit` package and exercises the native command through
-Pi headless JSON/RPC against the fake Responses API shared with Codex. Acceptance inspects real
-Git HEAD, commit paths/trailer and index contents, active-branch receipts and exact inference
-counts. It covers dry runs, command/skill aliases, successful native and shell changes, uncertain
-attribution, preexisting work, unrelated staging, reload/resume/tree/fork identity, merge refusal,
-literal filenames, failed shell effects and dependency removal. The separate authenticated loopback
-Gemini fixture verifies direct AI generation, failed-generation explicit-message recovery, and
-working-tree/index changes arriving during generation. All four project/user × JSON/RPC combinations run.
-Pi's event attribution conservatively refuses overlapping same-path/shell calls and unrecognized
-mutators; passing this fixture does not certify arbitrary extension I/O.
+## Pi desktop notifications
 
 `test:pi-desktop-notification` runs project/user installs with real Pi, the installed Python
 adapter and the shared OS notifier. Its recording executable replaces only the native desktop
@@ -388,8 +374,7 @@ A separate real-provider failure/abort journey verifies one explicit status noti
 Acceptance was run on Windows with Pi 1.2.0. Run `npm run e2e:pi-desktop-notification -- --native`
 for an explicit real-desktop smoke through the installed Pi package. The existing Windows notifier
 successfully submitted a toast without the recording backend, and the user confirmed visible
-delivery. POSIX desktop services and the interactive Pi TUI remain outside this headless gate. `--ai` requires its own explicitly
-requested Gemini service; command integration uses fake inference, never paid Pi inference.
+delivery. POSIX desktop services and the interactive Pi TUI remain outside this headless gate.
 
 ## Pi Web Toolkit
 
@@ -481,16 +466,7 @@ This certifies Windows headless integration, not the Pi TUI, POSIX, or Claude/Co
 Pi children through real CLIs. Unpublished runtime changes use checkout-source acceptance;
 advance the manifest's immutable source pin when releasing those changes.
 
-## Pi path guards
-
-`test:pi-path-guards` installs the real `on-read-reminder`, `on-edit-reminder`, and
-`on-edit-block` catalogue payloads with their coupled `pi-path-guards` and `pi-transport`
-dependencies. It exercises headless JSON/RPC and project/user installations through the fake
-Responses endpoint. Assertions
-cover original tool output, additive guidance, cooldown, failed calls, complete and partial reads,
-denied mutation effects, shell reads, nested native calls, reload/tree ancestry, exact bytes,
-inference counts, starter preservation, and removal of the last dependent's bridge. Test-only
-probe commands orchestrate lifecycle changes without inference; production guards decide policy.
+## Pi command guard
 
 `test:pi-command-guard` installs the real `command-guard` 2.2.1 payload with its coupled
 `pi-transport` dependency. It runs the installed Pi 1.2.0 JSON/RPC CLI at project and user scopes
@@ -511,7 +487,7 @@ comment/doc/header/density budgets, directives, ordered exemptions and project p
 cooldown, distinct outside-project files, failed edits, native `@` paths, multi-edit diffs and BOM/CRLF bytes. A bounded analysis
 failure preserves the mutation and adds a diagnostic. Receipts contain no file snapshots.
 
-The lifecycle journey exercises concurrent nested native writes alongside the actual edit guards,
+The lifecycle journey exercises concurrent nested native writes alongside `no-new-documents`,
 denied mutation effects, one comment receipt per file cooldown, reload, tree ancestry, exact saved
 session resume, zero-inference lifecycle commands and shared dependency removal. A sixth journey
 removes/restores the real helper, verifies successful writes and unspent cooldown across the outage,
@@ -547,7 +523,7 @@ The run closes only its UUID-tagged issues and restores any gateway label it add
 resets the fixture, changes branches, or recreates the repository. Run this explicit live command
 when GitHub acceptance is needed; `npm test` retains credential-free local journeys.
 
-## Pi document drafts, Git cleanup and test workflows
+## Pi document drafts and Git cleanup
 
 `test:pi-no-new-documents` installs actual project/user catalogue payloads, then runs JSON/RPC
 with the fake Responses endpoint shared with Codex. It checks denied direct/shell/nested creations,
@@ -569,12 +545,6 @@ Inventory collection performs only local Git and fake paginated GitHub reads. Th
 waits for named approval, rechecks live state, preserves a branch with newly arrived commits, and
 removes only the approved merged branch/worktree. Unrelated input starts no inventory; unavailable
 skills/helpers stop before inference. These checks certify integration, not unscripted cleanup judgment.
-
-`test:pi-test-workflows` installs the shared skill and executes its bundled Python script
-with package managers offline and no installed helper CLI. Project JSON and user RPC run a passing acceptance check before explicit confirmation,
-then introduce a regression and prove failed acceptance leaves verification stale. Broken/invalid
-coverage, exact hashes, request counts, skill removal and absence of installed host CLIs are checked. Status
-and confirmation do not execute the acceptance steps themselves.
 
 These journeys use real Pi 1.2.0 on Windows, isolated configuration/session directories and fake
 inference only. POSIX runtime acceptance and Pi TUI behavior need their own applicable checks.

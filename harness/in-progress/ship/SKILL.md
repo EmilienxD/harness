@@ -39,7 +39,7 @@ Keep each issue's working files in its **run directory**, `~/.harness/ship/<owne
 5. **Worktree.** Create the worktree and a descriptive branch with the project's worktree script from `setup-git-worktree-maker`; it copies ignored configuration and installs dependencies. When the script is missing or fails, stop, report what it left behind, and suggest `setup-git-worktree-maker`.
 6. **Define success** in the worktree.
    - Write unit test stubs in the instructed folder (default `tests/unit/`): real names, a docstring stating the observable check, and a deliberately failing body such as `pytest.fail("not implemented")`. Run them and see each fail on that assertion, not on import or setup.
-   - Create or update one test workflow per capability in the instructed folder (default `tests/workflow/`) in the `test-workflows` format, with `covers` globs for every behavior file. Include existing workflows the work affects.
+   - Create or update one Markdown test workflow per capability in the instructed folder (default `tests/workflow/`) with `covers` frontmatter globs for every behavior file, preconditions, steps, acceptance criteria, and potential problems. Include existing workflows the work affects.
    - Commit only these files as the branch's first commit, the **anchor**, and record it in `run.json`.
 7. **Hand off.** Write `implementer-context.md` from the issue's requirements and comments, quoting their wording and citing comment URLs; translate labels and merge mode into plain work decisions. Write `prompt.md` from [the implementer prompt template](references/implementer-prompt.md). Launch, adding `--difficulty` when an `[AI]-*-difficulty` label exists and `--parent <Lead session ID>` when `HARNESS_SESSION_ID` is unset:
 

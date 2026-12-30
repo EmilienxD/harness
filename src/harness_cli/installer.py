@@ -427,6 +427,7 @@ class CatalogueInstaller:
         self._pi_payloads.clear()
         self._pi_caches.clear()
         current = self.installation["packages"]
+        retired = set(current) - set(self.available)
         self._preserved = (
             (set(current) & set(self.available)) - self.update_packages
             if self.update_packages is not None else set()
@@ -448,8 +449,12 @@ class CatalogueInstaller:
                 while True:
                     consumers = {
                         name for name in self._preserved
-                        if any(dependency.name not in self._preserved and dependency.name in current
-                               for dependency in self.available[name].dependencies)
+                        if any(
+                            dependency.name not in self._preserved
+                            and dependency.name in current
+                            and dependency.name not in retired
+                            for dependency in self.available[name].dependencies
+                        )
                     }
                     if not consumers:
                         break
@@ -465,6 +470,27 @@ class CatalogueInstaller:
                             dependency, lifecycle="coupled" if dependency in coupled else "shared"
                         )
                         for dependency in receipt.get("dependencies", [])
+                        if dependency in current
+                    ),
+                    platform_support={self.target.platform: PlatformSupport(SupportStatus.SUPPORTED)},
+                )
+            for name in retired:
+                receipt = current[name]
+                coupled = receipt.get("coupledDependencies", [])
+                available[name] = Tool(
+                    name=name,
+                    version=str(receipt.get("version", "0.0.0")),
+                    description="",
+                    root=self.target.install_root,
+                    files=(),
+                    actions=(),
+                    requires=(),
+                    dependencies=tuple(
+                        PackageDependency(
+                            dependency, lifecycle="coupled" if dependency in coupled else "shared"
+                        )
+                        for dependency in receipt.get("dependencies", [])
+                        if dependency in current
                     ),
                     platform_support={self.target.platform: PlatformSupport(SupportStatus.SUPPORTED)},
                 )
@@ -504,6 +530,7 @@ class CatalogueInstaller:
                             available[name] = self._upstream_staging.acquire(tool)
                         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                             raise InstallError(f"could not acquire {name}: {exc}") from exc
+                self._preserved |= retired
                 return available
             self._preserved.difference_update(required)
 
@@ -749,7 +776,8 @@ class CatalogueInstaller:
         return order
 
     def plan(self, requested_names: set[str]) -> tuple[list[ResolvedPackage], list[Change]]:
-        missing = sorted(requested_names - self.available.keys())
+        current = self.installation["packages"]
+        missing = sorted(requested_names - self.available.keys() - current.keys())
         if missing:
             raise InstallError(f"unknown catalogue package(s): {', '.join(missing)}")
         try:

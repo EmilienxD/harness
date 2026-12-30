@@ -88,8 +88,7 @@ def test_native_package_starter_skills_have_one_installed_copy(tmp_path, monkeyp
 
 
 @pytest.mark.parametrize("name", [
-    "command-guard", "no-new-documents", "on-edit-block", "on-edit-reminder",
-    "on-read-reminder", "prefer-fewer-comments",
+    "command-guard", "no-new-documents", "prefer-fewer-comments",
 ])
 def test_native_user_guard_policy_stays_editable_outside_the_package(tmp_path, monkeypatch, name, fake_pi_packages):
     available = discover()

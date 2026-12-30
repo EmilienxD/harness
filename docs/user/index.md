@@ -17,7 +17,7 @@ Harness adds independently selectable tools to Claude Code, ChatGPT, and Pi. Sta
 
 ## Find the right tool
 
-- [Planning, building, and shipping](tools/workflows.md) covers research, design, testing, issues, and commits.
+- [Planning, building, and shipping](tools/workflows.md) covers research, design, testing, issues, and Git workflows.
 - [Productivity tools](tools/productivity.md) helps with everyday agent interactions.
 - [Guards and extensions](tools/guards-and-extensions.md) adds reminders and checks for common mistakes.
 - [Configuration](configuration.md) explains scope, private board connections, and customization.
