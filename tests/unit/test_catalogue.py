@@ -1225,20 +1225,20 @@ def test_grill_me_in_cloud_install_ignores_local_config_without_editing_project_
 
 
 def test_chatgpt_install_uses_native_hooks_and_skill_roots(tmp_path):
-    tool = discover()["grill-me-in-cloud"]
+    tool = discover()["enable-desktop-notification"]
     target = Target.for_project(tmp_path, platform="chatgpt")
     CatalogueInstaller({tool.name: tool}, target, ReceiptStore.load(tmp_path / "receipts.json")).reconcile({tool.name})
 
-    assert (tmp_path / ".codex/hooks/grill_me_in_cloud_hook.py").is_file()
-    assert (tmp_path / ".agents/skills/grill-me-in-cloud/SKILL.md").is_file()
-    assert (tmp_path / ".agents/skills/grill-me-in-cloud/agents/openai.yaml").is_file()
+    assert (tmp_path / ".codex/hooks/enable_desktop_notification_hook.py").is_file()
+    assert (tmp_path / ".agents/skills/enable-desktop-notification/SKILL.md").is_file()
+    assert (tmp_path / ".agents/skills/enable-desktop-notification/agents/openai.yaml").is_file()
     assert not (tmp_path / ".claude").exists()
 
     hooks = json.loads((tmp_path / ".codex/hooks.json").read_text(encoding="utf-8"))["hooks"]
-    assert set(hooks) == {"PostToolUse", "UserPromptSubmit"}
+    assert set(hooks) == {"Stop", "UserPromptSubmit"}
     for groups in hooks.values():
         command = groups[0]["hooks"][0]["command"]
-        assert "grill_me_in_cloud_hook.py" in command
+        assert "enable_desktop_notification_hook.py" in command
         assert "--chatgpt" in command
         assert "${" not in command
 

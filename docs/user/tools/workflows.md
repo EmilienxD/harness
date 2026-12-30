@@ -8,7 +8,7 @@ Install any package below from the Harness catalogue, or run `harness install <p
 | [`breakdown-help-wanted-issue`](workflows/breakdown-help-wanted-issue.md) | Claude Code, ChatGPT, Pi, Antigravity | Explore a request and agree with the user on what to build |
 | [`flush-out-useless-tests`](workflows/flush-out-useless-tests.md) | Claude Code, ChatGPT, Pi, Antigravity | Audits passing tests in up to 35 test files and proposes cleanup for approval |
 | [`grill-me`](workflows/grill-me.md) | Claude Code, ChatGPT, Pi, Antigravity | Interviews you to stress-test a plan or design |
-| [`grill-me-in-cloud`](workflows/grill-me-in-cloud.md) | Claude Code, ChatGPT, Pi | Publishes visual design interviews to a persistent hosted board |
+| [`grill-me-in-cloud`](workflows/grill-me-in-cloud.md) | Claude Code, ChatGPT, Pi, Antigravity | Publishes visual design interviews to a persistent hosted board |
 | [`issue-readers`](workflows/issue-readers.md) | Claude Code, ChatGPT, Pi, Antigravity | Prepare issue and commit context for address and review workers |
 | [`issue-writers`](workflows/issue-writers.md) | Claude Code, ChatGPT, Pi, Antigravity | Draft specifications and GitHub issues as portable Markdown batches and publish them safely |
 | [`lavish`](workflows/lavish.md) | Claude Code, ChatGPT, Pi | Create reviewable HTML artifacts with the Lavish Editor |

@@ -32,6 +32,7 @@ ANTIGRAVITY_PORTABLE_PACKAGES = (
     "decisions",
     "flush-out-useless-tests",
     "grill-me",
+    "grill-me-in-cloud",
     "handoff",
     "handoff-grilling",
     "issue-readers",
@@ -66,7 +67,6 @@ UNSUPPORTED_HOOK_PACKAGES = (
     "redirect-subagents",
     "usage-limit-wait",
     "subagents",
-    "grill-me-in-cloud",
     "aboard",
 )
 
@@ -110,7 +110,7 @@ def test_antigravity_supported_set_matches_the_27_portable_packages_exactly():
         if tool.support_for(Platform.ANTIGRAVITY).status is SupportStatus.SUPPORTED
     }
     assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES) | set(ANTIGRAVITY_HOOK_PACKAGES)
-    assert len(supported) == 30
+    assert len(supported) == 31
     for hook_pkg in UNSUPPORTED_HOOK_PACKAGES:
         assert available[hook_pkg].support_for(Platform.ANTIGRAVITY).status is SupportStatus.UNSUPPORTED
     assert DEFAULT_PLATFORMS == (Platform.CLAUDE, Platform.CHATGPT)
@@ -176,6 +176,7 @@ def test_antigravity_portable_package_installs_and_removes_cleanly(
     assert all(path.is_file() for path in installed_paths)
     expected_support = {
         "cleanup-git": {"inventory.py"},
+        "grill-me-in-cloud": {"grill.py"},
         "issue-readers": {"issue_context.py"},
         "issue-writers": {"issues_core.py", "issue_drafts.py"},
         "tdd": {"tests.md", "mocking.md"},
