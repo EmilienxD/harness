@@ -8,7 +8,6 @@ export function normalizePiLifecycle(kind: PlatformLifecycleKind, payload: unkno
   const common = { agentId: string("agentId") as AgentId, sessionId: string("sessionId") as SessionId };
   switch (kind) {
     case "start": return { type: "start", ...common };
-    case "prompt": return { type: "prompt", ...common };
     case "end": return { type: "end", ...common, reason: value.reason === "new" || value.reason === "fork" ? "clear" : value.reason === "resume" ? "resume" : "other" };
     case "compaction": return { type: "compaction", ...common, ...(typeof value.summary === "string" ? { summary: value.summary } : {}) };
     case "stop": return { type: "stop", ...common, cwd: string("cwd"), lastAssistantMessage: string("lastAssistantMessage"), exitCode: 0 };

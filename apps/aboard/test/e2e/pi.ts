@@ -129,7 +129,6 @@ export async function runPiSmoke(): Promise<void> {
     await execute(auto);
     assert.equal(fixture.assertions().inferenceRequests, beforeAuto);
     assert.equal(observations.filter((e) => e.route === "/hooks/auto").length, 1);
-    assert.equal(observations.filter((e) => e.route === "/hooks/prompt-submit" && e.body.agentId === "agent-auto").length, 0);
     // A broken mandatory extension must stop before the first model request.
     const broken = join(fixture.root, "broken.ts");
     await writeFile(broken, "this is invalid TypeScript {");

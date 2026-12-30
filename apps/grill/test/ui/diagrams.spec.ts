@@ -21,7 +21,6 @@ test("conversion failure retries locally while other diagrams and authored contr
     active_round_number: 1,
     answered_count: 0,
     question_count: 1,
-    aboard: null,
   };
   const round = {
     id: "failure-round",
@@ -29,7 +28,6 @@ test("conversion failure retries locally while other diagrams and authored contr
     number: 1,
     status: "active",
     answers: [],
-    prompt_snapshots: [],
     payload: {
       questions: [
         {
@@ -53,11 +51,11 @@ test("conversion failure retries locally while other diagrams and authored contr
   };
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === "/api/v1/changes") return route.fulfill({ json: { content: "1", presence: "online" } });
+    if (path === "/api/v1/changes") return route.fulfill({ json: { content: "1" } });
     if (path === "/api/v1/sessions") return route.fulfill({ json: { sessions: [session] } });
-    if (path === "/api/v1/sessions/chatgpt/failure-session")
+    if (path === "/api/v1/interviews/chatgpt%3Afailure-session")
       return route.fulfill({
-        json: { session, rounds: [{ id: round.id, number: 1, status: "active" }], aboard: null },
+        json: { session, rounds: [{ id: round.id, number: 1, status: "active" }] },
       });
     if (path === "/api/v1/rounds/failure-round") return route.fulfill({ json: { round } });
     if (path === "/api/v1/rounds/failure-round/scenes") return route.fulfill({ json: { scenes: [] } });

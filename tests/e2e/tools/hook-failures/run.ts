@@ -10,7 +10,7 @@ import { OpenAiProtocolError, startFakeOpenAiServer, type OpenAiResponsesRequest
 import { canonicalMkdtemp } from "../../core/temp.js";
 import { findHarnessRoot, initializeRepository, isolatedCodexEnvironment, pythonCommand } from "../issues/support.js";
 
-export type HookTool = "auto" | "commit" | "issue-writers" | "mid-prompt-skills" | "grill-me-in-cloud" | "subagents" | "no-new-documents" | "command-guard" | "ship";
+export type HookTool = "auto" | "commit" | "issue-writers" | "mid-prompt-skills" | "subagents" | "no-new-documents" | "command-guard" | "ship";
 export type HookEvent = "UserPromptSubmit" | "PreToolUse" | "PostToolUse" | "Stop" | "SessionStart";
 export type Failure = "exception" | "handled" | "policy" | "completed";
 const execFileAsync = promisify(execFile);
@@ -20,7 +20,6 @@ const SOURCES: Record<HookTool, string> = {
   commit: "harness/engineering/commit/commit_hook.py",
   "issue-writers": "harness/building/issue-writers/issue_writers_hook.py",
   "mid-prompt-skills": "harness/productivity/mid-prompt-skills/mid_prompt_skills_hook.py",
-  "grill-me-in-cloud": "harness/planning/grill-me-in-cloud/grill_me_in_cloud_hook.py",
   subagents: "harness/productivity/subagents/runtime/src/subagents_runtime/hooks.py",
   "no-new-documents": "harness/guards/no-new-documents/no_new_documents_hook.py",
   "command-guard": "harness/guards/command-guard/command_guard_hook.py",
@@ -28,7 +27,7 @@ const SOURCES: Record<HookTool, string> = {
 };
 const TARGETS: Record<HookTool, string> = {
   auto: "hook.urllib.request.urlopen", commit: "hook._repo_root", "issue-writers": "hook.core.prepare_drafting_context",
-  "mid-prompt-skills": "hook.handle", "grill-me-in-cloud": "hook.handle", subagents: "hook.handle",
+  "mid-prompt-skills": "hook.handle", subagents: "hook.handle",
   "no-new-documents": "hook._configuration", "command-guard": "hook.denial_reason", ship: "hook.check",
 };
 

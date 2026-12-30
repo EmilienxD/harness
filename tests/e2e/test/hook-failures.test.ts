@@ -8,7 +8,6 @@ const cases: readonly [HookTool, HookEvent, Failure][] = [
   ["commit", "PreToolUse", "exception"], ["commit", "PostToolUse", "exception"],
   ["issue-writers", "UserPromptSubmit", "exception"],
   ["mid-prompt-skills", "UserPromptSubmit", "exception"],
-  ["grill-me-in-cloud", "UserPromptSubmit", "exception"], ["grill-me-in-cloud", "PostToolUse", "exception"],
   ["subagents", "UserPromptSubmit", "exception"], ["subagents", "PreToolUse", "exception"],
   ["subagents", "PostToolUse", "exception"], ["subagents", "Stop", "exception"], ["subagents", "SessionStart", "exception"],
   ["no-new-documents", "PreToolUse", "policy"], ["no-new-documents", "PreToolUse", "exception"],
