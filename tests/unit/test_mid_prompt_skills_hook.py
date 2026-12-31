@@ -1,6 +1,7 @@
 """Tests for the mid-prompt-skills hook."""
 import io
 import json
+import tomllib
 import re
 import sys
 from pathlib import Path
@@ -124,11 +125,12 @@ def test_chatgpt_linked_mid_prompt_skill_uses_the_selected_skill_path(env, tmp_p
 
 
 def test_chatgpt_package_installs_the_hook_and_fragment():
-    manifest = (HOOK_DIR / "harness.toml").read_text(encoding="utf-8")
+    manifest = tomllib.loads((HOOK_DIR / "harness.toml").read_text(encoding="utf-8"))
     fragment = json.loads((HOOK_DIR / "chatgpt" / "hooks.fragment.json").read_text(encoding="utf-8"))
 
-    assert '[platforms.chatgpt]\nstatus = "supported"' in manifest
-    assert 'platforms = ["claude", "chatgpt"]' in manifest
+    assert manifest["platforms"]["chatgpt"]["status"] == "supported"
+    assert any(mapping["src"] == "mid_prompt_skills_hook.py" and "chatgpt" in mapping["platforms"]
+               for mapping in manifest["files"])
     command = fragment["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"]
     assert command.endswith('mid_prompt_skills_hook.py" --chatgpt')
 

@@ -209,7 +209,7 @@ Hooks do not need a skill invocation. Select them in the catalogue and restart t
 | `exclude-unwanted-tools` | Pi | Removes `powershell`, `codemode`, `find`, `grep`, and `ls` from the session tool registry. |
 | `no-new-documents` | Claude Code, ChatGPT, Pi | Stops agents from creating files in configured documentation directories and has them write a draft for your approval instead. Edits to existing files are allowed. |
 | `prefer-fewer-comments` | Claude Code, ChatGPT, Pi | Flags newly written comments or docstrings that exceed an editable budget. Pi wraps native writes/edits with exact mutation snapshots. |
-| `mid-prompt-skills` | Claude Code, ChatGPT, Pi | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
+| `mid-prompt-skills` | Claude Code, ChatGPT, Pi; [Antigravity CLI preview](docs/user/tools/productivity/mid-prompt-skills.md) | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
 | `file-mentions` | Pi | Includes `@file` contents and bounded `@directory` listings directly in the prompt. |
 | `redirect-subagents` | Claude Code | Redirects built-in Agent tool work to configured alternate providers and returns the result to the parent session. |
 | `usage-limit-wait` | Claude Code, ChatGPT | Pauses at an exhausted subscription window and resumes after reset; usage-reader failures always fail open. |

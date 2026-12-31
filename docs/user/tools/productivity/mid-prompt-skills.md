@@ -1,6 +1,6 @@
 # Mid-prompt skills
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi**. An **Antigravity CLI** adapter is available for testing; live CLI and Paseo acceptance is pending.
 
 Install with `harness install mid-prompt-skills`. See [installation and scope](../../getting-started.md).
 
@@ -23,3 +23,17 @@ ChatGPT skills receive the original prompt rather than Claude-style argument sub
 ## Practical note
 
 If a mid-message invocation stays plain text, confirm that the skill is stored in one of the searched locations or select it through ChatGPT's skill picker. Put examples containing `/skill-name` or `$skill-name` in fenced code blocks when you want them treated as examples rather than invocations.
+
+## Antigravity CLI (preview)
+
+Install with `harness install mid-prompt-skills --platform antigravity`. To install for your user, add `--scope user`. Start a new Antigravity session and use its ordinary hook approval flow. No Paseo extension, MCP server, extra CLI, or second model is required by the hook.
+
+Use `Investigate this change, then /decisions`. The native loader keeps consecutive **leading** commands. For later names the adapter adds one user-level instruction step per distinct skill, in mention order, with the skill's source directory for relative references. It does not replace the message, run skill scripts, grant tool permissions, or terminate a turn.
+
+- **Discovery:** One mounted workspace. For direct, unversioned folders whose names match their skill names, the selected order is CLI-specific personal skills (`~/.gemini/antigravity-cli/skills/`, `~/.gemini/skills/`), the mounted project's `.agents/skills/` when Antigravity actually dispatches that project's hook, `~/.gemini/config/skills/`, then `~/.agents/skills/`. Manual-only skills can be named explicitly. A slash-disabled winner is not loaded, including when a lower-priority copy exists. A collision between the two CLI-specific roots is skipped because their tie-break is not documented.
+- **Trust:** A personal hook does not treat the list of mounted workspaces as proof of approval. It reads personal skills only, skipping names shadowed by a local directory. To load repository skills, install and approve the project hook. Neither registration walks into parent repositories or follows skill symlinks. When both registrations exist, the personal hook defers to the project copy.
+- **Limits:** No plugin catalogue, renamed skills, version channels, symlinks, multi-root resolution or arbitrary paths. If a skill manifest or repository customization configuration could change ordinary discovery, the adapter declines expansion. Use a native leading invocation instead. Put examples in fenced code blocks.
+- **Turn identity:** On the first `PreInvocation`, the adapter requires the final record in the bounded transcript tail to be a matching plain `USER_INPUT` with a step index. Missing or unfamiliar records produce no injection. A small database under `$HARNESS_STATE_DIR/mid-prompt-skills/` (default: `~/.harness/mid-prompt-skills/`) stores only a session hash and last handled input index. Identical submissions at new indices work; retries and background callbacks do not reuse a completed input.
+- **Verification boundary:** On Windows, installed project/user hook subprocesses were exercised with synthetic event sequences, racing retries, and disposable relative-file effects. In an isolated home, real `agy 1.6.6 --no-server -p` stopped at sign-in; `agy acp` accepted ACP `initialize` but returned `Authentication required` for `session/new` with no MCP servers. No authenticated CLI/Paseo model turn, native expansion ordering, transcript shape at hook time, or successful multi-step native effect was observed. Do not rely on this preview for unattended workflows without testing those in an authorized session.
+
+Contracts: [PreInvocation hooks](https://antigravity.google/docs/hooks/), [ACP hook working directory](https://antigravity.google/docs/ide/extensions/acp/), [agent skills](https://antigravity.google/docs/skills/), [CLI discovery precedence](https://antigravity.google/docs/customization-discovery/?tab=cli).
