@@ -17,6 +17,7 @@ Assets are copied from `docs/user/assets/` before development and production bui
 Search loads `/search-index.json` on first use.
 
 The Vercel project `harness-docs-emb10` must use **Root Directory: `apps/docs`** and
-enable **Include source files outside of the Root Directory**. The app's `vercel.json`
-sets the Next.js framework, `npm run build` and the `out` output directory. Keep the
+enable **Include source files outside of the Root Directory**. Leave **Output Directory**
+unset in Vercel: `apps/docs/vercel.json` sets the Next.js framework and `npm run build`,
+and Vercel automatically detects the static export (`output: "export"`). Keep the
 outside-root option enabled so builds can read the Markdown and image sources.
