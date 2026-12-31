@@ -69,7 +69,7 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
     const foreignDir = join(projectRoot, DRAFTS_DIR, "foreign-11223344");
     await mkdir(foreignDir, { recursive: true });
     await writeFile(join(foreignDir, ".batch.json"), JSON.stringify({ version: 1, id: "foreign-11223344", name: "foreign", repository: "fixture/issues", items: {} }), "utf8");
-    await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign task\n\n> mode:afk\n\nKeep untouched.\n", "utf8");
+    await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign task\n\n> [AI]-afk\n\nKeep untouched.\n", "utf8");
 
     let createdBatchId = "";
     let dryRunGhCalls = 0;

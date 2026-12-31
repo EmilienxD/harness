@@ -467,7 +467,7 @@ def test_large_untracked_inventories_stay_bounded_with_an_omitted_count(tmp_path
 
 def test_cleanup_git_manifest_and_standalone_skill_directory(tmp_path):
     tool = discover()["cleanup-git"]
-    assert tool.version == "2.1.0"
+    assert tool.version == "2.2.0"
     assert tool.requires == ("git",)
     assert not tool.dependencies
     assert not tool.actions
@@ -876,13 +876,13 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
         assert (package_root(target.install_root, "cleanup-git") / "extensions/.harness-cleanup-git/index.ts").is_file()
         assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
 
-    # 2. Upgrade from 1.2.7 to 2.1.0.
+    # 2. Upgrade from 1.2.7 to 2.2.0.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
     assert upgrade_result["ok"] is True
     changes = upgrade_result["results"][0]["changes"]
-    assert {"action": "upgrade", "package": "cleanup-git", "reason": "1.2.7 -> 2.1.0"} in changes
+    assert {"action": "upgrade", "package": "cleanup-git", "reason": "1.2.7 -> 2.2.0"} in changes
     if platform is Platform.PI:
         assert any(c["action"] == "remove" and c["package"] == "pi-transport" for c in changes)
 
@@ -973,3 +973,102 @@ def test_pi_upgrade_from_1_2_7_preserves_pi_transport_for_coinstalled_consumer(t
     assert not (platform_root / "skills/cleanup-git").exists()
     assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
     assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
+
+
+def test_sandbox_access_errors_classify_by_error_code_not_locale_text(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    root.mkdir()
+    git(root, "init", "-b", "main")
+    git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
+    sibling = tmp_path / "wt-merged"
+    git(root, "worktree", "add", "-b", "feat/merged", str(sibling))
+
+    module = load_script()
+    real_run = subprocess.run
+    sibling_resolved = sibling.resolve()
+
+    def sandboxed_run(args, **kwargs):
+        cwd = Path(kwargs.get("cwd", root)).resolve()
+        if args[:3] == ["git", "worktree", "list"]:
+            proc = real_run(args, **kwargs)
+            # Simulate git reporting sibling worktree as prunable inside a workspace-scoped sandbox.
+            patched = proc.stdout.replace(
+                f"branch refs/heads/feat/merged\0\0",
+                "branch refs/heads/feat/merged\0prunable gitdir file points to non-existent location\0\0",
+            )
+            return subprocess.CompletedProcess(args, 0, patched, proc.stderr)
+        if cwd == sibling_resolved:
+            err = OSError(13, "Nom de répertoire non valide")
+            err.winerror = 267
+            raise err
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", sandboxed_run)
+    facts = module.collect(root, include_github=False)
+    assert facts["access_restricted"] is True
+    wt = next(w for w in facts["worktrees"] if w["branch"] == "feat/merged")
+    assert wt["exists"] is True
+    assert wt["access_restricted"] is True
+    assert wt["status_known"] is False
+    assert wt["clean"] is None
+    assert "access-restricted" in wt["removal_blockers"]
+    assert "inspection-failed" in wt["removal_blockers"]
+    assert "missing-or-prunable" not in wt["removal_blockers"]
+
+
+def test_codex_trust_is_opt_in_and_scoped_and_no_github_skips_gh(tmp_path, monkeypatch):
+    root = tmp_path / "workspace" / "repo"
+    root.mkdir(parents=True)
+    git(root, "init", "-b", "main")
+    git(root, "-c", "user.name=F", "-c", "user.email=f@example.invalid", "commit", "--allow-empty", "-m", "base")
+    git(root, "branch", "merged")
+
+    codex_home = tmp_path / "codex-home"
+    codex_home.mkdir()
+    missing_sibling = tmp_path / "workspace" / "removed-wt"
+    unrelated_missing = tmp_path / "somewhere-else" / "unrelated-project"
+    (codex_home / "config.toml").write_text(
+        f'[projects.{json.dumps(str(missing_sibling))}]\ntrust_level = "trusted"\n\n'
+        f'[projects.{json.dumps(str(unrelated_missing))}]\ntrust_level = "trusted"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+
+    gh_calls: list[list[str]] = []
+    gh_available(monkeypatch)
+    real_run = subprocess.run
+
+    def spy_run(args, **kwargs):
+        if args[0] == "gh":
+            gh_calls.append(list(args))
+            return subprocess.CompletedProcess(args, 0, "acme/repo\n", "")
+        return real_run(args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", spy_run)
+    module = load_script()
+
+    # Default run skips ~/.codex/config.toml completely; --no-github skips gh completely.
+    default_facts = module.collect(root, include_github=False)
+    assert default_facts["github_status"] == "skipped"
+    assert default_facts["missing_trust_entries"] == []
+    assert gh_calls == []
+    assert all(b["pr_status"] == "skipped" for b in default_facts["branches"])
+
+    # Opt-in --include-codex-trust includes repo-neighborhood missing entries and excludes unrelated paths.
+    trust_facts = module.collect(root, include_github=False, include_codex_trust=True)
+    assert [entry["path"] for entry in trust_facts["missing_trust_entries"]] == [str(missing_sibling)]
+
+    # CLI flags combine cleanly.
+    env = {**os.environ, "CODEX_HOME": str(codex_home)}
+    cli_run = subprocess.run(
+        [sys.executable, str(SCRIPT), "--no-github", "--all-files", "--include-codex-trust"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+    )
+    assert cli_run.returncode == 0, cli_run.stderr
+    assert "github_status: skipped\n" in cli_run.stdout
+    assert "removed-wt" in cli_run.stdout
+    assert "unrelated-project" not in cli_run.stdout

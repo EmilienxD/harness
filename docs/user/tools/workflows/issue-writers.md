@@ -23,10 +23,10 @@ Each independent set of drafts lives in its own Git-ignored directory under `.ha
 
 ## Labels and mode defaults
 
-Assignments default to `difficulty:<routine|basic|advanced|expert>` and `mode:afk`, mapping to `[AI]-*` labels on GitHub while keeping existing repository label styles untouched and creating missing labels automatically:
+Drafts use the exact GitHub label names directly on the `>` line (no hidden alias rewriting). Assignments default to `[AI]-<routine|basic|advanced|expert>-difficulty` and `[AI]-afk`, keeping existing repository label styles untouched and creating missing labels automatically:
 
-- **AFK by default**: `mode:hitl` is reserved for concrete expected human participation (subjective evaluation, interactive login, inaccessible credentials/configuration, or an undecided product requirement), accounting for authorized CLI/MCP tools already available. UI work, complexity, and generic approval concerns do not imply HITL.
-- **Specifications**: specification drafts always carry `spec` (`[AI]-spec`) plus any custom labels requested.
+- **AFK by default**: `[AI]-hitl` is reserved for concrete expected human participation (subjective evaluation, interactive login, inaccessible credentials/configuration, or an undecided product requirement), accounting for authorized CLI/MCP tools already available. UI work, complexity, and generic approval concerns do not imply HITL.
+- **Specifications**: specification drafts always carry `[AI]-spec` plus any custom labels requested.
 - **Opt-outs and custom labels**: you can opt out of difficulty and/or mode (omit the `>` line or write `> none` for a valid unlabelled implementation draft) or request custom labels. Malformed label metadata is rejected before publication.
 - **Browser checks**: there is no automatic `chrome` label or alias; describe required browser verification directly in acceptance criteria.
 

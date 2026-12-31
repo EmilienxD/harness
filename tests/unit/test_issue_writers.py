@@ -321,8 +321,8 @@ def test_concurrent_batches_never_guess_and_survive_age_beyond_a_week(tmp_path, 
     b2 = core.start_batch(repo, name="beta")
     d1 = repo / b1["path"] / "01-alpha.md"
     d2 = repo / b2["path"] / "01-beta.md"
-    d1.write_text("# Alpha task\n\n> difficulty:basic, mode:afk\n\nBuild alpha.\n", encoding="utf-8")
-    d2.write_text("# Beta task\n\n> difficulty:routine, mode:afk\n\nBuild beta.\n", encoding="utf-8")
+    d1.write_text("# Alpha task\n\n> [AI]-basic-difficulty, [AI]-afk\n\nBuild alpha.\n", encoding="utf-8")
+    d2.write_text("# Beta task\n\n> [AI]-routine-difficulty, [AI]-afk\n\nBuild beta.\n", encoding="utf-8")
 
     # Age both drafts 30 days into the past — no 7-day expiry!
     old_ts = time.time() - 30 * 24 * 3600
@@ -345,7 +345,7 @@ def test_concurrent_batches_never_guess_and_survive_age_beyond_a_week(tmp_path, 
     assert fake.calls == []  # strictly offline
 
     # Manual edit before publish is picked up cleanly.
-    d1.write_text("# Alpha task edited\n\n> difficulty:basic, mode:afk\n\nEdited body.\n", encoding="utf-8")
+    d1.write_text("# Alpha task edited\n\n> [AI]-basic-difficulty, [AI]-afk\n\nEdited body.\n", encoding="utf-8")
     pub = core.publish_batch(repo, batch_selector=b1["id"], dry=False)
     assert pub["ok"] is True
     assert len(pub["published"]) == 1
@@ -383,7 +383,7 @@ def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, 
     # Start & draft via Claude's installed script.
     started = json.loads(run_cli(claude_draft_cli, ["start", "--name", "cross-provider", "--json"], repo).stdout)
     batch_dir = repo / started["path"]
-    (batch_dir / "01-spec.md").write_text("# Shared spec\n\n> spec\n\n## Problem Statement\n\nSpec text.\n", encoding="utf-8")
+    (batch_dir / "01-spec.md").write_text("# Shared spec\n\n> [AI]-spec\n\n## Problem Statement\n\nSpec text.\n", encoding="utf-8")
 
     # Resume and preview via ChatGPT's installed script from a fresh process (no session env vars!).
     listed = json.loads(run_cli(chatgpt_list_cli, ["list", "--json"], repo).stdout)
@@ -473,7 +473,7 @@ def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_bef
 
     # Wrong repository rejected before mutation.
     b_wrong = core.start_batch(repo, name="wrong-repo", repo="other/project")
-    (repo / b_wrong["path"] / "01-task.md").write_text("# Task\n\n> mode:afk\n\nBody.\n", encoding="utf-8")
+    (repo / b_wrong["path"] / "01-task.md").write_text("# Task\n\n> [AI]-afk\n\nBody.\n", encoding="utf-8")
     wrong_res = core.publish_batch(repo, batch_selector=b_wrong["id"], dry=False)
     assert wrong_res["ok"] is False
     assert any("repository mismatch" in err for err in wrong_res["errors"])
@@ -483,14 +483,14 @@ def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_bef
     b_bad = core.start_batch(repo, name="bad-graph")
     bdir = repo / b_bad["path"]
     (bdir / "01-a.md").write_text(
-        "# A\n\n> mode:afk\n\n## Parent\n\n../other/01.md\n\n## Blocked by\n\n02-b.md\n",
+        "# A\n\n> [AI]-afk\n\n## Parent\n\n../other/01.md\n\n## Blocked by\n\n02-b.md\n",
         encoding="utf-8",
     )
     (bdir / "02-b.md").write_text(
-        "# B\n\n> mode:afk\n\n## Blocked by\n\n- 01-a.md\n- missing.md\n- 01\n",
+        "# B\n\n> [AI]-afk\n\n## Blocked by\n\n- 01-a.md\n- missing.md\n- 01\n",
         encoding="utf-8",
     )
-    (bdir / "01-alt.md").write_text("# Alt\n\n> mode:afk\n\nAlt.\n", encoding="utf-8")
+    (bdir / "01-alt.md").write_text("# Alt\n\n> [AI]-afk\n\nAlt.\n", encoding="utf-8")
     bad_res = core.publish_batch(repo, batch_selector=b_bad["id"], dry=False)
     assert bad_res["ok"] is False
     joined = "\n".join(bad_res["errors"])
@@ -502,17 +502,17 @@ def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_bef
 
 
 def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metadata(tmp_path, monkeypatch):
-    # Canonical labels and aliases contain no chrome entry.
+    # Canonical labels are exact GitHub labels with no chrome entry and no hidden alias map.
     assert "[AI]-chrome" not in core.CANONICAL_LABELS
-    assert "chrome" not in core.LABEL_ALIASES
-    assert set(core.LABEL_ALIASES) == {
-        "difficulty:routine",
-        "difficulty:basic",
-        "difficulty:advanced",
-        "difficulty:expert",
-        "mode:afk",
-        "mode:hitl",
-        "spec",
+    assert not hasattr(core, "LABEL_ALIASES")
+    assert set(core.CANONICAL_LABELS) == {
+        "[AI]-routine-difficulty",
+        "[AI]-basic-difficulty",
+        "[AI]-advanced-difficulty",
+        "[AI]-expert-difficulty",
+        "[AI]-afk",
+        "[AI]-hitl",
+        "[AI]-spec",
     }
 
     repo = init_git_repo(tmp_path / "repo")
@@ -527,9 +527,9 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
     (bdir / "01-omitted.md").write_text("# Unlabelled omitted\n\n## What to build\n\nNo labels.\n", encoding="utf-8")
     # 2. Valid unlabelled via explicit `> none`
     (bdir / "02-explicit-none.md").write_text("# Unlabelled explicit\n\n> none\n\n## What to build\n\nExplicit opt-out.\n", encoding="utf-8")
-    # 3. Custom label + literal `chrome` (NOT mapped to `[AI]-chrome`!) + canonical labels
+    # 3. Exact canonical labels + custom labels (including literal `chrome` and literal `spec` — zero hidden rewriting!)
     (bdir / "03-custom.md").write_text(
-        "# Custom labels\n\n> difficulty:basic, mode:afk, security, good first issue, chrome\n\nBody.\n",
+        "# Custom labels\n\n> [AI]-basic-difficulty, [AI]-afk, security, good first issue, chrome, spec\n\nBody.\n",
         encoding="utf-8",
     )
 
@@ -544,6 +544,7 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
         "security",
         "good first issue",
         "chrome",
+        "spec",
     ]
     assert ("acme/demo", "[ai]-chrome") not in fake.labels
     # Existing label style preserved!
@@ -553,14 +554,15 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
     # Malformed metadata cases must ALL be rejected before any remote mutation.
     malformed_cases = [
         ("empty-quote", "# Bad\n\n>\n\nBody.\n"),
-        ("unknown-difficulty", "# Bad\n\n> difficulty:extreme, mode:afk\n\nBody.\n"),
-        ("unknown-mode", "# Bad\n\n> difficulty:basic, mode:manual\n\nBody.\n"),
-        ("conflicting-difficulty", "# Bad\n\n> difficulty:basic, difficulty:expert\n\nBody.\n"),
-        ("conflicting-mode", "# Bad\n\n> mode:afk, mode:hitl\n\nBody.\n"),
+        ("legacy-difficulty", "# Bad\n\n> difficulty:basic, [AI]-afk\n\nBody.\n"),
+        ("legacy-mode", "# Bad\n\n> [AI]-basic-difficulty, mode:afk\n\nBody.\n"),
+        ("unknown-difficulty", "# Bad\n\n> [AI]-extreme-difficulty, [AI]-afk\n\nBody.\n"),
+        ("conflicting-difficulty", "# Bad\n\n> [AI]-basic-difficulty, [AI]-expert-difficulty\n\nBody.\n"),
+        ("conflicting-mode", "# Bad\n\n> [AI]-afk, [AI]-hitl\n\nBody.\n"),
         ("invalid-chars", "# Bad\n\n> This is a prose quote, not labels!\n\nBody.\n"),
-        ("trailing-comma", "# Bad\n\n> spec,\n\nBody.\n"),
-        ("unprefixed-meta", "# Bad\n\ndifficulty:basic, mode:afk\n\nBody.\n"),
-        ("missing-title", "> spec\n\nNo title line.\n"),
+        ("trailing-comma", "# Bad\n\n> [AI]-spec,\n\nBody.\n"),
+        ("unprefixed-meta", "# Bad\n\n[AI]-basic-difficulty, [AI]-afk\n\nBody.\n"),
+        ("missing-title", "> [AI]-spec\n\nNo title line.\n"),
     ]
     for case_name, content in malformed_cases:
         bm = core.start_batch(repo, name=f"malformed-{case_name}")
@@ -577,18 +579,18 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
 
 def _write_spec_and_three_children(batch_dir: Path) -> None:
     (batch_dir / "01-spec.md").write_text(
-        "# Platform Auth Spec\n\n> spec\n\n## Problem Statement\n\nAuth spec body.\n",
+        "# Platform Auth Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nAuth spec body.\n",
         encoding="utf-8",
     )
     (batch_dir / "02-child-1.md").write_text(
-        "# Step 1: Schema\n\n> difficulty:basic, mode:afk\n\n"
+        "# Step 1: Schema\n\n> [AI]-basic-difficulty, [AI]-afk\n\n"
         "## Parent\n\n01-spec.md\n\n"
         "## What to build\n\nBuild schema per 01-spec.md.\n\n"
         "## Blocked by\n\nNone — can start immediately\n",
         encoding="utf-8",
     )
     (batch_dir / "03-child-2.md").write_text(
-        "# Step 2: Service\n\n> difficulty:advanced, mode:afk\n\n"
+        "# Step 2: Service\n\n> [AI]-advanced-difficulty, [AI]-afk\n\n"
         "## Parent\n\n01-spec.md\n\n"
         "## What to build\n\nUse schema from 02-child-1.md and spec 01-spec.md.\n\n"
         "## Blocked by\n\n- 02-child-1.md\n",
@@ -598,7 +600,7 @@ def _write_spec_and_three_children(batch_dir: Path) -> None:
     big_code = "```python\n" + ("x = 1  # payload line\n" * 3400) + "```\n"
     assert len(big_code) > core.GITHUB_BODY_LIMIT
     (batch_dir / "04-child-3.md").write_text(
-        "# Step 3: UI & E2E\n\n> difficulty:expert, mode:hitl, release-blocker\n\n"
+        "# Step 3: UI & E2E\n\n> [AI]-expert-difficulty, [AI]-hitl, release-blocker\n\n"
         "## Parent\n\n01-spec.md\n\n"
         "## What to build\n\nWire UI on top of 03-child-2.md.\n\n"
         f"{big_code}\n"
@@ -727,7 +729,7 @@ def test_reconciliation_never_guesses_from_title_alone(tmp_path, monkeypatch):
 
     batch = core.start_batch(repo, name="collision")
     bdir = repo / batch["path"]
-    (bdir / "01-billing.md").write_text("# Migrate billing\n\n> mode:afk\n\nNew unrelated body.\n", encoding="utf-8")
+    (bdir / "01-billing.md").write_text("# Migrate billing\n\n> [AI]-afk\n\nNew unrelated body.\n", encoding="utf-8")
 
     # Simulate timeout before create left item in `creating` state.
     fake.faults = {("create", 1): "timeout_before"}
@@ -751,8 +753,8 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
     bdir = repo / batch["path"]
     d1 = bdir / "01-first.md"
     d2 = bdir / "02-second.md"
-    d1.write_text("# First\n\n> mode:afk\n\nBody 1.\n", encoding="utf-8")
-    d2.write_text("# Second\n\n> mode:afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
+    d1.write_text("# First\n\n> [AI]-afk\n\nBody 1.\n", encoding="utf-8")
+    d2.write_text("# Second\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
 
     # 1. Active per-batch lock rejects concurrent publish with zero gh calls.
     with core.file_lock(core.batch_lock_path(repo, batch["id"])) as acquired:
@@ -763,7 +765,7 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
 
     # 2. Digest mismatch rejects publish if draft was edited after `--dry`.
     dry = core.publish_batch(repo, batch_selector=batch["id"], dry=True)
-    d2.write_text("# Second edited\n\n> mode:afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
+    d2.write_text("# Second edited\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
     with pytest.raises(core.IssueWorkflowError, match="changed since preview"):
         core.publish_batch(repo, batch_selector=batch["id"], dry=False, expected_digest=dry["batch_digest"])
     assert fake.calls == []
@@ -771,7 +773,7 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
     # 3. Mid-run concurrent edit to 02-second.md while 01-first.md is creating aborts safely without losing edits!
     def mutate_second_during_first(args: list[str]) -> None:
         if args[:3] == ["gh", "issue", "create"] and "First" in args:
-            d2.write_text("# Second edited mid-flight\n\n> mode:afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
+            d2.write_text("# Second edited mid-flight\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
 
     fake.hooks.append(mutate_second_during_first)
     res = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
@@ -900,7 +902,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
 
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     assert "pi-issue-workflows" not in current_catalogue  # retired & archived!
-    assert current_catalogue["issue-writers"].version == "3.1.0"
+    assert current_catalogue["issue-writers"].version == "3.2.0"
 
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-writers"] = replace(_stage_previous_2_3_14(tmp_path), requires=())
@@ -966,11 +968,11 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         s = json.loads((project / ".pi/settings.json").read_text(encoding="utf-8"))
         assert s == {"theme": "personal", "packages": ["./personal"]}
 
-    # Receipts contain only issue-writers 3.1.0 and issue-readers 1.8.0!
+    # Receipts contain only issue-writers 3.2.0 and issue-readers 1.8.0!
     store = ReceiptStore.load(state / "receipts.json")
     pkgs = store.installation(project, platform.value)["packages"]
     assert set(pkgs) == {"issue-writers", "issue-readers"}
-    assert pkgs["issue-writers"]["version"] == "3.1.0"
+    assert pkgs["issue-writers"]["version"] == "3.2.0"
 
     # Co-installed issue-readers still intact.
     assert (skills_root / "address-this/SKILL.md").is_file()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import errno
 import json
 import os
 from pathlib import Path
@@ -14,12 +15,32 @@ import tomllib
 from urllib.parse import urlencode
 
 DEFAULT_PREVIEW_LIMIT = 5
+_WINDOWS_ACCESS_ERRORS = frozenset({5, 267})
+_ACCESS_TEXT_MARKERS = (
+    "access is denied",
+    "permission denied",
+    "operation not permitted",
+    "winerror 5",
+    "winerror 267",
+    "eacces",
+    "eperm",
+)
 
 
 class FactError(RuntimeError):
     def __init__(self, message: str, returncode: int | None = None):
         super().__init__(message)
         self.returncode = returncode
+
+
+def _is_access_restricted_error(error: BaseException) -> bool:
+    if isinstance(error, OSError):
+        if error.errno in {errno.EACCES, errno.EPERM}:
+            return True
+        if getattr(error, "winerror", None) in _WINDOWS_ACCESS_ERRORS:
+            return True
+    lowered = str(error).lower()
+    return any(marker in lowered for marker in _ACCESS_TEXT_MARKERS)
 
 
 def command(cwd: Path, *args: str) -> str:
@@ -35,19 +56,31 @@ def iso(timestamp: float) -> str:
     return datetime.fromtimestamp(timestamp, timezone.utc).isoformat()
 
 
-def collect(cwd: Path | None = None) -> dict:
+def collect(
+    cwd: Path | None = None,
+    *,
+    include_github: bool = True,
+    include_codex_trust: bool = False,
+) -> dict:
     cwd = cwd or Path.cwd()
     target = None
-    github = shutil.which("gh") is not None
+    github = include_github and shutil.which("gh") is not None
     bare = command(cwd, "git", "rev-parse", "--is-bare-repository").strip() == "true"
     root = Path(command(cwd, "git", "rev-parse", "--absolute-git-dir" if bare else "--show-toplevel").strip())
     common_dir = command(root, "git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
     errors: list[str] = []
+    access_restricted = False
+    last_attempt_access_restricted = False
 
     def attempt(*args: str, directory: Path = root) -> str | None:
+        nonlocal access_restricted, last_attempt_access_restricted
+        last_attempt_access_restricted = False
         try:
             return command(directory, *args)
         except (FactError, OSError, subprocess.TimeoutExpired) as error:
+            if _is_access_restricted_error(error):
+                access_restricted = True
+                last_attempt_access_restricted = True
             errors.append(str(error))
             return None
 
@@ -136,7 +169,8 @@ def collect(cwd: Path | None = None) -> dict:
                   "prunable": "prunable" in fields, "prune_reason": fields.get("prunable"),
                   "bare": "bare" in fields, "main": position == 0,
                   "current": path.resolve() == root.resolve(),
-                  "exists": path.is_dir(), "changes": [], "ignored": [], "operations": [],
+                  "exists": path.is_dir(), "access_restricted": False,
+                  "changes": [], "ignored": [], "operations": [],
                   "status_known": False, "clean": None, "has_submodules": None,
                   "errors": [], "latest_file_change": None, "last_commit_at": None}
         error_start = len(errors)
@@ -144,9 +178,12 @@ def collect(cwd: Path | None = None) -> dict:
         if path.is_dir() and "bare" not in fields:
             identity_raw = attempt("git", "rev-parse", "--path-format=absolute", "--absolute-git-dir",
                                    "--git-common-dir", "--show-toplevel", directory=path)
+            if last_attempt_access_restricted:
+                record["access_restricted"] = True
             identity = identity_raw.splitlines() if identity_raw else []
             if len(identity) != 3 or Path(identity[1]).resolve() != Path(common_dir).resolve() or Path(identity[2]).resolve() != path.resolve():
-                errors.append(f"Worktree identity does not match its registration: {path}")
+                if not record["access_restricted"]:
+                    errors.append(f"Worktree identity does not match its registration: {path}")
                 identity = []
         if identity:
             last = attempt("git", "show", "-s", "--format=%H%x00%cI", "HEAD", directory=path)
@@ -195,7 +232,9 @@ def collect(cwd: Path | None = None) -> dict:
             blockers.append("bare")
         if record["detached"]:
             blockers.append("detached")
-        if not record["exists"] or record["prunable"]:
+        if record["access_restricted"]:
+            blockers.append("access-restricted")
+        if not record["exists"] or (record["prunable"] and not record["access_restricted"]):
             blockers.append("missing-or-prunable")
         if record["locked"]:
             blockers.append("locked")
@@ -225,7 +264,7 @@ def collect(cwd: Path | None = None) -> dict:
                          "upstream_comparison": comparison(oid, upstream or None),
                          "target_comparison": comparison(oid, target_oid),
                          "last_commit_at": committed or None, "pull_requests": [],
-                         "pr_status": "unknown" if github else "unavailable",
+                         "pr_status": "skipped" if not include_github else ("unknown" if github else "unavailable"),
                          "errors": errors[error_start:],
                          "dependents": [row[0] for row in ref_rows if row[2] == f"refs/heads/{name}"],
                          "worktrees": [fields["worktree"] for fields in registered if fields.get("branch") == f"refs/heads/{name}"]})
@@ -269,20 +308,32 @@ def collect(cwd: Path | None = None) -> dict:
                   for issue in pages(f"repos/{repository}/issues?state=open&labels=%5BAI%5D-in-progress&per_page=100")
                   if "pull_request" not in issue]
     missing_trust = []
-    trust_path = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))) / "config.toml"
-    try:
-        config = tomllib.loads(trust_path.read_text(encoding="utf-8"))
-        known = {os.path.normcase(str(Path(w["path"]).resolve())) for w in worktrees}
-        for name, settings in config.get("projects", {}).items():
-            path = Path(name)
-            if isinstance(settings, dict) and settings.get("trust_level") == "trusted" and path.is_absolute() and not path.exists():
+    if include_codex_trust:
+        trust_path = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))) / "config.toml"
+        try:
+            config = tomllib.loads(trust_path.read_text(encoding="utf-8"))
+            resolved_worktrees = [Path(w["path"]).resolve() for w in worktrees]
+            known = {os.path.normcase(str(p)) for p in resolved_worktrees}
+            relevant_parents = {os.path.normcase(str(p.parent)) for p in resolved_worktrees}
+            for name, settings in config.get("projects", {}).items():
+                path = Path(name)
+                if not (isinstance(settings, dict) and settings.get("trust_level") == "trusted" and path.is_absolute() and not path.exists()):
+                    continue
+                resolved = path.resolve()
+                norm_path = os.path.normcase(str(resolved))
+                is_registered = norm_path in known
+                in_repo_neighborhood = os.path.normcase(str(resolved.parent)) in relevant_parents
+                if not (is_registered or in_repo_neighborhood):
+                    continue
                 missing_trust.append({"path": name, "config": str(trust_path),
-                    "registered_worktree": os.path.normcase(str(path.resolve())) in known,
+                    "registered_worktree": is_registered,
                     "association": "verify repository ownership before proposing removal"})
-    except FileNotFoundError:
-        pass
-    except (OSError, ValueError) as error:
-        errors.append(f"Cannot read Codex trust entries: {error}")
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError) as error:
+            if _is_access_restricted_error(error):
+                access_restricted = True
+            errors.append(f"Cannot read Codex trust entries: {error}")
     for branch in branches:
         branch["merged_into_target"] = None
         if target_oid:
@@ -329,10 +380,12 @@ def collect(cwd: Path | None = None) -> dict:
                 branch["decision"] = "unresolved"
     return {"kind": "cleanup-git-inventory", "collected_at": datetime.now(timezone.utc).isoformat(),
             "snapshot_consistent": snapshot_consistent,
+            "access_restricted": access_restricted,
             "common_dir": common_dir,
             "shallow": shallow, "protected_patterns": ["release/*"],
-            "github_status": ("collected" if repository and all(b["pr_status"] == "collected" for b in branches)
-                              else "unknown") if github else "unavailable",
+            "github_status": ("skipped" if not include_github else
+                              ("collected" if repository and all(b["pr_status"] == "collected" for b in branches)
+                               else "unknown") if github else "unavailable"),
             "repository": repository, "root": str(root), "target": target,
             "target_oid": target_oid, "target_source": target_source,
             "branches": branches, "worktrees": worktrees, "in_progress_issues": issues,
@@ -353,9 +406,15 @@ def bound_inventory(facts: dict, preview_limit: int = DEFAULT_PREVIEW_LIMIT) -> 
     return {**facts, "worktrees": bounded_worktrees}
 
 
-def prepared_inventory(cwd: Path | None = None, preview_limit: int | None = DEFAULT_PREVIEW_LIMIT) -> str:
+def prepared_inventory(
+    cwd: Path | None = None,
+    preview_limit: int | None = DEFAULT_PREVIEW_LIMIT,
+    *,
+    include_github: bool = True,
+    include_codex_trust: bool = False,
+) -> str:
     """Collect and render the read-only inventory without mutating Git or fetching remote refs."""
-    facts = collect(cwd)
+    facts = collect(cwd, include_github=include_github, include_codex_trust=include_codex_trust)
     if preview_limit is not None:
         facts = bound_inventory(facts, preview_limit)
     return render_inventory(facts)
@@ -441,13 +500,29 @@ def main(argv: list[str] | None = None) -> None:
     sys.stderr.reconfigure(encoding="utf-8", newline="\n")
     args = sys.argv[1:] if argv is None else argv
     try:
-        if not args:
-            preview_limit: int | None = DEFAULT_PREVIEW_LIMIT
-        elif args == ["--all-files"]:
-            preview_limit = None
-        else:
-            raise FactError("Usage: inventory.py [--all-files]; run it from the target repository.")
-        print(prepared_inventory(Path.cwd(), preview_limit=preview_limit))
+        preview_limit: int | None = DEFAULT_PREVIEW_LIMIT
+        include_github = True
+        include_codex_trust = False
+        for flag in args:
+            if flag == "--all-files":
+                preview_limit = None
+            elif flag == "--no-github":
+                include_github = False
+            elif flag == "--include-codex-trust":
+                include_codex_trust = True
+            else:
+                raise FactError(
+                    "Usage: inventory.py [--all-files] [--no-github] [--include-codex-trust]; "
+                    "run it from the target repository."
+                )
+        print(
+            prepared_inventory(
+                Path.cwd(),
+                preview_limit=preview_limit,
+                include_github=include_github,
+                include_codex_trust=include_codex_trust,
+            )
+        )
     except (ValueError, OSError, FactError, subprocess.TimeoutExpired) as error:
         print(render_inventory({"error": str(error)}), file=sys.stderr)
         raise SystemExit(1)

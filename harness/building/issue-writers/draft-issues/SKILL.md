@@ -26,19 +26,19 @@ Size every implementation issue for **one agent, working alone, in one pass**, e
 - Give each assignment one coherent vertical slice with clear acceptance criteria and explicit dependencies (`Parent` and `Blocked by`).
 - Describe any necessary browser verification directly in the acceptance criteria.
 
-Decide labels for each draft:
+Decide labels for each draft (write exact GitHub label names on the `>` line—they are published verbatim without hidden translation):
 
 - **Difficulty** (default on implementation assignments; omit if the developer explicitly opts out):
-  - `difficulty:routine`: low reasoning work (renames, cleanups, missing type hints).
-  - `difficulty:basic`: small refactoring, missing tests, or documentation updates.
-  - `difficulty:advanced`: multi-step work with expected outcomes, low bug risk, or straightforward UI work.
-  - `difficulty:expert`: multi-step complex work requiring careful judgment, complex UI design, wide context, or high bug risk.
+  - `[AI]-routine-difficulty`: low reasoning work (renames, cleanups, missing type hints).
+  - `[AI]-basic-difficulty`: small refactoring, missing tests, or documentation updates.
+  - `[AI]-advanced-difficulty`: multi-step work with expected outcomes, low bug risk, or straightforward UI work.
+  - `[AI]-expert-difficulty`: multi-step complex work requiring careful judgment, complex UI design, wide context, or high bug risk.
 - **Mode** (default on implementation assignments; omit if the developer explicitly opts out):
-  - Default to **`mode:afk`**.
-  - Choose **`mode:hitl`** only for a concrete expected need for human participation: subjective evaluation, interactive login, inaccessible credentials or configuration, or an undecided product requirement.
-  - Account for authorized tools already available (for example, configuring a specified product through an authorized Stripe CLI is `mode:afk`; needing a Supabase URI that no available CLI or MCP can retrieve is `mode:hitl`).
-  - UI work, complexity, and generic approval concerns do not imply `mode:hitl`. Mode predicts participation; it never waives authority checks or excuses stopping early.
-- **Specification drafts**: always include `spec` (plus any custom labels requested).
+  - Default to **`[AI]-afk`**.
+  - Choose **`[AI]-hitl`** only for a concrete expected need for human participation: subjective evaluation, interactive login, inaccessible credentials or configuration, or an undecided product requirement.
+  - Account for authorized tools already available (for example, configuring a specified product through an authorized Stripe CLI is `[AI]-afk`; needing a Supabase URI that no available CLI or MCP can retrieve is `[AI]-hitl`).
+  - UI work, complexity, and generic approval concerns do not imply `[AI]-hitl`. Mode predicts participation; it never waives authority checks or excuses stopping early.
+- **Specification drafts**: always include `[AI]-spec` (plus any custom labels requested).
 - **Custom labels**: include any extra labels the developer explicitly requests. Missing labels are created on publication without overwriting existing label styles.
 - **Explicit opt-outs**: if the developer opts out of both difficulty and mode and requests no extra labels, either omit the `>` label line or write `> none` for a valid unlabelled implementation draft.
 
