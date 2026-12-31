@@ -1,5 +1,5 @@
 name = "lavish"
-version = "1.2.0"
+version = "1.2.1"
 description = "Create reviewable HTML artifacts with the Lavish Editor"
 docs = "https://github.com/kunchenguid/lavish-axi"
 requires = ["npm", "git"]
@@ -11,6 +11,9 @@ status = "supported"
 status = "supported"
 
 [platforms.pi]
+status = "supported"
+
+[platforms.antigravity]
 status = "supported"
 
 [[actions]]

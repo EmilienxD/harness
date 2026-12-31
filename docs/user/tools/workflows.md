@@ -11,7 +11,7 @@ Install any package below from the Harness catalogue, or run `harness install <p
 | [`grill-me-in-cloud`](workflows/grill-me-in-cloud.md) | Skill + CLI | Claude Code, ChatGPT, Pi, Antigravity | Publishes visual design interviews and editable Excalidraw diagrams to a private hosted board |
 | [`issue-readers`](workflows/issue-readers.md) | Skill set (2 skills + CLI) | Claude Code, ChatGPT, Pi, Antigravity | Prepares GitHub issue graphs and commit context for `address-this` and `review-this` |
 | [`issue-writers`](workflows/issue-writers.md) | Skill set (2 skills + CLI) | Claude Code, ChatGPT, Pi, Antigravity | Drafts specifications and GitHub issues as portable Markdown batches and publishes them safely |
-| [`lavish`](workflows/lavish.md) | Skill (External, Kun Chen) | Claude Code, ChatGPT, Pi | Creates reviewable HTML artifacts with the Lavish Editor |
+| [`lavish`](workflows/lavish.md) | Skill (External, Kun Chen) | Claude Code, ChatGPT, Pi, Antigravity | Creates reviewable HTML artifacts with the Lavish Editor |
 | [`prototype`](workflows/prototype.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Builds throwaway design prototypes to answer a design question |
 | [`read-all-adrs`](workflows/read-all-adrs.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Reads every project ADR for complete architectural context |
 | [`resolving-merge-conflicts`](workflows/resolving-merge-conflicts.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Resolves in-progress Git merge and rebase conflicts |
