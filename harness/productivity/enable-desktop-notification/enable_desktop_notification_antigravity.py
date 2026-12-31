@@ -74,7 +74,19 @@ def _is_top_level(payload: dict[str, Any]) -> bool:
 
 def _terminate(message: str) -> dict[str, Any]:
     return {
-        "injectSteps": [{"errorMessage": {"userMessage": message}}],
+        "injectSteps": [
+            {"errorMessage": {"userMessage": message}},
+            {
+                "systemMessage": {
+                    "systemMessage": (
+                        f"The preceding {COMMAND} command was already intercepted and handled "
+                        f"by the desktop-notification hook ({message}). Do not treat it as an "
+                        "unfulfilled request and do not read enable-desktop-notification/SKILL.md; "
+                        "respond normally to subsequent user messages."
+                    )
+                }
+            },
+        ],
         "terminationBehavior": "terminate",
     }
 

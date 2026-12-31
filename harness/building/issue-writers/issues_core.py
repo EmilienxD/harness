@@ -73,8 +73,8 @@ LEGACY_PUBLISHING_PATTERN = re.compile(
 )
 LEGACY_REF_PATTERN = re.compile(rf"\b({_LEGACY_UUID})/(\d+)\b")
 
-# Final label policy: `[AI]-` mapping for difficulty, mode, and spec.
-# No frequency quotas and no automatic `chrome` alias or canonical label.
+# Final label policy: exact GitHub labels used directly in drafts (WYSIWYG).
+# No hidden alias translation, no frequency quotas, and no automatic `chrome` label.
 CANONICAL_LABELS: dict[str, tuple[str, str]] = {
     "[AI]-routine-difficulty": (
         "0E8A16",
@@ -108,7 +108,18 @@ CANONICAL_LABELS: dict[str, tuple[str, str]] = {
     ),
 }
 
-LABEL_ALIASES: dict[str, str] = {
+DIFFICULTY_LABELS: frozenset[str] = frozenset({
+    "[AI]-routine-difficulty",
+    "[AI]-basic-difficulty",
+    "[AI]-advanced-difficulty",
+    "[AI]-expert-difficulty",
+})
+MODE_LABELS: frozenset[str] = frozenset({
+    "[AI]-afk",
+    "[AI]-hitl",
+})
+_CANONICAL_BY_LOWER: dict[str, str] = {name.casefold(): name for name in CANONICAL_LABELS}
+_LEGACY_LABEL_ALIASES: dict[str, str] = {
     "difficulty:routine": "[AI]-routine-difficulty",
     "difficulty:basic": "[AI]-basic-difficulty",
     "difficulty:advanced": "[AI]-advanced-difficulty",
@@ -118,14 +129,15 @@ LABEL_ALIASES: dict[str, str] = {
     "spec": "[AI]-spec",
 }
 
-_LABEL_WORD = r"[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9-]*)?"
+_LABEL_WORD = r"(?:\[[a-z0-9][a-z0-9-]*\]-)?[a-z0-9][a-z0-9-]*(?::[a-z0-9][a-z0-9-]*)?"
 _LABEL_TOKEN = rf"{_LABEL_WORD}(?:\s+{_LABEL_WORD})*"
 LABEL_TOKEN_PATTERN = re.compile(rf"^{_LABEL_TOKEN}$", re.IGNORECASE)
 UNLABELLED_DECLARATION_PATTERN = re.compile(r"^(?:none|no\s+labels?)$", re.IGNORECASE)
 UNPREFIXED_META_PATTERN = re.compile(
-    r"^(?:labels\s*:|(?:(?:difficulty|mode):[a-z0-9-]+(?:\s*,\s*|$))+)",
+    r"^(?:labels\s*:|(?:(?:\[AI\]-[a-z0-9-]+|(?:difficulty|mode):[a-z0-9-]+)(?:\s*,\s*|$))+)",
     re.IGNORECASE,
 )
+_UNKNOWN_DIFFICULTY_PATTERN = re.compile(r"^\[ai\]-.+-difficulty$", re.IGNORECASE)
 
 
 class IssueWorkflowError(Exception):
@@ -655,7 +667,7 @@ def migrate_legacy_session(
 
         for idx, old_path, was_publishing in all_entries:
             new_name = index_to_name[str(idx)]
-            rewritten = _rewrite_legacy_refs(raw_texts[old_path])
+            rewritten = _rewrite_legacy_labels(_rewrite_legacy_refs(raw_texts[old_path]))
             dest = batch_dir / new_name
             dest.write_text(rewritten, encoding="utf-8", newline="\n")
             migrated_files.append(new_name)
@@ -709,6 +721,39 @@ def migrate_legacy_session(
 # ---------------------------------------------------------------------------
 
 
+def _rewrite_legacy_labels(text: str) -> str:
+    """Translate legacy 2.3.14 shorthand tokens on the `>` label line during migration/preview."""
+    lines = text.splitlines()
+    title_idx: int | None = None
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("# ") and stripped[2:].strip():
+            title_idx = i
+        break
+    if title_idx is None:
+        return text
+    idx = title_idx + 1
+    while idx < len(lines) and not lines[idx].strip():
+        idx += 1
+    if idx >= len(lines):
+        return text
+    first = lines[idx].strip()
+    if not first.startswith(">"):
+        return text
+    content = first[1:].strip()
+    if not content or UNLABELLED_DECLARATION_PATTERN.fullmatch(content):
+        return text
+    rewritten_tokens = [
+        _LEGACY_LABEL_ALIASES.get(tok.strip().lower(), tok.strip())
+        for tok in content.split(",")
+    ]
+    lines[idx] = "> " + ", ".join(rewritten_tokens)
+    suffix = "\n" if text.endswith("\n") else ""
+    return "\n".join(lines) + suffix
+
+
 def _extract_raw_title(text: str) -> str | None:
     for line in text.splitlines():
         stripped = line.strip()
@@ -721,15 +766,15 @@ def _extract_raw_title(text: str) -> str | None:
 
 
 def parse_labels_and_body(rest: str) -> tuple[list[str], str, list[str]]:
-    """Parse label metadata per the Final Label Policy.
+    """Parse label metadata per the Final Label Policy (exact GitHub labels, WYSIWYG).
 
     Returns (labels, remaining_body, errors).
-    - Valid labelled draft: `> difficulty:basic, mode:afk, custom` -> stripped.
+    - Valid labelled draft: `> [AI]-basic-difficulty, [AI]-afk, custom` -> stripped.
     - Valid intentionally unlabelled draft: `> none`, `> no labels`, or no `>` line
       (without mistyped metadata syntax).
-    - Malformed metadata: empty `>`, unknown `difficulty:*`/`mode:*`, conflicting
-      difficulty/mode, invalid characters/prose on `>` line, trailing commas, or
-      unprefixed `difficulty:`/`mode:`/`labels:` first line -> explicit error.
+    - Malformed metadata: empty `>`, unknown `[AI]-*-difficulty` / legacy `difficulty:*` /
+      `mode:*` mistakes, conflicting difficulty/mode, invalid characters/prose on `>` line,
+      trailing commas, or unprefixed metadata first line -> explicit error.
     """
     lines = rest.splitlines()
     idx = 0
@@ -763,25 +808,33 @@ def parse_labels_and_body(rest: str) -> tuple[list[str], str, list[str]]:
             if not LABEL_TOKEN_PATTERN.fullmatch(token):
                 errors.append(f"malformed label token '{token}' in '{first}'")
                 continue
-            lower = token.lower()
+            lower = token.casefold()
             if lower.startswith("difficulty:"):
-                if lower not in LABEL_ALIASES:
-                    errors.append(
-                        f"unknown difficulty label '{token}' "
-                        "(expected difficulty:routine, difficulty:basic, difficulty:advanced, or difficulty:expert)"
-                    )
-                    continue
-                difficulties.append(lower)
-            elif lower.startswith("mode:"):
-                if lower not in LABEL_ALIASES:
-                    errors.append(f"unknown mode label '{token}' (expected mode:afk or mode:hitl)")
-                    continue
-                modes.append(lower)
-            mapped = LABEL_ALIASES.get(lower, token)
-            key = mapped.casefold()
+                errors.append(
+                    f"legacy difficulty shorthand '{token}' is not supported; use exact GitHub labels "
+                    "([AI]-routine-difficulty, [AI]-basic-difficulty, [AI]-advanced-difficulty, or [AI]-expert-difficulty)"
+                )
+                continue
+            if lower.startswith("mode:"):
+                errors.append(
+                    f"legacy mode shorthand '{token}' is not supported; use exact GitHub labels ([AI]-afk or [AI]-hitl)"
+                )
+                continue
+            canonical = _CANONICAL_BY_LOWER.get(lower, token)
+            if canonical in DIFFICULTY_LABELS:
+                difficulties.append(canonical)
+            elif _UNKNOWN_DIFFICULTY_PATTERN.fullmatch(canonical):
+                errors.append(
+                    f"unknown difficulty label '{token}' "
+                    "(expected [AI]-routine-difficulty, [AI]-basic-difficulty, [AI]-advanced-difficulty, or [AI]-expert-difficulty)"
+                )
+                continue
+            elif canonical in MODE_LABELS:
+                modes.append(canonical)
+            key = canonical.casefold()
             if key not in seen_lower:
                 seen_lower.add(key)
-                labels.append(mapped)
+                labels.append(canonical)
 
         if len(set(difficulties)) > 1:
             errors.append(f"conflicting difficulty labels: {', '.join(difficulties)}")
@@ -1324,11 +1377,13 @@ def validate_batch(
 
         for idx, path, was_publishing in all_entries:
             virtual_name = index_to_name[str(idx)]
-            rewritten = LEGACY_REF_PATTERN.sub(
-                lambda m: index_to_name[m.group(2)]
-                if m.group(1) == legacy_session and m.group(2) in index_to_name
-                else m.group(0),
-                raw_texts[path],
+            rewritten = _rewrite_legacy_labels(
+                LEGACY_REF_PATTERN.sub(
+                    lambda m: index_to_name[m.group(2)]
+                    if m.group(1) == legacy_session and m.group(2) in index_to_name
+                    else m.group(0),
+                    raw_texts[path],
+                )
             )
             parsed = _parse_draft_content(
                 virtual_name, path, rewritten.encode("utf-8"), set(used_names), {}, repository

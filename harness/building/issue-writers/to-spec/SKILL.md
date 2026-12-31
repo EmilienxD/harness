@@ -85,10 +85,10 @@ When the developer asks for an editable draft specification:
    ```markdown
    # {Spec title}
 
-   > spec
+   > [AI]-spec
    ```
 
-   Keep `spec` mandatory on specification drafts. Append any custom labels the developer explicitly requested (for example `> spec, security`).
+   Keep `[AI]-spec` mandatory on specification drafts. Labels on the `>` line are published to GitHub verbatim—append any custom labels the developer explicitly requested (for example `> [AI]-spec, security`).
 
 3. Hand back the batch ID and relative file path so the developer can review and edit the Markdown directly, and mention `publish-issues` for offline preview (`--dry`) or publication. Publish in the same turn only if the developer explicitly requested publication (requesting a draft is not publication consent), using:
 

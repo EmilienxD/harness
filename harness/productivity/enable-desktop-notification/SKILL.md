@@ -12,7 +12,7 @@ disable-model-invocation: true
 
 **ERROR**: If the developer invoked this skill but you still reached these instructions, do not act. `/enable-desktop-notification` is broken. Report that to the developer and stop.**
 
-The commit invocation is handled entirely by the system and should have been intercepted before reaching you.
+This invocation is handled entirely by the system and should have been intercepted before reaching you.
 
 Do not try fixing it or finding a workaround; tell the developer to check its config, or to reinstall it with `uvx --from git+https://github.com/EmilienxD/harness harness` and reselect `enable-desktop-notification` in the catalogue.
 

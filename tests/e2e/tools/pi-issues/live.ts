@@ -96,10 +96,10 @@ export async function runLivePiIssues(scope: "project" | "user") {
         throw new OpenAiProtocolError("$.input", "escaping batch destination", "pi-live-issues");
       }
       if (!outputs.some((item) => item.call_id === "call_live_parent")) {
-        return { scenario: "pi-live-draft", checkpoint: "draft-parent", output: { type: "function_call", id: "fc_live_parent", call_id: "call_live_parent", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/01-parent.md`, content: `# ${titleParent}\n\n> difficulty:routine, mode:afk\n\nParent acceptance requirements.\n` }), status: "completed" } };
+        return { scenario: "pi-live-draft", checkpoint: "draft-parent", output: { type: "function_call", id: "fc_live_parent", call_id: "call_live_parent", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/01-parent.md`, content: `# ${titleParent}\n\n> [AI]-routine-difficulty, [AI]-afk\n\nParent acceptance requirements.\n` }), status: "completed" } };
       }
       if (!outputs.some((item) => item.call_id === "call_live_child")) {
-        return { scenario: "pi-live-draft", checkpoint: "draft-child", output: { type: "function_call", id: "fc_live_child", call_id: "call_live_child", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/02-child.md`, content: `# ${titleChild}\n\n> difficulty:basic, mode:hitl\n\n## Parent\n\n01-parent.md\n\n## Requirements\n\nImplement the parent requirements from 01-parent.md.\n` }), status: "completed" } };
+        return { scenario: "pi-live-draft", checkpoint: "draft-child", output: { type: "function_call", id: "fc_live_child", call_id: "call_live_child", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/02-child.md`, content: `# ${titleChild}\n\n> [AI]-basic-difficulty, [AI]-hitl\n\n## Parent\n\n01-parent.md\n\n## Requirements\n\nImplement the parent requirements from 01-parent.md.\n` }), status: "completed" } };
       }
       return { scenario: "pi-live-draft", checkpoint: "complete", output: { type: "message", id: "msg_live_draft_done", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Drafted live batch.", annotations: [] }] } };
     }

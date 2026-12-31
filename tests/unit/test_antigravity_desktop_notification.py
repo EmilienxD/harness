@@ -98,10 +98,14 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
     assert ag_hook.handle(_stop(conversation_id="conv-main", transcript_path=tr)) == {}
     assert sent == []
 
-    # Enable for conv-main -> terminates with zero model turns
+    # Enable for conv-main -> terminates with zero model turns and injects model-visible systemMessage
     enable_out = ag_hook.handle(_pre_invocation("/enable-desktop-notification", conversation_id="conv-main"))
     assert enable_out["terminationBehavior"] == "terminate"
+    assert len(enable_out["injectSteps"]) == 2
     assert "enabled" in enable_out["injectSteps"][0]["errorMessage"]["userMessage"].lower()
+    sys_msg = enable_out["injectSteps"][1]["systemMessage"]["systemMessage"]
+    assert "already intercepted and handled" in sys_msg
+    assert "SKILL.md" in sys_msg
 
     # Stop right after custom-hook termination -> no notification
     assert ag_hook.handle(_stop(conversation_id="conv-main", termination_reason="TERMINAL_CUSTOM_HOOK")) == {}
@@ -149,10 +153,12 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
     assert sent[-1] == ("Antigravity: demo-repo", "Second reply.")
     assert len(sent) == 2
 
-    # Disable for conv-main -> stops future notifications
+    # Disable for conv-main -> stops future notifications and suppresses later SKILL.md read
     dis_out = ag_hook.handle(_pre_invocation("/enable-desktop-notification --disable", conversation_id="conv-main"))
     assert dis_out["terminationBehavior"] == "terminate"
+    assert len(dis_out["injectSteps"]) == 2
     assert "disabled" in dis_out["injectSteps"][0]["errorMessage"]["userMessage"].lower()
+    assert "already intercepted and handled" in dis_out["injectSteps"][1]["systemMessage"]["systemMessage"]
     tr3 = _write_transcript(tmp_path / "tr3.jsonl", [
         {"step_index": 4, "type": "USER_INPUT", "content": "third"},
         {"step_index": 5, "source": "MODEL", "type": "PLANNER_RESPONSE", "response_id": "r3", "content": "Third reply."},
@@ -225,7 +231,9 @@ def test_nonblocking_notifier_failure_and_usage_errors(ag_hook, monkeypatch, cap
     # Invalid argument rejected with zero model turns
     bad = ag_hook.handle(_pre_invocation("/enable-desktop-notification --bogus"))
     assert bad["terminationBehavior"] == "terminate"
+    assert len(bad["injectSteps"]) == 2
     assert "Usage:" in bad["injectSteps"][0]["errorMessage"]["userMessage"]
+    assert "already intercepted and handled" in bad["injectSteps"][1]["systemMessage"]["systemMessage"]
 
     # Normal prompt passes through untouched (and invocationNum > 0 passes through)
     assert ag_hook.handle(_pre_invocation("Explain /enable-desktop-notification")) == {}

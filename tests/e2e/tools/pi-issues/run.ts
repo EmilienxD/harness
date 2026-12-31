@@ -233,8 +233,8 @@ export async function runPiIssueWriters(scope: "project" | "user") {
   const draftMarker = "[E2E:pi-issue-writers:draft]";
   const publishMarker = "[E2E:pi-issue-writers:publish]";
 
-  const specContent = "# Pi Portable Spec\n\n> spec\n\n## Problem Statement\n\nPi portable batch spec.\n";
-  const childContent = "# Pi Portable Child\n\n> difficulty:basic, mode:afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement 01-spec.md.\n\n## Blocked by\n\n- 01-spec.md\n";
+  const specContent = "# Pi Portable Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nPi portable batch spec.\n";
+  const childContent = "# Pi Portable Child\n\n> [AI]-basic-difficulty, [AI]-afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement 01-spec.md.\n\n## Blocked by\n\n- 01-spec.md\n";
 
   let draftCmd = "";
   let publishCmd = "";
@@ -390,7 +390,7 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     const foreignDir = join(project, ".harness", "issue-drafts", "foreign-aabbccdd");
     await mkdir(foreignDir, { recursive: true });
     await writeFile(join(foreignDir, ".batch.json"), JSON.stringify({ version: 1, id: "foreign-aabbccdd", name: "foreign", repository: "fixture/issues", items: {} }));
-    await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign\n\n> mode:afk\n\nKeep untouched.\n");
+    await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign\n\n> [AI]-afk\n\nKeep untouched.\n");
 
     // 3. Fresh Pi session publishes via /skill:publish-issues (cross-conversation portability!).
     const publishRun = await fixture.runJson({ prompt: `/skill:publish-issues publish ${createdBatchId} ${publishMarker}` });

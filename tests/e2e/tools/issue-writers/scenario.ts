@@ -7,8 +7,8 @@ import { OpenAiProtocolError, type OpenAiResponseOutput, type OpenAiResponsesReq
 
 export const DRAFT_MARKER = "[E2E:issue-writers:draft]";
 export const PUBLISH_MARKER = "[E2E:issue-writers:publish]";
-export const SPEC_CONTENT = "# Fixture Platform Spec\n\n> spec\n\n## Problem Statement\n\nExercise portable issue batch drafting and verified publication.\n";
-export const CHILD_CONTENT = "# Implement portable publisher\n\n> difficulty:basic, mode:afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement the requirements in 01-spec.md through the real CLI and fake endpoint.\n\n## Acceptance criteria\n\n- [ ] Native sub-issue and blocker links are verified.\n\n## Blocked by\n\n- 01-spec.md\n";
+export const SPEC_CONTENT = "# Fixture Platform Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nExercise portable issue batch drafting and verified publication.\n";
+export const CHILD_CONTENT = "# Implement portable publisher\n\n> [AI]-basic-difficulty, [AI]-afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement the requirements in 01-spec.md through the real CLI and fake endpoint.\n\n## Acceptance criteria\n\n- [ ] Native sub-issue and blocker links are verified.\n\n## Blocked by\n\n- 01-spec.md\n";
 export const scenarioCatalogHash = createHash("sha256").update("issue-writers:v4").digest("hex");
 
 const CLAUDE_START = "toolu_e2e_iw_start";
