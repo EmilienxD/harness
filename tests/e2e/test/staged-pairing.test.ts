@@ -36,7 +36,9 @@ test("independently opened Claude and Pi conversations exchange selective, persi
 });
 
 for (const scope of ["project", "user"] as const) {
-  test(`wheel-backed ${scope} install: Claude and Pi discover three skills and exchange ordered messages`, {timeout:300_000}, async()=>{
-    assert.deepEqual(await runStagedPairing(scope), {parentRequests:9, childRequests:15, messages:6});
-  });
+  for (const delivery of ["pin", "wheel"] as const) {
+    test(`${delivery} ${scope} install: Claude and Pi discover three skills and exchange ordered messages`, {timeout:300_000}, async()=>{
+      assert.deepEqual(await runStagedPairing(scope, "claude", delivery), {parentRequests:9, childRequests:15, messages:6});
+    });
+  }
 }

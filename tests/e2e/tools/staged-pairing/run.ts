@@ -25,7 +25,7 @@ const valid = (e: Endpoint) => assert.match(e.channel, /^[0-9a-f]{32}$/);
 const saved = (position: number) => (e: Endpoint) => assert.equal(e.position, position);
 const bodies = (e: Endpoint) => e.messages?.map(m => m.body.trimEnd());
 
-export async function runStagedPairing(installed?: "project" | "user", parentProvider: "claude" | "chatgpt" = "claude") {
+export async function runStagedPairing(installed?: "project" | "user", parentProvider: "claude" | "chatgpt" = "claude", delivery: "pin" | "wheel" = "pin") {
   const checkout = await findHarnessRoot(), source = join(checkout, "harness/productivity/subagents");
   const ct = new Map<string, Turn>(), pt = new Map<string, Turn>();
   const root = await canonicalMkdtemp(join(tmpdir(), "harness-independent-parent-"));
@@ -53,15 +53,19 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
       const env = {...pi.workspace.env, UV_TOOL_DIR:join(root,"uv-tools"), UV_TOOL_BIN_DIR:join(root,"uv-bin"),
         UV_NO_CONFIG:"1", UV_PYTHON_DOWNLOADS:"never", HARNESS_STATE_DIR:state};
       const uvPython = join(checkout, ".venv", win ? "Scripts/python.exe" : "bin/python");
-      const wheelDir = join(root,"wheels"), catalogue = join(root,"catalogue");
-      await exec("uv", ["build","--wheel","--python",uvPython,"--out-dir",wheelDir,join(source,"runtime")], {env, cwd:project});
-      const files = (await readdir(wheelDir)).filter(f => f.endsWith(".whl"));
-      assert.equal(files.length, 1);
-      await exec(uvPython,[join(checkout,"scripts/subagents_candidate.py"),"--wheel",join(wheelDir,files[0]!),
-        "--destination",catalogue,"--tool-dir",env.UV_TOOL_DIR],{env, cwd:project});
+      let catalogue: string | undefined;
+      if (delivery === "wheel") {
+        const wheelDir = join(root,"wheels");
+        catalogue = join(root,"catalogue");
+        await exec("uv", ["build","--wheel","--python",uvPython,"--out-dir",wheelDir,join(source,"runtime")], {env, cwd:project});
+        const files = (await readdir(wheelDir)).filter(f => f.endsWith(".whl"));
+        assert.equal(files.length, 1);
+        await exec(uvPython,[join(checkout,"scripts/subagents_candidate.py"),"--wheel",join(wheelDir,files[0]!),
+          "--destination",catalogue,"--tool-dir",env.UV_TOOL_DIR],{env, cwd:project});
+      }
       for (const [platform, projectRoot] of [[parentProvider, project], ["pi",piRoot]] as const) {
         await runFixtureInstaller({...pi.workspace, projectRoot, env:{...env,UV_PYTHON:uvPython}},
-          "install",["subagents"],{platform,scope:installed,catalogueRoot:catalogue});
+          "install",["subagents"],{platform,scope:installed,...(catalogue ? {catalogueRoot:catalogue} : {})});
       }
     } else {
       let binary = process.env.HARNESS_CHANNEL_TEST_BINARY;

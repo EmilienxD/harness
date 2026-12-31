@@ -308,17 +308,27 @@ def is_installed(action: HostAction) -> bool:
     raise HostActionError(f"unsupported host action {action.type}")
 
 
+def uv_tool_environment(action: HostAction) -> Path:
+    uv = shutil.which("uv")
+    if not uv:
+        raise HostActionError("uv is required to locate the installed runtime")
+    roots = _listing([uv, "tool", "dir"])
+    if roots is None or len(roots) != 1 or not Path(roots[0]).is_absolute():
+        raise HostActionError("could not inspect the uv tool directory")
+    package = _required_string(action, "package")
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]*", package):
+        raise HostActionError("invalid uv tool package")
+    return Path(roots[0]) / package
+
+
 def is_current(action: HostAction) -> bool:
     """Check the installed revision separately from presence and ownership."""
     if action.type == "uv-tool":
         uv = shutil.which("uv")
         if not uv:
             return False
-        roots = _listing([uv, "tool", "dir"])
-        if roots is None or len(roots) != 1 or not Path(roots[0]).is_absolute():
-            raise HostActionError("could not inspect the uv tool directory")
+        environment = uv_tool_environment(action)
         package = _required_string(action, "package")
-        environment = Path(roots[0]) / package
         paths = [environment / "Lib" / "site-packages", *environment.glob("lib/python*/site-packages")]
         normalize = lambda name: re.sub(r"[-_.]+", "-", name).lower()
         distribution = next((

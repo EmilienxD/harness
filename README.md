@@ -143,15 +143,9 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`setup-help`**: Guides any installation or configuration one verified step at a time. Every response gives the current action and a short view of what remains, keeping the complete setup checklist synchronized as new prerequisites appear.
 
-**Subagents release boundary.** The entry below is the ordinary pinned catalogue (3.1.14).
-A separate local 3.4.0 candidate pairs independently opened agents or launches explicit
-background workers. See the [workflow, installation rehearsal and recovery instructions](docs/user/tools/productivity/subagents.md#installed-candidate-discussion-or-background-worker).
-Four-provider packaging is not four-provider authenticated acceptance. Do not remove
-legacy sessions or hooks from a working installation on the strength of the preview.
+- **`subagents`**: Pair independently opened Claude Code, Codex, Pi or Antigravity conversations on one machine. Use `subagents-toolkit` to prepare an invitation, `connect-agent` in the other conversation, and `reply-to-agent` to send only the answer you choose. Ask explicitly for a background worker to launch and resume a native agent instead. No communication hooks, editor or MCP required. [Examples, permissions and recovery](docs/user/tools/productivity/subagents.md).
 
-- **`subagents`**: Launches separate Claude Code, ChatGPT, or Pi conversations, using background processes for automatic work and visible terminals for interactive work through `subagents-toolkit`. An optional `skill` names a user-requested child workflow; missing skills fail before launch. Both execution modes accept any skill. `reply-to-agent` explicitly returns an interactive child's result. `reply-to-agent-with-previous-message` sends its previous assistant response unchanged without another model turn. Invoke `/reply-to-agent-with-previous-message` in Claude or Pi, or `$reply-to-agent-with-previous-message` in Codex. Pi uses a native command; Claude and Codex use a hook that blocks the skill invocation. Each shows a delivery status to the user and reports an error if no previous message or pending parent request exists. The package includes its persistent runtime and hooks; those internal pieces are not separate catalogue choices.
-
-The delegation behavior below describes the checkout runtime; the [subagents guide](docs/user/tools/productivity/subagents.md#implementation-and-verification) records the separate acceptance limits of the published runtime pin.
+**Upgrading from 3.1?** Settle active work and [back up old state](docs/user/tools/productivity/subagents.md#migration-and-recovery) first. Upgrade all installations sharing a runtime. Old terminals and pending requests are not converted or replayed.
 
 The `subagents` package also installs persistent session commands. These are separate from the ephemeral installer commands above:
 
@@ -163,6 +157,11 @@ harness resume <session-id|agent-i> [next message...]
 harness watch [session-id|agent-i] [--once]
 harness inbox cleanup [--dry-run | --apply] [--grace-hours 168] [--offline]
 ```
+
+<details>
+<summary>Historical 3.1 workflow for older installations only</summary>
+
+The following describes the pre-upgrade inbox protocol. It requires the old skills and hooks, which 3.4 no longer installs. For new work use the [pairing and worker commands](docs/user/tools/productivity/subagents.md).
 
 Delegation requests can be written with any file-writing tool. The runtime checks the conversation's
 assigned inbox after tool completions, before stopping, and on resume. Publish complete `.md`
@@ -189,6 +188,8 @@ On Pi, the `harness-subagents` extension takes the place of the hooks and calls 
 Invoke `subagents-toolkit` with a work description and name a skill only when you want the child to use it: "Run a background agent using the websearch skill to find primary sources." The parent writes `mode: auto` and `skill: websearch`; Harness checks the child provider's conventional skill directories and adds its native invocation. A missing requested skill fails before launch. With no requested skill, Harness passes the work description without adding a skill invocation or skill-use instruction; the child follows its provider and project rules.
 
 Install child skills separately. Named tasks, specialized launchers, and built-in/custom task registries have been removed. Existing user registries are ignored and left untouched; installed skill metadata remains necessary. See the [subagents guide](docs/user/tools/productivity/subagents.md) for request examples and discovery limits.
+
+</details>
 
 ### Model-invoked skills
 
@@ -777,9 +778,8 @@ use the GitHub commits pinned in the manifests. `--no-cache` rebuilds the instal
 from the current checkout; local runtime installations also bypass the build cache.
 Host tools are installed for your user even when the selected scope is Project.
 Aboard builds from `apps/aboard` with `--local`; see its README for extension development.
-The `subagents` 3.1.11 catalogue pins runtime 3.1.10 at immutable revision
-`383e3c05e5ac182b001fd6d670f6cadb7e6e93d5`; task-free requests no longer require
-`--local`. Aboard's published VSIX remains a separate release dependency.
+The `subagents` 3.4.0 catalogue pins runtime 3.4.0 at immutable revision
+`5527af8ed5f860e4755a529f8c0dced309a611e2`. Aboard's published VSIX remains separate.
 
 The shared deterministic E2E core uses the real Claude Code, ChatGPT, and Pi CLIs and replaces only model inference with an authenticated loopback endpoint. Tool journeys live under `tests/e2e/`; Aboard-specific journeys stay under `apps/aboard/test/e2e/`.
 
@@ -791,8 +791,7 @@ for staging real tool payloads, session control, diagnostics, and cleanup. Share
 use the real catalogue installation of `flush-out-useless-tests`.
 Persistent subagent journeys cover automatic and interactive delegation, durable replies, and
 continuation; the [subagents guide](docs/user/tools/productivity/subagents.md#implementation-and-verification)
-distinguishes checkout-runtime acceptance, the updated remote runtime pin, and the separate
-Aboard release limits.
+distinguishes local inference fixtures, live ACP checks and migration evidence.
 
 ```bash
 cd tests/e2e

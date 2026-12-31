@@ -1,46 +1,87 @@
 name = "subagents"
-version = "3.1.14"
-description = "Persistent conversation delegation with mode-preserving resume"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
-dependencies = [
-    { name = "pi-transport", version = ">=1.1.0,<2.0.0", lifecycle = "coupled", platforms = ["pi"] },
-    { name = "pi-subagents-toolkit", version = ">=2.0.6,<3.0.0", lifecycle = "coupled", platforms = ["pi"] },
-]
+version = "3.4.0"
+description = "Pair local agent conversations and supervise explicit background workers"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/subagents.md"
+pi_package = true
 
 [platforms.claude]
 status = "supported"
-fragment = "claude/settings.fragment.json"
 
 [platforms.chatgpt]
 status = "supported"
-fragment = "chatgpt/hooks.fragment.json"
 
 [platforms.pi]
 status = "supported"
 
-[[files]]
-src = "pi/extension.ts"
-dest = ".harness-subagents/index.ts"
-root = "extensions"
-platforms = ["pi"]
+[platforms.antigravity]
+status = "supported"
+
+[[actions]]
+type = "uv-tool"
+package = "harness-subagents-runtime"
+source = "git+https://github.com/EmilienxD/harness@5527af8ed5f860e4755a529f8c0dced309a611e2#subdirectory=harness/productivity/subagents/runtime"
 
 [[files]]
 src = "subagents-toolkit/SKILL.md"
 dest = "subagents-toolkit/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
-
-[[files]]
-src = "subagents-toolkit/scripts/enable_inbox.py"
-dest = "subagents-toolkit/scripts/enable_inbox.py"
-root = "skills"
-platforms = ["claude", "chatgpt"]
 
 [[files]]
 src = "subagents-toolkit/chatgpt/openai.yaml"
 dest = "subagents-toolkit/agents/openai.yaml"
 root = "skills"
 platforms = ["chatgpt"]
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/CHANNEL.md"
+dest = "subagents-toolkit/CHANNEL.md"
+root = "skills"
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/WORKERS.md"
+dest = "subagents-toolkit/WORKERS.md"
+root = "skills"
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/scripts/partner.py"
+dest = "subagents-toolkit/scripts/partner.py"
+root = "skills"
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/scripts/worker.py"
+dest = "subagents-toolkit/scripts/worker.py"
+root = "skills"
+
+[[files]]
+src = "runtime.json.in"
+dest = "subagents-toolkit/scripts/runtime.json"
+root = "skills"
+
+[[files]]
+src = "connect-agent/SKILL.md"
+dest = "connect-agent/SKILL.md"
+root = "skills"
+
+[[files]]
+src = "connect-agent/chatgpt/openai.yaml"
+dest = "connect-agent/agents/openai.yaml"
+root = "skills"
+platforms = ["chatgpt"]
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/CHANNEL.md"
+dest = "connect-agent/CHANNEL.md"
+root = "skills"
+
+[[files]]
+src = "runtime/src/subagents_runtime/resources/paired/operations/scripts/partner.py"
+dest = "connect-agent/scripts/partner.py"
+root = "skills"
+
+[[files]]
+src = "runtime.json.in"
+dest = "connect-agent/scripts/runtime.json"
+root = "skills"
 
 [[files]]
 src = "reply-to-agent/SKILL.md"
@@ -54,18 +95,16 @@ root = "skills"
 platforms = ["chatgpt"]
 
 [[files]]
-src = "reply-to-agent-with-previous-message/SKILL.md"
-dest = "reply-to-agent-with-previous-message/SKILL.md"
+src = "runtime/src/subagents_runtime/resources/paired/operations/CHANNEL.md"
+dest = "reply-to-agent/CHANNEL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
 
 [[files]]
-src = "reply-to-agent-with-previous-message/chatgpt/openai.yaml"
-dest = "reply-to-agent-with-previous-message/agents/openai.yaml"
+src = "runtime/src/subagents_runtime/resources/paired/operations/scripts/partner.py"
+dest = "reply-to-agent/scripts/partner.py"
 root = "skills"
-platforms = ["chatgpt"]
 
-[[actions]]
-type = "uv-tool"
-package = "harness-subagents-runtime"
-source = "git+https://github.com/EmilienxD/harness@383e3c05e5ac182b001fd6d670f6cadb7e6e93d5#subdirectory=harness/productivity/subagents/runtime"
+[[files]]
+src = "runtime.json.in"
+dest = "reply-to-agent/scripts/runtime.json"
+root = "skills"

@@ -521,25 +521,17 @@ class TestBridge:
         assert result["ok"] is False
 
 
-def test_catalogue_installs_the_pi_extension_with_shared_skills():
+def test_catalogue_installs_the_three_pi_skills_without_an_extension():
     catalogue = discover()
     tool = catalogue["subagents"]
     entries = {entry.dest: entry for entry in tool.expand("pi")}
 
     assert tool.support_for("pi").status is SupportStatus.SUPPORTED
-    assert entries[".harness-subagents/index.ts"].root == "extensions"
-    assert "subagents-toolkit/SKILL.md" not in entries
-    toolkit = catalogue["pi-subagents-toolkit"]
-    assert not toolkit.selectable
-    assert {entry.dest for entry in toolkit.expand("pi")} == {
-        "subagents-toolkit/SKILL.md",
-        "subagents-toolkit/scripts/enable_inbox.py",
+    assert tool.pi_package and not tool.dependencies
+    assert {e.root for e in entries.values()} == {"skills"}
+    assert {d for d in entries if d.endswith("SKILL.md")} == {
+        "subagents-toolkit/SKILL.md", "connect-agent/SKILL.md", "reply-to-agent/SKILL.md",
     }
-    assert any(dependency.name == toolkit.name and dependency.lifecycle == "coupled"
-               for dependency in tool.dependencies)
-    assert not any(dest.endswith("openai.yaml") for dest in entries)
-    transport = next(dependency for dependency in tool.dependencies if dependency.name == "pi-transport")
-    assert [platform.value for platform in transport.platforms] == ["pi"]
-    assert transport.lifecycle == "coupled"
+    assert not any(dest.endswith(("openai.yaml", "enable_inbox.py")) for dest in entries)
     for dependency in ("prototype", "websearch", "grill-me", "issue-readers"):
         assert discover()[dependency].support_for("pi").status is SupportStatus.SUPPORTED

@@ -35,7 +35,7 @@ def install(root, provider):
             skill = base / "skills" / name / "SKILL.md"
             skill.parent.mkdir(parents=True)
             skill.write_text("installed")
-        source = Path(__file__).resolve().parents[2] / "harness/productivity/subagents" / provider
+        source = Path(__file__).resolve().parents[2] / "harness/productivity/subagents/runtime/legacy" / provider
         fragment = source / ("settings.fragment.json" if provider == "claude" else "hooks.fragment.json")
         target = root / (".claude/settings.json" if provider == "claude" else ".codex/hooks.json")
         target.parent.mkdir(exist_ok=True)

@@ -43,14 +43,23 @@ def test_hook_providers_keep_their_hook_destination(tmp_path, platform):
         adapter.destination_root(tmp_path, False, "support")
 
 
-@pytest.mark.parametrize("scope", ("project", "user"))
-def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeypatch, scope):
-    # Exercise every supported package, including non-selectable integration payloads,
-    # while leaving machine-wide products and prerequisite probing out of this file test.
-    available = {
-        name: replace(tool, actions=(), requires=())
+@pytest.fixture
+def file_catalogue(monkeypatch, tmp_path):
+    from harness_cli.host_actions import PreparedAction
+    monkeypatch.setattr("harness_cli.installer.prepare_host_action", lambda action: PreparedAction(action))
+    monkeypatch.setattr("harness_cli.installer.host_action_is_installed", lambda _: False)
+    monkeypatch.setattr("harness_cli.installer.apply_host_action", lambda _: None)
+    monkeypatch.setattr("harness_cli.installer.uninstall_host_action", lambda _: None)
+    monkeypatch.setattr("harness_cli.installer.uv_tool_environment", lambda action: tmp_path / action.data["package"])
+    return {
+        name: replace(tool, actions=tool.actions if name == "subagents" else (), requires=())
         for name, tool in discover().items()
     }
+
+
+@pytest.mark.parametrize("scope", ("project", "user"))
+def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeypatch, scope, file_catalogue):
+    available = file_catalogue
     selected = {
         name for name, tool in available.items()
         if tool.support_for(Platform.PI).status is SupportStatus.SUPPORTED
@@ -71,7 +80,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
         "auto": ("auto",),
         "no-new-documents": ("approve-doc-draft", "reject-doc-draft"),
         "enable-desktop-notification": ("enable-desktop-notification",),
-        "subagents": ("reply-to-agent-with-previous-message",),
     }
     for package, names in command_skills.items():
         installed = package_root(target.install_root, package)
@@ -82,8 +90,11 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
     for skill_name in ("to-spec", "draft-issues"):
         assert (target.install_root / "skills" / skill_name / "SKILL.md").is_file()
     assert not package_root(target.install_root, "issue-writers").exists()
-    # Agent workflows in mixed command/skill packages still load their instructions.
-    assert (package_root(target.install_root, "subagents") / "skills/reply-to-agent/SKILL.md").is_file()
+    paired = package_root(target.install_root, "subagents")
+    assert not (paired / "extensions").exists()
+    assert {p.name for p in (paired / "skills").iterdir()} == {"subagents-toolkit", "connect-agent", "reply-to-agent"}
+    for skill in (paired / "skills").iterdir():
+        assert (skill / "scripts/runtime.json").is_file()
     assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
     assert (package_root(target.install_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
     for name in selected:
@@ -119,8 +130,8 @@ def test_tools_install_only_their_required_shared_helpers(tmp_path, name):
     assert not (support / "pi-transport").exists()
 
 
-def test_shared_transport_survives_removal_of_other_helper_families(tmp_path):
-    available = {key: replace(tool, actions=(), requires=()) for key, tool in discover().items()}
+def test_shared_transport_survives_removal_of_other_helper_families(tmp_path, file_catalogue):
+    available = file_catalogue
     installer = CatalogueInstaller(
         available, Target.for_project(tmp_path / "project", Platform.PI),
         ReceiptStore.load(tmp_path / "receipts.json"),

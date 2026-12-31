@@ -10,7 +10,7 @@ from subagents_runtime import hooks, inbox_activation, sessions
 from subagents_runtime.delegation import scan_inbox
 
 
-SCRIPT = Path(__file__).resolve().parents[2] / "harness/productivity/subagents/subagents-toolkit/scripts/enable_inbox.py"
+SCRIPT = Path(__file__).resolve().parents[2] / "harness/productivity/subagents/runtime/legacy/subagents-toolkit/scripts/enable_inbox.py"
 IDENTITIES = {"claude": "CLAUDE_CODE_SESSION_ID", "chatgpt": "CODEX_THREAD_ID", "pi": "HARNESS_PI_SESSION_ID"}
 
 

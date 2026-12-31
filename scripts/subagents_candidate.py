@@ -46,11 +46,6 @@ def build(wheel: Path, destination: Path, tool_dir: Path):
         ]
         manifest += [
             f'[platforms.{p}]\nstatus = "supported"'
-            + (
-                '\nreason = "Local packaging only: no authenticated ACP session, turn or resumption certified."'
-                if p == "antigravity"
-                else ""
-            )
             for p in PROVIDERS
         ]
         manifest.append(
