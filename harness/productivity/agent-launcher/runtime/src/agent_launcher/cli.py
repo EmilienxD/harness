@@ -138,8 +138,6 @@ def _options(provider: str, config: LaunchConfiguration, path: Path) -> LaunchOp
     options = getattr(config, provider)
     if provider != "antigravity" or options is not None:
         return options
-    # Keep config.py compatible with the older pinned cch/cxh distribution.
-    # A custom configure().antigravity completely replaces the sidecar.
     starter = path.parent / "antigravity/config.toml"
     if not starter.is_file():
         return LaunchOptions()
@@ -228,8 +226,6 @@ def _run_child(argv: list[str]) -> int:
 
 def _launch(arguments: list[str], provider: str) -> int:
     adapter = _adapter(provider)
-    # Trusted Python configuration may print; never mix it with the child's
-    # stdout (in particular the ACP JSON-RPC stream).
     with redirect_stdout(sys.stderr):
         path, commands, configuration = _configured()
         options = _options(provider, configuration, path)

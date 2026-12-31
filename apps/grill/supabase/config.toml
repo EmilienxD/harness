@@ -1,6 +1,5 @@
 project_id = "hosted-grill-board"
 
-# Keep Grill's local stack separate from projects using Supabase's default 5432x ports.
 [api]
 port = 55421
 

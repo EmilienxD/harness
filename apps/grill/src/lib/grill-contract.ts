@@ -205,6 +205,5 @@ export function compilePrompt(
   }
   const notes = queued.get(NOTES_ID)?.note?.trim();
   if (notes) sections.push(`Additional Notes: ${notes}`);
-  // Flatten before review and submission so copy and board submissions share the same single line.
   return sections.map((section) => section.replace(/\s*[\r\n\u0085\u2028\u2029]+\s*/gu, " ")).join(" | ");
 }

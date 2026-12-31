@@ -1,4 +1,3 @@
-"""Verify the public installer, installed agh and real ACP without signing in or sending a turn."""
 from __future__ import annotations
 
 import json
@@ -44,7 +43,6 @@ def journey(root, *, local):
     home = root / "home"
     home.mkdir()
     tools = root / "bin"
-    # Allowlist OS prerequisites; do not pass through paid/auth/provider settings.
     env = {k: v for k, v in os.environ.items() if k.upper() in {
         "PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "TEMP", "TMP", "LANG",
     }}
@@ -61,7 +59,6 @@ def journey(root, *, local):
         result = subprocess.run(cmd, input=stdin, env=fixed_env if provider else env, cwd=nested,
                                 capture_output=True, encoding="utf-8", timeout=90)
         if result.returncode != status:
-            # Never include native stdout/stderr: either could contain authentication material.
             raise RuntimeError(f"{Path(cmd[0]).name} {cmd[1] if cmd[0] == HARNESS else 'check'}: "
                                f"expected {status}, got {result.returncode}")
         return result
@@ -91,7 +88,6 @@ def journey(root, *, local):
     assert "--model" in help_text.stdout + help_text.stderr
     help_text = launch("acp", "--help")
     assert "--stdio" in help_text.stdout + help_text.stderr
-    # Noise from a project's trusted config must not enter ACP stdout.
     config.write_text(original_config + "\nprint('fixture notice')\n", encoding="utf-8")
     request = {"jsonrpc": "2.0", "id": 101, "method": "initialize",
                "params": {"protocolVersion": 1, "clientCapabilities": {},
@@ -129,8 +125,6 @@ def journey(root, *, local):
     assert "executable not found" in launch(status=127).stderr
     command(sys.executable, str(fake))
     if os.name == "nt":
-        # A CI worker may have no console. Allocate a private, hidden one for
-        # the controller and its dedicated child group, never signal the host.
         info = subprocess.STARTUPINFO()
         info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         controller = subprocess.run([sys.executable, __file__, "--cancel", str(agh)], cwd=nested, env=fixed_env,
@@ -144,8 +138,6 @@ def journey(root, *, local):
     manage("uninstall", "antigravity", user=True)
     assert not agh.exists()
 
-    # Exercise both first/last ownership orders and run the surviving commands.
-    # Remove unmanaged fixture starters from consideration by using a fresh project.
     project = root / "ownership"
     nested = project / "nested"
     nested.mkdir(parents=True)
@@ -164,7 +156,6 @@ def journey(root, *, local):
                 name = {"antigravity": "agh", "claude": "cch", "chatgpt": "cxh"}[remaining]
                 run(tools / (name + EXE), "--hns-render-settings", provider=True)
         assert not agh.exists() and starter.read_text(encoding="utf-8") == 'effort = "low"\n'
-        # A second installation must begin in a clean, independent project.
         project = root / "reverse-ownership"
         nested = project / "nested"
         nested.mkdir(parents=True, exist_ok=True)

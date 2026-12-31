@@ -1,4 +1,3 @@
-"""Focused subprocess & protocol suite for the portable five-command Grill CLI."""
 from __future__ import annotations
 
 import base64
@@ -67,7 +66,6 @@ def make_round(
 
 
 class MockPortableBoard:
-    """In-memory loopback implementation of Agent 1's portable board API with fault injection."""
 
     def __init__(self, code: str = "2468"):
         self.code = code
@@ -79,7 +77,6 @@ class MockPortableBoard:
         self.assets: dict[str, dict] = {}
         self.requests: list[tuple[str, str, dict]] = []
 
-        # Fault-injection hooks
         self.fail_upload_once_for: set[str] = set()
         self.drop_commit_response_once: bool = False
         self.status_503_remaining: int = 0
@@ -730,7 +727,6 @@ def run_cli(
 
 
 def stage_portable_skill(dest_root: Path) -> Path:
-    """Reproducible staging recipe for the exact portable skill payload."""
     skill_dir = dest_root / "grill-me-in-cloud"
     (skill_dir / "scripts").mkdir(parents=True, exist_ok=True)
     shutil.copy2(PORTABLE_SKILL, skill_dir / "SKILL.md")
@@ -771,7 +767,6 @@ def test_config_precedence_secrets_hygiene_foreign_url_and_redirect_rejection(tm
     project.mkdir()
     state = tmp_path / "state"
     (project / ".harness").mkdir()
-    # Committed config supplies URL, NEVER code.
     (project / ".harness" / "config.json").write_text(
         json.dumps({"version": 1, "grill": {"url": board.url, "code": "0000"}}),
         encoding="utf-8",
@@ -789,7 +784,6 @@ def test_config_precedence_secrets_hygiene_foreign_url_and_redirect_rejection(tm
     state_text = (state / "grill" / "interviews" / iv["interview_id"] / "state.json").read_text(encoding="utf-8")
     assert board.code not in state_text
 
-    # Foreign URL must be rejected BEFORE any request hits the foreign host.
     foreign_hits: list[str] = []
 
     class ForeignHandler(BaseHTTPRequestHandler):
@@ -817,7 +811,6 @@ def test_config_precedence_secrets_hygiene_foreign_url_and_redirect_rejection(tm
         foreign.server_close()
         t.join()
 
-    # HTTP redirect on trusted origin must be blocked so credentials never leak.
     board.redirect_all = True
     try:
         redir = run_cli(["list", "--json"], cwd=project, env=env)
@@ -845,7 +838,6 @@ def test_two_interviews_in_one_project_writes_do_not_publish_validation_fix_in_p
     assert iv1["round_json"] != iv2["round_json"]
     assert iv1["assets_dir"] != iv2["assets_dir"]
 
-    # Write invalid round.json + valid PNG: writing alone publishes NOTHING.
     (Path(iv1["assets_dir"]) / "shot.png").write_bytes(TINY_PNG)
     bad_round = make_round('<p>See shot</p><img src="assets/shot.png" alt="Shot">', recommendation="D")
     Path(iv1["round_json"]).write_text(json.dumps(bad_round), encoding="utf-8")
@@ -856,7 +848,6 @@ def test_two_interviews_in_one_project_writes_do_not_publish_validation_fix_in_p
         iv2["interview_id"]: "empty",
     }
 
-    # Explicit publish catches validation error pointing to exact round.json without hitting the board.
     req_count_before = len(board.requests)
     bad_pub = run_cli(["publish", iv1["interview_id"], "--project", str(project), "--json"], cwd=unrelated_cwd, env=env)
     assert bad_pub.returncode == 1
@@ -864,7 +855,6 @@ def test_two_interviews_in_one_project_writes_do_not_publish_validation_fix_in_p
     assert iv1["round_json"] in bad_pub.stderr
     assert len(board.requests) == req_count_before
 
-    # Fix the SAME round.json in place, optionally include a real generated MP4 video when ffmpeg is installed.
     html = (
         '<p>Media + Mermaid</p><img src="assets/shot.png" alt="Shot">'
         '<figure data-grill-diagram="flow"><pre class="mermaid">flowchart LR\n A --&gt; B</pre>'
@@ -892,7 +882,6 @@ def test_two_interviews_in_one_project_writes_do_not_publish_validation_fix_in_p
     assert pub1_data["round_number"] == 1
     assert pub1_data["summary"].startswith("Round 1 with 1 questions available at ")
 
-    # Interview 2 stays completely unaffected and isolated.
     Path(iv2["round_json"]).write_text(json.dumps(make_round("<p>Interview 2 only.</p>")), encoding="utf-8")
     pub2 = run_cli(["publish", iv2["interview_id"], "--project", str(project), "--json"], cwd=unrelated_cwd, env=env)
     assert pub2.returncode == 0, pub2.stderr
@@ -914,14 +903,12 @@ def test_interrupted_upload_and_lost_commit_response_retry_without_duplicate_rou
         encoding="utf-8",
     )
 
-    # Attempt 1: upload of two.png fails transiently.
     board.fail_upload_once_for.add("assets/two.png")
     attempt1 = run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env)
     assert attempt1.returncode == 1
     assert json.loads(attempt1.stdout)["code"] == "upload_failed"
     assert len(board.interviews[iv["interview_id"]]["rounds"]) == 0
 
-    # Attempt 2: retry skips already-uploaded one.png, uploads two.png, server commits, response is LOST!
     board.drop_commit_response_once = True
     attempt2 = run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env)
     assert attempt2.returncode == 1
@@ -929,7 +916,6 @@ def test_interrupted_upload_and_lost_commit_response_retry_without_duplicate_rou
     assert len(board.interviews[iv["interview_id"]]["rounds"]) == 1
     committed_round_id = board.interviews[iv["interview_id"]]["rounds"][0]["id"]
 
-    # Attempt 3: retry with exact same Idempotency-Key recovers the ALREADY committed Round 1 without duplicating!
     attempt3 = run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env)
     assert attempt3.returncode == 0, attempt3.stderr
     data3 = json.loads(attempt3.stdout)
@@ -937,7 +923,6 @@ def test_interrupted_upload_and_lost_commit_response_retry_without_duplicate_rou
     assert data3["round_number"] == 1
     assert len(board.interviews[iv["interview_id"]]["rounds"]) == 1
 
-    # Verify all prepare calls shared the exact same Idempotency-Key.
     prepare_keys = [
         hdrs.get("Idempotency-Key")
         for method, path, hdrs in board.requests
@@ -956,13 +941,10 @@ def test_corrected_submission_cannot_be_skipped_even_when_sibling_reads_v2(tmp_p
     Path(iv["round_json"]).write_text(json.dumps(make_round("<p>Round 1</p>")), encoding="utf-8")
     r1 = json.loads(run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env).stdout)
 
-    # Developer submits v1; agent reads v1.
     board.submit_round(r1["round_id"], [{"question_id": "Q1", "selected_option": "A", "note": "v1"}])
     w1 = json.loads(run_cli(["wait", iv["interview_id"], "--round", r1["round_id"], "--json"], cwd=project, env=env).stdout)
     assert w1["submission_version"] == 1
 
-    # Case A: Developer submits v2 and ANOTHER local process reads v2 (updating shared state.json to v2).
-    # Publisher A explicitly bound to (R1, v1) MUST be rejected with exit 15 (stale_submission_version).
     board.submit_round(r1["round_id"], [{"question_id": "Q1", "selected_option": "B", "note": "corrected v2"}])
     w2 = json.loads(run_cli(["wait", iv["interview_id"], "--round", r1["round_id"], "--json"], cwd=project, env=env).stdout)
     assert w2["submission_version"] == 2
@@ -977,8 +959,6 @@ def test_corrected_submission_cannot_be_skipped_even_when_sibling_reads_v2(tmp_p
     assert json.loads(stale_explicit.stdout)["code"] == "stale_submission_version"
     assert len(board.interviews[iv["interview_id"]]["rounds"]) == 1
 
-    # Case B: Interrupted publish bound to v2 fails upload -> v3 submitted -> sibling reads v3 -> retry WITHOUT flags
-    # MUST still reuse persisted v2 precondition and get rejected (exit 15), never silently skipping v3!
     (Path(iv["assets_dir"]) / "pic.png").write_bytes(TINY_PNG)
     Path(iv["round_json"]).write_text(
         json.dumps(make_round('<p>Round 2 based on v2</p><img src="assets/pic.png" alt="pic">')),
@@ -997,7 +977,6 @@ def test_corrected_submission_cannot_be_skipped_even_when_sibling_reads_v2(tmp_p
     assert json.loads(stale_retry.stdout)["code"] == "stale_submission_version"
     assert len(board.interviews[iv["interview_id"]]["rounds"]) == 1
 
-    # Reconsidered publication against v3 succeeds as Round 2.
     Path(iv["round_json"]).write_text(json.dumps(make_round("<p>Round 2 based on v3</p>")), encoding="utf-8")
     r2 = run_cli(
         ["publish", iv["interview_id"], "--after-round", r1["round_id"], "--after-version", "3", "--json"],
@@ -1007,7 +986,6 @@ def test_corrected_submission_cannot_be_skipped_even_when_sibling_reads_v2(tmp_p
     assert r2.returncode == 0, r2.stderr
     assert json.loads(r2.stdout)["round_number"] == 2
 
-    # Publishing again against superseded Round 1 returns stale_predecessor (exit 15).
     stale_pred = run_cli(
         ["publish", iv["interview_id"], "--after-round", r1["round_id"], "--after-version", "3", "--json"],
         cwd=project,
@@ -1026,7 +1004,6 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     Path(iv["round_json"]).write_text(json.dumps(make_round("<p>Round 1</p>", include_q2=True)), encoding="utf-8")
     r1 = json.loads(run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env).stdout)
 
-    # 1. Pending timeout: quiet output while polling ONLY /status, exits 10.
     req_start = len(board.requests)
     timed_out = run_cli(
         ["wait", iv["interview_id"], "--round", r1["round_id"], "--timeout", "0.35", "--poll-interval", "0.1", "--max-poll-interval", "0.1"],
@@ -1039,7 +1016,6 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     polled_paths = [path for method, path, _ in board.requests[req_start:] if method == "GET"]
     assert polled_paths and all(p == f"/api/v1/rounds/{r1['round_id']}/status" for p in polled_paths)
 
-    # 2. Prompt cancellation (SIGINT / CTRL_BREAK_EVENT) exits 130 without mutating the board.
     kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
     proc = subprocess.Popen(
         [
@@ -1067,21 +1043,18 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     assert out == ""
     assert "Interrupted" in err
 
-    # 3. Invalid credentials -> exit 14, no secret leaked.
     bad_env = make_env(tmp_path, board.url, "0000")
     unauth = run_cli(["wait", iv["interview_id"], "--round", r1["round_id"], "--json"], cwd=project, env=bad_env)
     assert unauth.returncode == 14
     assert "0000" not in unauth.stdout + unauth.stderr
 
-    # 4. Missing round / interview -> exit 13.
     missing = run_cli(["wait", iv["interview_id"], "--round", str(uuid.uuid4()), "--json"], cwd=project, env=env)
     assert missing.returncode == 13
     missing_iv = run_cli(["history", str(uuid.uuid4()), "--json"], cwd=project, env=env)
     assert missing_iv.returncode == 13
 
-    # 5. Transient 503 outage during wait heals internally; recoverable image download failure exits 16 then retry succeeds!
     board.status_503_remaining = 2
-    board.fail_asset_download_remaining = 3  # Exhausts all 3 internal download attempts so CLI surfaces exit 16!
+    board.fail_asset_download_remaining = 3
 
     def submit_soon():
         time.sleep(0.3)
@@ -1105,7 +1078,6 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     assert dl_fail_data["state"] == "download_error"
     assert len(dl_fail_data["download_failures"]) == 1
 
-    # 6. Retry wait (non-destructive, repeatable read!): now asset download succeeds, and repeat wait returns immediately!
     read1 = run_cli(["wait", iv["interview_id"], "--round", r1["round_id"], "--json"], cwd=project, env=env)
     assert read1.returncode == 0, read1.stderr
     data1 = json.loads(read1.stdout)
@@ -1119,7 +1091,6 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     assert read2.returncode == 0, read2.stderr
     assert json.loads(read2.stdout)["submission"]["id"] == data1["submission"]["id"]
 
-    # 7. Superseded round -> exit 11 reporting active round.
     Path(iv["round_json"]).write_text(json.dumps(make_round("<p>Round 2</p>")), encoding="utf-8")
     r2 = json.loads(
         run_cli(
@@ -1135,7 +1106,6 @@ def test_wait_pending_quiet_transient_outage_timeout_cancel_terminal_states_and_
     assert sup_data["active_round_id"] == r2["round_id"]
     assert sup_data["active_round_number"] == 2
 
-    # 8. Finished interview -> exit 12.
     board.finish_interview(iv["interview_id"])
     finished = run_cli(["wait", iv["interview_id"], "--round", r2["round_id"], "--json"], cwd=project, env=env)
     assert finished.returncode == 12
@@ -1154,7 +1124,6 @@ def test_fresh_machine_recovery_by_url_and_id_without_local_state_or_transcript(
     Path(iv["round_json"]).write_text(json.dumps(make_round("<p>Round 1 context</p>", include_q2=True)), encoding="utf-8")
     r1 = json.loads(run_cli(["publish", iv["interview_id"], "--json"], cwd=project, env=env_a).stdout)
 
-    # Developer submits while local machine is offline; then wipe machine A local state completely!
     board.submit_round(
         r1["round_id"],
         [{"question_id": "Q1", "selected_option": "A", "note": "Go with portable CLI"}],
@@ -1163,7 +1132,6 @@ def test_fresh_machine_recovery_by_url_and_id_without_local_state_or_transcript(
     )
     shutil.rmtree(state_a)
 
-    # Fresh machine B with empty disposable state and zero transcript:
     state_b = tmp_path / "machine-b-state"
     env_b = make_env(tmp_path, board.url, board.code, state_dir=state_b)
 
@@ -1174,7 +1142,6 @@ def test_fresh_machine_recovery_by_url_and_id_without_local_state_or_transcript(
     assert discovered["state"] == "submitted"
     assert discovered["latest_submission_version"] == 1
 
-    # Reconstruct full context + choices (not just letters) + notes + edited diagram PNG via URL.
     hist = json.loads(run_cli(["history", discovered["url"], "--json"], cwd=project, env=env_b).stdout)
     assert hist["rounds"][0]["questions"][0]["question"] == "Which transport should Grill use?"
     ans = hist["rounds"][0]["latest_submission"]["answers"][0]
@@ -1184,14 +1151,12 @@ def test_fresh_machine_recovery_by_url_and_id_without_local_state_or_transcript(
     assert ans["note"] == "Go with portable CLI"
     assert Path(hist["downloaded_images"][0]["local_path"]).read_bytes() == EDITED_PNG
 
-    # Wait works by BOTH URL and ID on the fresh machine and returns immediately.
     waited_by_url = json.loads(run_cli(["wait", discovered["url"], "--json"], cwd=project, env=env_b).stdout)
     waited_by_id = json.loads(run_cli(["wait", discovered["id"], "--json"], cwd=project, env=env_b).stdout)
     assert waited_by_url["submission_version"] == 1
     assert waited_by_id["submission_id"] == waited_by_url["submission_id"]
     assert Path(waited_by_id["downloaded_images"][0]["local_path"]).read_bytes() == EDITED_PNG
 
-    # Fresh machine writes Round 2 to the recreated round_json and publishes under a different provider.
     Path(waited_by_id["round_json"]).write_text(json.dumps(make_round("<p>Round 2 from Codex</p>")), encoding="utf-8")
     r2 = run_cli(
         [

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Read-only Git cleanup inventory CLI bundled with the cleanup-git skill."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -394,7 +393,6 @@ def collect(
 
 
 def bound_inventory(facts: dict, preview_limit: int = DEFAULT_PREVIEW_LIMIT) -> dict:
-    """Keep every branch and worktree while bounding per-worktree file previews."""
     bounded_worktrees = []
     for checkout in facts["worktrees"]:
         copy = dict(checkout)
@@ -413,7 +411,6 @@ def prepared_inventory(
     include_github: bool = True,
     include_codex_trust: bool = False,
 ) -> str:
-    """Collect and render the read-only inventory without mutating Git or fetching remote refs."""
     facts = collect(cwd, include_github=include_github, include_codex_trust=include_codex_trust)
     if preview_limit is not None:
         facts = bound_inventory(facts, preview_limit)

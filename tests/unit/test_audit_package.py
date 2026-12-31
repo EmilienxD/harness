@@ -1,5 +1,3 @@
-"""Catalogue metadata, upgrade from 1.2.2, and clean uninstall for audit."""
-
 from __future__ import annotations
 
 import json
@@ -123,7 +121,6 @@ def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
 
     preserved = _seed_unrelated_state(project if scope == "project" else tmp_path, pi_agent, platform, scope)
 
-    # Stage a synthetic 1.2.2 audit package to test upgrade from the previous release.
     previous_root = tmp_path / "prev-audit"
     (previous_root / "chatgpt").mkdir(parents=True)
     previous_skill_bytes = b"---\nname: audit\ndescription: Previous 1.2.2.\ndisable-model-invocation: true\n---\n"
@@ -147,7 +144,6 @@ def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
         "--json",
     ]
 
-    # 1. Install previous 1.2.2 version.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda: previous_catalogue)
     assert main(["install", "audit", *common]) == 0
     install_result = json.loads(capsys.readouterr().out)
@@ -158,7 +154,6 @@ def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
     installed_skill = _installed_skill_path(project, home, pi_agent, platform, scope)
     assert installed_skill.read_bytes() == previous_skill_bytes
 
-    # 2. Upgrade to current 2.1.0 version.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda: current_catalogue)
     assert main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
@@ -177,7 +172,6 @@ def test_audit_upgrades_from_previous_version_and_uninstalls_cleanly(
     for path, expected in preserved:
         assert path.read_text(encoding="utf-8") == expected
 
-    # 3. Clean uninstall removes audit files and preserves unrelated files/settings.
     assert main(["uninstall", "audit", *common]) == 0
     uninstall_result = json.loads(capsys.readouterr().out)
     assert uninstall_result["ok"] is True

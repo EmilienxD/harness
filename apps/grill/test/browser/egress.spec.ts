@@ -110,7 +110,6 @@ test("large rounds and submission history do not grow idle polling, summaries or
     expect(status.ok()).toBeTruthy();
     expect((await status.body()).byteLength).toBeLessThan(512);
 
-    // Measure the database response itself, not just the smaller Vercel API result.
     const summary = await database.from("grill_session_summaries").select("*").eq("id", interviewId).single();
     expect(summary.error).toBeNull();
     expect(Buffer.byteLength(JSON.stringify(summary.data))).toBeLessThan(800);
@@ -119,7 +118,6 @@ test("large rounds and submission history do not grow idle polling, summaries or
     const list = await request.get("/api/v1/sessions", { headers }).then((response) => response.json());
     expect(list.sessions.find((item: { id: string }) => item.id === interviewId).answered_count).toBe(1);
 
-    // Measure constant-size idle polling response without any relay heartbeats.
     const response = await fetch(`${local.API_URL}/rest/v1/rpc/grill_board_changes`, {
       method: "POST",
       headers: {

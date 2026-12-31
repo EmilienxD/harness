@@ -1,4 +1,3 @@
-"""Receipt-aware adapter for the installed harness channel CLI; no independent transport."""
 
 import argparse
 import json
@@ -47,7 +46,6 @@ def main():
     env = os.environ.copy()
     env.pop("HARNESS_CHANNEL_PARTICIPANT", None)
     if args.action in {"invite", "connect"}:
-        # Remember this path even if the process is interrupted after the transaction.
         label = ("parent-" if args.action == "invite" else "child-") + secrets.token_hex(16)
         path = receipts / f"channel-{label}.json"
         print(f"Private local recovery receipt: {path}", file=sys.stderr, flush=True)
@@ -55,7 +53,6 @@ def main():
         if args.action == "invite" and args.file:
             cmd += ["--file", str(args.file)]
         if args.action == "connect" and args.file:
-            # Native file input keeps invitation bytes out of shell/child argv.
             with args.file.open("rb") as source:
                 boot = subprocess.run(cmd, env=env, stdin=source, stdout=subprocess.PIPE)
         else:
@@ -96,7 +93,6 @@ def main():
             result["invitation"] = receipt["invitation"]
         print(json.dumps(result, ensure_ascii=True))
         return 0
-    # POSIX wait is the runtime process itself, so cancelling it never strands a wrapper.
     if os.name != "nt":
         os.execve(binary, cmd, env)
     return subprocess.run(cmd, env=env).returncode

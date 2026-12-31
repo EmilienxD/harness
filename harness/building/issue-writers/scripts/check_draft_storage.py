@@ -1,4 +1,3 @@
-"""Before writing draft contents, verify local Git exclusion without changing tracked files."""
 from __future__ import annotations
 
 import json
@@ -8,7 +7,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 script_dir = Path(__file__).resolve().parent
-if not (script_dir / "issues_core.py").is_file():  # source checkout; installed copies sit together
+if not (script_dir / "issues_core.py").is_file():
     sys.path.insert(0, str(script_dir.parent))
 from issues_core import BATCH_ID_PATTERN, BATCH_META_FILE, DRAFT_FILENAME_PATTERN, DRAFTS_DIR
 
@@ -54,13 +53,12 @@ def prepare(cwd: Path, batch_id: str, names: list[str]) -> str:
         raise ValueError("A proposed Markdown file is tracked")
     if all(ignored(p) for p in paths):
         return "already-ignored"
-    # The publisher removes empty batches. Keep this optional local rule outside each batch.
     if not ignore.exists() and not tracked(ignore):
         try:
             with ignore.open("xb") as out:
                 out.write(b"*\n")
         except FileExistsError:
-            pass  # A concurrent drafter may have installed a rule. Verify it below.
+            pass
     if not all(ignored(p) for p in paths):
         raise ValueError("Draft paths are not Git-ignored; keep contents in chat")
     return "drafts-directory"

@@ -1,10 +1,8 @@
-"""Restricted ACP client: no client-side files, terminals, auth or permission grants."""
 
 from .worker_providers import ID, Refused
 
 
 class Acp:
-    """Track only correlated text from the active session/prompt; ignore progress for results."""
 
     def __init__(self, config, native, body, send):
         self.config, self.native, self.body, self.send = config, native, body, send
@@ -41,7 +39,6 @@ class Acp:
             opt = choices[0]
             if opt.get("currentValue") == value:
                 continue
-            # Only model/reasoning selectors, never mode or permission controls.
             if not any(o.get("value") == value for o in opt.get("options", [])):
                 raise Refused("agy_selection_unavailable")
             self.applied = (opt["id"], category, value)
@@ -61,8 +58,6 @@ class Acp:
             raise Refused("invalid_acp_stream")
         if "method" in e:
             if "id" in e:
-                # The CLI must never turn a provider callback into a local tool,
-                # permissions grant, login, file read/write, or terminal.
                 raise Refused("acp_client_capability_denied")
             if e["method"] == "session/update" and self.method == "session/prompt":
                 p = e.get("params", {})

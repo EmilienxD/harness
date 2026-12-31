@@ -138,8 +138,6 @@ export async function runPiSubagentsJourney(route: Route, options: {
     const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
     env[pathKey] = `${bin}${delimiter}${env[pathKey] ?? ""}`;
     const packages = ["subagents", ...(options.fullStack ? ["grill-me-in-cloud", "command-guard", "no-new-documents", "prefer-fewer-comments", "mid-prompt-skills"] : [])];
-    // Exercise only the old inbox adapter here. The ordinary package no longer
-    // registers an extension; its three skills are tested by staged-pairing.
     const catalogueRoot = join(fixture.root, "legacy-catalogue");
     const legacy = join(catalogueRoot, "harness/productivity/subagents");
     const runtime = join(root, "harness/productivity/subagents/runtime");

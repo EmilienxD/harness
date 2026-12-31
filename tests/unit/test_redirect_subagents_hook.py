@@ -101,8 +101,6 @@ def make_finished_job(tmp_path, job_id, session_id, text, existing=False):
     return d
 
 
-
-
 def test_build_cmd_full_entry():
     cmd = rs_io.build_cmd(
         {"profile": "myprofile", "model": "m", "effort": "low", "system_prompt": "sp"},
@@ -179,12 +177,10 @@ def test_build_cmd_backend_env_replaces_default_command(monkeypatch):
 
 
 def test_emit_ascii_safe():
-    payload = {"decision": "block", "reason": "Hi there! 👋 café — 中文"}
+    payload = {"decision": "block", "reason": "Hi there! 👋 café - 中文"}
     raw = capture_emit(payload)
     assert raw.isascii()
     assert json.loads(raw.decode("ascii")) == payload
-
-
 
 
 def test_root_anchors_then_walks_up(tmp_path):
@@ -214,8 +210,6 @@ def test_deferred_config_falls_back_to_claude_p(tmp_path):
     cfg = rs_io.deferred_config("Explore")
     assert cfg["command"] == "claude;-p;--agent;{agent};{prompt}"
     assert cfg["_append_prompt"] is False
-
-
 
 
 def test_deny_unknown_subagent_passes():
@@ -319,8 +313,6 @@ def test_deny_delivers_pending_report_for_non_redirected_call(tmp_path):
     assert "job done" in reason
 
 
-
-
 def test_notify_no_jobs_no_deferred_passes():
     code, out = run_hook("PostToolUse", {"session_id": "nope"})
     assert code == 0 and out is None
@@ -369,8 +361,6 @@ def test_notify_cleanup_removes_old_jobs(tmp_path):
 
     hook.cleanup()
     assert not d.exists()
-
-
 
 
 def test_wait_no_jobs_allows_stop():
@@ -428,8 +418,6 @@ def test_wait_stops_polling_once_jobs_are_delivered_elsewhere(tmp_path, monkeypa
     code, out = run_hook("Stop", {"session_id": "s1"})
     assert code == 0 and out is None
     assert time.monotonic() - started < 5
-
-
 
 
 def test_notify_inside_subagent_delivers_nothing(tmp_path):

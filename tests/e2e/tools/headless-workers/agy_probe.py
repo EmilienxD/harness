@@ -1,5 +1,3 @@
-"""Real ACP initialization/lifecycle probe; no login, no turn, no private config or upstream."""
-
 import json
 import os
 from pathlib import Path

@@ -57,7 +57,7 @@ Write one draft file per finding at the file paths instructed by the hook. If no
 
 Index them in the order you plan to publish them (blockers before what they block, high impact first).
 
-Do not spend time checking whether the folder exists or what it already contains — just trust the hook and write all files in parallel.
+Do not spend time checking whether the folder exists or what it already contains; just trust the hook and write all files in parallel.
 
 Use the template bellow, omitting optional sections that do not apply:
 <issue-template>

@@ -1,4 +1,3 @@
-"""Bundle canonical catalogue skills and the distinct standalone compatibility toolkit."""
 
 from pathlib import Path
 
@@ -10,7 +9,6 @@ class ToolkitBuildHook(BuildHookInterface):
         root = Path(self.root).parent
         old = root / "runtime/legacy/subagents-toolkit/SKILL.md"
         if not (root / "harness.toml").is_file():
-            # Building a wheel from an sdist: all resources already live under src/.
             return
         dest = ("src/" if self.target_name == "sdist" else "") + "subagents_runtime/resources/"
         includes = build_data["force_include"]

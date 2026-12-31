@@ -1,4 +1,3 @@
-"""Cleanup inventory CLI, standalone skill packaging, upgrade from 1.2.7, and clean uninstall."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -46,7 +45,6 @@ def git(root, *args):
 
 
 def env_without_gh(tmp_path: Path) -> dict[str, str]:
-    """Build a subprocess environment with git available and gh excluded from PATH."""
     git_exe = shutil.which("git")
     assert git_exe is not None
     kept_dirs = []
@@ -504,7 +502,6 @@ def test_cleanup_git_manifest_and_standalone_skill_directory(tmp_path):
     openai_yaml = (PACKAGE_DIR / "chatgpt/openai.yaml").read_text(encoding="utf-8")
     assert "allow_implicit_invocation: false" in openai_yaml
 
-    # Standalone skill directory (SKILL.md + scripts/inventory.py only) is self-sufficient for #40.
     standalone = tmp_path / "standalone skills" / "cleanup-git"
     (standalone / "scripts").mkdir(parents=True)
     shutil.copy2(PACKAGE_DIR / "SKILL.md", standalone / "SKILL.md")
@@ -543,7 +540,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     git(root, "add", ".")
     git(root, "commit", "-m", "base")
 
-    # Rewritten-history (squash-merged) branch.
     git(root, "switch", "-c", "squashed")
     (root / "squash.txt").write_text("squashed content\n", encoding="utf-8")
     git(root, "add", "squash.txt")
@@ -552,7 +548,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     git(root, "merge", "--squash", "squashed")
     git(root, "commit", "-m", "apply squashed feature")
 
-    # Clean merged, protected, policy-protected, and divergent branches.
     git(root, "branch", "merged-clean")
     git(root, "branch", "release/1.0")
     git(root, "branch", "policy-keep")
@@ -563,7 +558,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     git(root, "commit", "-m", "divergent commit")
     git(root, "switch", "main")
 
-    # Linked worktree with spaces, lock, dirty tracked/untracked/ignored files, submodule, and ongoing operation.
     sub_origin = tmp_path / "sub origin"
     sub_origin.mkdir()
     git(sub_origin, "init", "-b", "main")
@@ -583,7 +577,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     linked_git_dir = Path(git(linked, "rev-parse", "--absolute-git-dir"))
     (linked_git_dir / "MERGE_HEAD").write_text(git(root, "rev-parse", "HEAD") + "\n", encoding="utf-8")
 
-    # Install cleanup-git into the repository with spaces.
     tool = load_tool(PACKAGE_DIR)
     target = Target.for_project(root, platform)
     installer = CatalogueInstaller({tool.name: tool}, target, ReceiptStore.load(tmp_path / "receipts.json"))
@@ -592,11 +585,9 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     assert installed_script.is_file()
     assert not (target.install_root / "hooks").exists()
 
-    # Nested directory with spaces inside the repository.
     nested = root / "nested dir" / "deep sub dir"
     nested.mkdir(parents=True)
 
-    # Snapshot repository state before running inventory to assert zero mutation.
     refs_before = git(root, "show-ref")
     worktrees_before = git(root, "worktree", "list", "--porcelain")
     main_status_before = git(root, "status", "--porcelain=v1", "--ignored=matching")
@@ -618,7 +609,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     assert "snapshot_consistent: true\n" in first.stdout
     assert "github_status: unavailable\n" in first.stdout
 
-    # Verify zero mutations by inventory.
     assert git(root, "show-ref") == refs_before
     assert git(root, "worktree", "list", "--porcelain") == worktrees_before
     assert git(root, "status", "--porcelain=v1", "--ignored=matching") == main_status_before
@@ -633,7 +623,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     assert branches["divergent"]["merged_into_target"] == "false"
     assert branches["squashed"]["decision"] == "unresolved"
     assert branches["squashed"]["merged_into_target"] == "false"
-    # Unavailable gh must never make squashed or divergent look merged.
     assert branches["squashed"]["pr_status"] == "unavailable"
     for protected_name in ("main", "release/1.0", "policy-keep", "wt-branch"):
         assert branches[protected_name]["decision"] == "preserve"
@@ -646,7 +635,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     assert "operations[1]: merge" in first.stdout
     assert "locked,local-changes,ignored-files,operation-in-progress,submodules" in first.stdout
 
-    # Post-inventory change: new commit arrives on merged-clean; refreshed run must flip it out of eligible.
     git(root, "switch", "merged-clean")
     (root / "later.txt").write_text("arrived after scan\n", encoding="utf-8")
     git(root, "add", "later.txt")
@@ -667,7 +655,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
     assert branches_after["merged-clean"]["merged_into_target"] == "false"
     assert branches_after["merged-clean"]["decision"] == "unresolved"
 
-    # Clean uninstall removes script and skill directory.
     installer.reconcile(set())
     assert not installed_script.exists()
     assert not target.destination_path("skills", "cleanup-git/SKILL.md").exists()
@@ -676,7 +663,6 @@ def test_installed_script_subprocess_across_nested_paths_spaces_and_repo_states(
 def test_installed_script_missing_target_invalid_args_and_non_git_dir(tmp_path):
     env = env_without_gh(tmp_path)
 
-    # Missing target (no origin/HEAD, main, or master).
     repo = tmp_path / "no-target"
     repo.mkdir()
     git(repo, "init", "-b", "custom-topic")
@@ -698,7 +684,6 @@ def test_installed_script_missing_target_invalid_args_and_non_git_dir(tmp_path):
     assert branches["other-topic"]["decision"] == "unresolved"
     assert "target-unresolved,merge-not-proven" in missing_target.stdout
 
-    # Unknown argument exits non-zero with structured TOON error.
     bad_args = subprocess.run(
         [sys.executable, str(SCRIPT), "--unknown"],
         cwd=repo,
@@ -710,7 +695,6 @@ def test_installed_script_missing_target_invalid_args_and_non_git_dir(tmp_path):
     assert bad_args.returncode == 1
     assert bad_args.stderr.startswith("# Git cleanup inventory\nerror:")
 
-    # Outside any Git repository exits non-zero with structured TOON error.
     non_git = tmp_path / "not-a-repo"
     non_git.mkdir()
     outside = subprocess.run(
@@ -726,7 +710,6 @@ def test_installed_script_missing_target_invalid_args_and_non_git_dir(tmp_path):
 
 
 def _stage_previous_1_2_7(tmp_path: Path):
-    """Build a synthetic 1.2.7 cleanup-git package matching the pre-#37 layout."""
     prev = tmp_path / "prev-cleanup-git-1.2.7"
     (prev / "claude").mkdir(parents=True)
     (prev / "chatgpt").mkdir(parents=True)
@@ -860,7 +843,6 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
         "--json",
     ]
 
-    # 1. Install previous 1.2.7 version.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
     assert cli_main(["install", "cleanup-git", *common]) == 0
     install_result = json.loads(capsys.readouterr().out)
@@ -876,7 +858,6 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
         assert (package_root(target.install_root, "cleanup-git") / "extensions/.harness-cleanup-git/index.ts").is_file()
         assert (package_root(target.install_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
 
-    # 2. Upgrade from 1.2.7 to 2.2.0.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
@@ -891,7 +872,6 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
     assert installed_skill.read_bytes() == (PACKAGE_DIR / "SKILL.md").read_bytes()
     assert installed_script.read_bytes() == SCRIPT.read_bytes()
 
-    # Old hooks, fragments, duplicated scripts, Pi extension/package, and unreferenced pi-transport are gone.
     assert not target.destination_path("skills", "cleanup-git/cleanup_git.py").exists()
     if platform in (Platform.CLAUDE, Platform.CHATGPT):
         assert not target.destination_path("hooks", "cleanup_git_hook.py").exists()
@@ -903,11 +883,9 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
         assert "harness-pi-cleanup-git" not in settings_path.read_text(encoding="utf-8")
         assert "harness-pi-pi-transport" not in settings_path.read_text(encoding="utf-8")
 
-    # Unrelated settings and user skills survived untouched.
     assert personal_skill.read_text(encoding="utf-8") == personal_body
     assert json.loads(settings_path.read_text(encoding="utf-8")) == expected_settings
 
-    # Installed script works directly via subprocess after upgrade.
     run = subprocess.run(
         [sys.executable, str(installed_script)],
         cwd=project,
@@ -919,7 +897,6 @@ def test_cleanup_git_upgrades_from_1_2_7_and_uninstalls_cleanly(tmp_path, monkey
     assert run.returncode == 0, run.stderr
     assert run.stdout.startswith("# Git cleanup inventory\n")
 
-    # 3. Clean uninstall removes cleanup-git completely and preserves unrelated state.
     assert cli_main(["uninstall", "cleanup-git", *common]) == 0
     uninstall_result = json.loads(capsys.readouterr().out)
     assert uninstall_result["ok"] is True
@@ -946,7 +923,6 @@ def test_pi_upgrade_from_1_2_7_preserves_pi_transport_for_coinstalled_consumer(t
     previous_catalogue["cleanup-git"] = replace(_stage_previous_1_2_7(tmp_path), requires=())
     common = ["--root", str(project), "--platform", "pi", "--scope", "project", "--json"]
 
-    # Install 1.2.7 cleanup-git alongside another pi-transport consumer (command-guard).
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
     assert cli_main(["install", "cleanup-git", "command-guard", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
@@ -956,7 +932,6 @@ def test_pi_upgrade_from_1_2_7_preserves_pi_transport_for_coinstalled_consumer(t
     assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
     assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
 
-    # Upgrade to 2.0.0: cleanup-git moves to standalone skill, while command-guard and pi-transport survive.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
@@ -967,7 +942,6 @@ def test_pi_upgrade_from_1_2_7_preserves_pi_transport_for_coinstalled_consumer(t
     assert (package_root(platform_root, "command-guard") / "extensions/.harness-command-guard/index.ts").is_file()
     assert (package_root(platform_root, "pi-transport") / "harness/pi-transport/transport.ts").is_file()
 
-    # Uninstall cleanup-git: command-guard and pi-transport still survive.
     assert cli_main(["uninstall", "cleanup-git", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert not (platform_root / "skills/cleanup-git").exists()
@@ -991,7 +965,6 @@ def test_sandbox_access_errors_classify_by_error_code_not_locale_text(tmp_path, 
         cwd = Path(kwargs.get("cwd", root)).resolve()
         if args[:3] == ["git", "worktree", "list"]:
             proc = real_run(args, **kwargs)
-            # Simulate git reporting sibling worktree as prunable inside a workspace-scoped sandbox.
             patched = proc.stdout.replace(
                 f"branch refs/heads/feat/merged\0\0",
                 "branch refs/heads/feat/merged\0prunable gitdir file points to non-existent location\0\0",
@@ -1047,18 +1020,15 @@ def test_codex_trust_is_opt_in_and_scoped_and_no_github_skips_gh(tmp_path, monke
     monkeypatch.setattr(subprocess, "run", spy_run)
     module = load_script()
 
-    # Default run skips ~/.codex/config.toml completely; --no-github skips gh completely.
     default_facts = module.collect(root, include_github=False)
     assert default_facts["github_status"] == "skipped"
     assert default_facts["missing_trust_entries"] == []
     assert gh_calls == []
     assert all(b["pr_status"] == "skipped" for b in default_facts["branches"])
 
-    # Opt-in --include-codex-trust includes repo-neighborhood missing entries and excludes unrelated paths.
     trust_facts = module.collect(root, include_github=False, include_codex_trust=True)
     assert [entry["path"] for entry in trust_facts["missing_trust_entries"]] == [str(missing_sibling)]
 
-    # CLI flags combine cleanly.
     env = {**os.environ, "CODEX_HOME": str(codex_home)}
     cli_run = subprocess.run(
         [sys.executable, str(SCRIPT), "--no-github", "--all-files", "--include-codex-trust"],

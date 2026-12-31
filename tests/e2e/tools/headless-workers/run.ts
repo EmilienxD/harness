@@ -97,7 +97,6 @@ export async function runHeadlessWorkers() {
         throw new Error("worker "+args[0]+": "+JSON.stringify({code:err.code,state:state.state,reason:state.reason,error:state.error,events:state.runs?.at(-1)?.events}));}
     };
     const f=join(project,"task.txt"); await writeFile(f,"Check the color fixture.");
-    // Launch from three separate short-lived parent processes; start returns before inference.
     const providers=["claude","codex","pi"];
     const starts=await Promise.all(providers.map(p=>cli("start","--provider",p,"--root",project,"--file",f,
       ...(p==="claude"?["--already-trusted-root","--model","claude-fixture"]:p==="pi"?["--model",piProvider+"/pi-e2e"]:[]))));
@@ -116,10 +115,6 @@ export async function runHeadlessWorkers() {
     }
     assert.deepEqual(plans,[first,second]);
     for(const obs of [openai.assertions().observations,pi.assertions().observations]) assert.deepEqual(obs.map(o=>o.checkpoint),["start","resume"]);
-    // Inside a native Pi turn, the fixture's single bounded native tool action
-    // invokes the installed worker helper. It cannot grant a different
-    // provider, another root, or another nesting level. No command from model
-    // output is interpreted by the worker protocol.
     const src=join(checkout,"harness/productivity/subagents/staged"),py=process.platform==="win32"?"python":"python3";
     const skillRoot=join(pi.workspace.agentDir,"skills");
     await exec(py,[join(src,"stage.py"),"--runtime",binary,"--skills-root",skillRoot,"--provider","pi"],{env,cwd:project});
@@ -175,8 +170,6 @@ export async function runHeadlessWorkers() {
     const envNoAuth={...env,WORKER_CODEX_KEY:""};
     const e=JSON.parse((await exec(binary!,["worker","start","--provider","codex","--root",project,"--file",f],{env:envNoAuth,cwd:project})).stdout);
     await assert.rejects(()=>cli("wait",e.channel,e.receipt,"--position","1","--timeout","30"),/state":"failed/);
-    // Install a deny-only rule in the *disposable* fixture profile. It is not
-    // a product flag or an approval, and the worker must not rewrite it.
     const policy=JSON.stringify({permissions:{deny:["Bash(printf *)"]}});
     await writeFile(join(config,"settings.json"),policy);
     await writeFile(f,"[DENIAL-CHECK]");

@@ -1,4 +1,3 @@
-"""Unfinished ship remains source-only and has no stale archived dependencies."""
 from pathlib import Path
 from harness_cli.cli import main
 from harness_cli.manifest import discover, load_tool

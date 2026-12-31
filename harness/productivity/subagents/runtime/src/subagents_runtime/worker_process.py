@@ -1,4 +1,3 @@
-"""Own only the native process family of a single run, never kill a saved PID."""
 
 from __future__ import annotations
 
@@ -42,8 +41,6 @@ class Family:
             f = getattr(k, name)
             f.restype = result
             f.argtypes = args
-        # The primary thread handle is closed by subprocess.Popen. Resume the
-        # *owned* suspended process handle, never seeking a thread by reusable ID.
         resume = c.WinDLL("ntdll").NtResumeProcess
         resume.argtypes = [w.HANDLE]
         resume.restype = c.c_long
@@ -73,7 +70,7 @@ class Family:
             raise Refused("process_family_unavailable")
         try:
             limits = Extended()
-            limits.basic.flags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+            limits.basic.flags = 0x2000
             if not k.SetInformationJobObject(
                 self.job, 9, c.byref(limits), c.sizeof(limits)
             ):

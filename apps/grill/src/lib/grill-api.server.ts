@@ -114,8 +114,6 @@ export async function getRound(roundId: string, cachedContent = false) {
 }
 
 export async function promptForRound(roundId: string) {
-  // Explicit review needs question source and saved diagram feedback. Keep those reads
-  // separate from the board's lightweight answer and submission updates.
   const [
     { data: round, error },
     { data: answers },

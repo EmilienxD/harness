@@ -34,8 +34,6 @@ dev = [
 [tool.hatch.build.targets.wheel]
 packages = ["src/harness_cli"]
 
-# The tool payload lives at the repo root as plain files so it stays readable and
-# editable in-repo; it is shipped inside the wheel as package data.
 [tool.hatch.build.targets.wheel.force-include]
 "harness" = "harness_cli/_tools"
 

@@ -8,7 +8,7 @@ answers to one interface question.
 1. Inspect the real host surface, then reproduce only the chrome, dimensions,
    representative data, and constraints needed for an honest comparison.
 2. Default to three variants. Each must differ in structure, information
-   hierarchy, density, or primary affordance—not merely color or copy.
+   hierarchy, density, or primary affordance, not merely color or copy.
 3. Put every variant behind one entry point selected by a `?variant=` URL
    parameter. Give each variant a concise name and its own rendering structure.
 4. Add a visually distinct, fixed bottom-center switcher with previous and next

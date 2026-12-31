@@ -180,9 +180,9 @@ def test_picker_reports_a_toggle_shortcut_and_keeps_the_selection():
 def test_rendered_cli_text_never_uses_an_em_dash():
     ui, output = ui_for(ENTER)
 
-    ui.choose("Review — install", (MenuOption("Apply", "safe — and quick"),))
+    ui.choose("Review \u2014 install", (MenuOption("Apply", "safe \u2014 and quick"),))
 
-    assert "—" not in output.getvalue()
+    assert "\u2014" not in output.getvalue()
 
 
 def test_multiselect_uses_the_skills_style_select_all_flow():

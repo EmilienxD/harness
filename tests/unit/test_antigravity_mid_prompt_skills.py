@@ -1,4 +1,3 @@
-"""Exercise the installed hook protocol offline. These are not agy model turns."""
 from __future__ import annotations
 
 import json
@@ -36,7 +35,6 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
         assert main(list(command)) == 0
         assert json.loads(capsys.readouterr().out)["ok"]
 
-    # Real catalogue operations; shared Codex/Antigravity skill ownership is unrelated to this hook.
     cli("install", "decisions", *env.cli_args("project", "chatgpt", "antigravity"))
     shared = env.skills_root() / "decisions/SKILL.md"
     original = shared.read_bytes()
@@ -54,7 +52,6 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
     project_root = env.skills_root()
     personal_root = env.skills_root("user")
     cross = env.home / ".agents/skills"
-    # Global registrations alone may read personal skills, not workspace bodies.
     first_root = project_root if scope == "project" else personal_root
     fixture_skill(first_root, "first", b"P", fields="disable-model-invocation: true\n")
     fixture_skill(cross, "first", b"x")
@@ -83,8 +80,6 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
         return json.loads(p.stdout)
 
     def consume(output):
-        # A local fixture reader, not an LLM: resolve a relative reference from each
-        # injected user step. No prompt comparisons, shell commands or network calls.
         if not output:
             return b""
         assert set(output) == {"injectSteps"}
@@ -100,11 +95,10 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
     submit("Inspect /workspace-only", 0)
     assert consume(hook()) == (b"W" if scope == "project" else b"")
     submit("Inspect /first", 1)
-    # Independent installed hook processes race the same actual submission.
     with ThreadPoolExecutor(2) as pool:
         assert sorted(pool.map(lambda _: consume(hook()), range(2))) == [b"", b"P"]
-    assert not hook(invocationNum=1)  # real hook lifecycle field: tool loop
-    submit("Inspect /first", 2)  # deliberately identical text is a new human step
+    assert not hook(invocationNum=1)
+    submit("Inspect /first", 2)
     assert consume(hook()) == b"P"
     assert consume(hook(conversationId="fixture-two")) == b"P"
     submit("/first then /first /second /cross /second", 4)
@@ -118,7 +112,7 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
     assert not hook(rootConversationId="another-session")
     with transcript.open("a", encoding="utf-8") as f:
         f.write(json.dumps({"type":"PLANNER_RESPONSE","step_index":11})+"\n")
-    assert not hook()  # resumed/background invocation zero, old lastUserInput
+    assert not hook()
     for i, text in enumerate((
         "Try /missing /hidden https://example.invalid/first /tmp/first ./first ../first",
         "Try inline code: ` /first `",
@@ -130,13 +124,10 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
 
     submit('<skill name="first">Already loaded /second</skill> then /first /cross', 16)
     assert consume(hook()) == b"C"
-    # Do not infer trust for another mounted project or for a Git parent.
     other = tmp_path / "other"
     fixture_skill(other / ".agents/skills", "outsider", b"X")
     submit("Try /outsider", 17)
     assert not hook(workspacePaths=[str(other)])
-    # When installed twice, a global callback cannot claim only the personal
-    # portion before the project callback has a chance to deliver both in order.
     other_scope = "user" if scope == "project" else "project"
     cli("install", TOOL, *env.cli_args(other_scope))
     submit("Use /workspace-only then /cross", 18)

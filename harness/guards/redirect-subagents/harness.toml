@@ -29,20 +29,12 @@ root = "hooks"
 platforms = ["claude"]
 executable = true
 
-# Example subagent config, installed as
-# .claude/harness-redirect-subagents/subagents.json.
-# `starter` means: copied when absent, never overwritten afterwards — the
-# hook reads this file after the user edits it into real entries.
 [[files]]
 src = "claude/subagents.example.json"
 dest = "harness-redirect-subagents/subagents.json"
 platforms = ["claude"]
 starter = true
 
-# Gitignore for the tool's own state/config directory, installed inside it.
-# Everything under harness-redirect-subagents/ is machine-local: runtime job
-# state and this user's local config. `starter` so a curated ignore survives
-# upgrades.
 [[files]]
 src = "claude/gitignore.template"
 dest = "harness-redirect-subagents/.gitignore"

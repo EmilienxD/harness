@@ -3,8 +3,6 @@ name: Verify release pins
 on:
   workflow_dispatch:
 
-# Verify on demand to reserve the free allowance for releases.
-
 jobs:
   verify:
     runs-on: ubuntu-latest

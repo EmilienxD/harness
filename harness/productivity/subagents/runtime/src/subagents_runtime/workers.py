@@ -1,4 +1,3 @@
-"""Transactional control plane for explicitly requested, short-lived native workers."""
 
 from __future__ import annotations
 
@@ -29,7 +28,6 @@ def schema(db):
 
 
 def endpoint(receipt):
-    # A path is a private capability; never enumerate or follow arbitrary paths.
     path = Path(receipt)
     if (
         not path.is_absolute()
@@ -86,8 +84,6 @@ def reconcile(db, channel):
 
 
 def child_env():
-    # Keep native sandbox/approval/auth settings; never export parent endpoint
-    # credentials, legacy hook correlation IDs or nesting grants to a child.
     return {
         k: v
         for k, v in os.environ.items()
@@ -278,7 +274,6 @@ def status(channel, receipt, *, position=None, cancel=False):
 
 
 def take(db, channel, nonce):
-    """Claim the entire pending prefix, or relinquish ownership in the same writer transaction."""
     row = db.execute(
         """SELECT config,native,covered,cancelling,nested_spent FROM workers
                         WHERE channel=? AND nonce=? AND owner=? AND state IN ('starting','running')""",

@@ -58,7 +58,6 @@ async function board(page: Page, initial = [session("a"), session("b")]) {
   let revision = 0;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1/", "");
-    // These race fixtures deliberately change on every poll to exercise in-flight responses.
     if (path === "changes") return route.fulfill({ json: { content: String(++revision) } });
     if (path === "sessions") return route.fulfill({ json: { sessions } });
     if (path.startsWith("interviews/")) {

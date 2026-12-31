@@ -16,7 +16,6 @@ cxh = "agent_launcher.cli:chatgpt_entrypoint"
 agh = "agent_launcher.cli:antigravity_entrypoint"
 
 [tool.hatch.build]
-# The repository's temp* ignore pattern also matches templates/.
 artifacts = ["src/agent_launcher/templates/**", "!**/__pycache__/**", "!**/*.py[cod]"]
 
 [tool.hatch.build.targets.wheel]

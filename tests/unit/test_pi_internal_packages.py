@@ -85,7 +85,6 @@ def test_fresh_pi_catalogue_installs_without_a_hooks_directory(tmp_path, monkeyp
         assert (installed / "extensions").is_dir(), package
         for name in names:
             assert not (installed / "skills" / name).exists(), (package, name)
-    # Standalone issue-writers skills install directly under skills/ with zero Pi extensions.
     for skill_name in ("to-spec", "draft-issues"):
         assert (target.install_root / "skills" / skill_name / "SKILL.md").is_file()
     assert not package_root(target.install_root, "issue-writers").exists()

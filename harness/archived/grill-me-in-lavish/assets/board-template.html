@@ -29,16 +29,12 @@ button { color: inherit; }
 .page { max-width: 1040px; margin: auto; padding: 26px 24px 58px; }
 .deck-wrap { min-width: 0; }
 .deck { position: relative; display: grid; margin: 4px 16px 20px 12px; }
-/* Two rotated card faces peek out behind the active card, like a dealt stack
-   of paper. The stack thins as you move through the questions: one edge
-   disappears on the second-to-last question, both on the last. */
 .deck::before, .deck::after { content: ""; position: absolute; inset: 0; z-index: 0; background: var(--surface); border: 1.5px solid var(--ink-2); border-radius: var(--radius-md); box-shadow: 4px 4px 0 var(--ink-2); }
 .deck::before { transform: rotate(1.4deg) translate(5px, 6px); }
 .deck::after { transform: rotate(-1.1deg) translate(-4px, 11px); }
 .deck.is-penult::after { display: none; }
 .deck.is-last::before, .deck.is-last::after { display: none; }
 .question { grid-area: 1 / 1; z-index: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1.5px solid var(--ink-2); border-radius: var(--radius-md); box-shadow: var(--shadow-card); }
-/* Hidden cards are removed from layout so the deck sizes to the active card, not the tallest one. */
 .question[hidden] { display: none; }
 .question__pad { flex: 1 1 auto; display: flex; flex-direction: column; padding: clamp(24px, 4vw, 38px); }
 .question__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 13px; flex-wrap: wrap; }
@@ -117,25 +113,6 @@ button { color: inherit; }
   </section>
 </main>
 
-<!--
-Replace the single data placeholder in the script below with JSON shaped like:
-{
-  "round": 1,
-  "questions": [{
-    "id": "Q1",
-    "question": "Where should configuration live?",
-    "explanation_html": "<p>Explain why this decision matters.</p><p>Describe relevant consequences.</p>",
-    "recommendation": "A",
-    "init_js": "root.dataset.example = 'ready';",
-    "options": [
-      {"letter": "A", "label": "Project configuration", "detail": "Why this option matters."},
-      {"letter": "B", "label": "User configuration", "detail": "Tradeoff or consequence."}
-    ]
-  }]
-}
-init_js is optional and runs once with the explanation element as root.
-Only explanation_html is rendered as HTML; question and options are plain text.
--->
 <script id="grill-data" type="application/json">
 __GRILL_ME_DATA__
 </script>
@@ -235,7 +212,7 @@ __GRILL_ME_DATA__
     active = Math.max(0, Math.min(cards.length - 1, index));
     cards.forEach(function (card, cardIndex) {
       card.hidden = cardIndex !== active;
-      card.inert = cardIndex !== active; /* hidden cards keep their layout, so block focus and clicks explicitly */
+      card.inert = cardIndex !== active;
     });
     mapButtons.forEach(function (button, buttonIndex) {
       button.classList.toggle("is-active", buttonIndex === active);
@@ -247,10 +224,6 @@ __GRILL_ME_DATA__
     renderMap();
   }
 
-  /* Question navigation shows a fixed-size window of buttons that slides to keep
-     the active question in view. Because the window always holds the same number
-     of buttons (until there are fewer questions than that), the strip's width
-     never changes and it doesn't shift around as you click through questions. */
   var NAV_WINDOW = 7;
 
   function renderMap() {
@@ -379,8 +352,6 @@ __GRILL_ME_DATA__
         return;
       }
       try {
-        /* Intentionally send natural language only. No structured data object is
-           attached, so JSON never becomes part of the agent conversation. */
         window.lavish.queuePrompt(prompt, {
           queueKey: "grill-round-" + (data.round || 1) + "-" + question.id,
           element: form

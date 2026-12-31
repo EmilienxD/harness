@@ -14,7 +14,6 @@ from harness_cli.receipts import ReceiptStore
 
 @dataclass
 class AntigravityTestEnv:
-    """Isolated project, user home, and receipt state for Antigravity installer tests."""
 
     project: Path
     home: Path
@@ -75,7 +74,6 @@ class AntigravityTestEnv:
 
 @pytest.fixture
 def antigravity_env(tmp_path, monkeypatch) -> AntigravityTestEnv:
-    """Provide isolated project, home, and Harness receipt directories for Antigravity tests."""
     project = tmp_path / "project"
     project.mkdir()
     home = tmp_path / "home"

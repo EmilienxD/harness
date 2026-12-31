@@ -160,7 +160,6 @@ export const unlistedPages: Record<string, { tab: string; group: string }> = {
 };
 
 export const toolMeta: Record<string, ToolMeta> = {
-  // Workflows
   "tools/workflows/audit": { kind: "Skill" },
   "tools/workflows/breakdown-help-wanted-issue": { kind: "Skill" },
   "tools/workflows/flush-out-useless-tests": { kind: "Skill" },
@@ -181,7 +180,6 @@ export const toolMeta: Record<string, ToolMeta> = {
   "tools/workflows/websearch": { kind: "Skill" },
   "tools/workflows/writing-adrs": { kind: "Skill" },
 
-  // Productivity
   "tools/productivity/agent-launcher": { kind: "CLI + Skill", detail: "CLI launchers + Claude skill" },
   "tools/productivity/caveman": { kind: "Skill" },
   "tools/productivity/chrome-devtools": {
@@ -205,7 +203,6 @@ export const toolMeta: Record<string, ToolMeta> = {
   "tools/productivity/writing-for-agents": { kind: "Skill" },
   "tools/productivity/zoom-out": { kind: "Skill" },
 
-  // Guards
   "tools/guards/command-guard": { kind: "Hook", detail: "Hooks + Pi extension" },
   "tools/guards/exclude-unwanted-tools": { kind: "Pi extension", sidebarLabel: "Pi ext" },
   "tools/guards/no-new-documents": { kind: "Hook + Skill", detail: "Hooks, Pi extension + 2 skills" },
@@ -214,7 +211,6 @@ export const toolMeta: Record<string, ToolMeta> = {
   "tools/guards/slash-command-guard": { kind: "Pi extension", sidebarLabel: "Pi ext" },
   "tools/guards/usage-limit-wait": { kind: "Hook" },
 
-  // Extensions (VS Code + Pi)
   "tools/extensions/aboard": { kind: "VS Code extension", sidebarLabel: "VS Code", detail: "VS Code extension + worker skills" },
   "tools/extensions/auto": { kind: "Hook + Skill", sidebarLabel: "VS Code", detail: "Aboard VS Code companion" },
   "tools/productivity/background-shell": { kind: "Pi extension", sidebarLabel: "Pi ext" },

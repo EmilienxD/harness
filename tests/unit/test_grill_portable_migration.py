@@ -1,5 +1,3 @@
-"""Receipt-driven installation, upgrade, reinstall, and uninstall for portable grill-me-in-cloud."""
-
 from __future__ import annotations
 
 import hashlib
@@ -20,17 +18,15 @@ from harness_cli.receipts import ReceiptStore
 
 ROOT = Path(__file__).resolve().parents[2]
 GRILL_PACKAGE = ROOT / "harness" / "planning" / "grill-me-in-cloud"
-PROVEN_SKILL_SHA256 = "668f557dbcdd6540c1d2ec2fadbdd68802dbc80d2dbf4e62037c34ad86738f2d"
-PROVEN_CLI_SHA256 = "66195a9525ab072a1695cfe0bb7b4260fdcefe6c98491d0e8aa9bd0d76540db5"
+PROVEN_SKILL_SHA256 = "ffb6754e7952eac217e9cb2550c1fce4531c60c0d4c3d62d9c5666864e1b5a19"
+PROVEN_CLI_SHA256 = "7d5d644f45089b2145fe11fca51c52eaa752873861cb3f994ebcaa499a482729"
 
 
 def _sha256(path: Path) -> str:
-    # Normalize CRLF so git core.autocrlf=true on Windows matches canonical LF git blob hashes.
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def _build_legacy_baseline_catalogue(tmp_path: Path) -> dict:
-    """Build a baseline 2.8.8 catalogue alongside current internal/peer packages."""
     legacy_root = tmp_path / "legacy-catalogue"
     shutil.copytree(ROOT / "harness" / "internal", legacy_root / "internal")
     shutil.copytree(ROOT / "harness" / "guards" / "command-guard", legacy_root / "guards" / "command-guard")
@@ -222,13 +218,11 @@ def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope,
     assert _sha256(skill) == PROVEN_SKILL_SHA256
     assert _sha256(cli) == PROVEN_CLI_SHA256
 
-    # Portable script executes directly from its installed location without missing imports.
     probe = subprocess.run([sys.executable, str(cli), "--help"], capture_output=True, text=True, check=False)
     assert probe.returncode == 0
     for command in ("start", "publish", "wait", "list", "history"):
         assert command in probe.stdout
 
-    # Codex/Antigravity target installs directly under .agents/skills with zero Codex hooks.
     if platform is Platform.CHATGPT:
         assert skill == (target.scope_root / ".agents" / "skills" / "grill-me-in-cloud" / "SKILL.md")
         assert (target.scope_root / ".agents" / "skills" / "grill-me-in-cloud" / "agents" / "openai.yaml").is_file()
@@ -245,10 +239,8 @@ def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope,
         assert not (target.install_root / "hooks").exists()
         assert not (target.install_root / "hooks.json").exists()
 
-    # Reinstall is a clean no-op.
     assert installer.reconcile({"grill-me-in-cloud"}) == []
 
-    # Uninstall removes every owned file.
     reloaded = ReceiptStore.load(store.path)
     CatalogueInstaller(available, target, reloaded).reconcile(set())
     assert not installed_packages(target, reloaded)
@@ -269,7 +261,6 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
     target = Target.for_user(platform) if scope == "user" else Target.for_project(project, platform)
     store = ReceiptStore.load(tmp_path / "receipts.json")
 
-    # Seed unrelated user config/hooks and recoverable staged legacy grill work.
     target.settings_path.parent.mkdir(parents=True, exist_ok=True)
     if platform is Platform.PI:
         unrelated_settings = {"theme": "personal-theme", "packages": ["npm:unrelated-user-package"]}
@@ -305,7 +296,6 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
         assert "pi-transport" in installed_packages(target, store)
         assert package_root(target.install_root, "grill-me-in-cloud").is_dir()
 
-    # Upgrade to the shipped 3.0.0 portable catalogue.
     current = {name: replace(tool, actions=(), requires=()) for name, tool in discover().items()}
     reloaded = ReceiptStore.load(store.path)
     changes = CatalogueInstaller(current, target, reloaded).reconcile({"grill-me-in-cloud"})
@@ -315,7 +305,6 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
     assert set(packages) == {"grill-me-in-cloud"}
     assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
 
-    # Stale hooks, legacy downloader, Pi extension, and unused pi-transport are gone.
     assert not target.destination_path("skills", "grill-me-in-cloud/scripts/download_grill_image.py").exists()
     assert _sha256(target.destination_path("skills", "grill-me-in-cloud/SKILL.md")) == PROVEN_SKILL_SHA256
     assert _sha256(target.destination_path("skills", "grill-me-in-cloud/scripts/grill.py")) == PROVEN_CLI_SHA256
@@ -334,7 +323,6 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
         assert settings_after["theme"] == "personal-theme"
         assert settings_after["packages"] == ["npm:unrelated-user-package"]
 
-    # Private configuration and recoverable pre-upgrade staged work survive untouched.
     assert json.loads(private_cfg.read_text(encoding="utf-8")) == {"version": 1, "grill": {"code": "1234"}}
     assert staged_draft.read_text(encoding="utf-8") == '{"questions": []}'
     assert staged_outbox.read_text(encoding="utf-8") == '{"payload": {"questions": []}}'

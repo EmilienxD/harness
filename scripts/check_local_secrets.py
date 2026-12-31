@@ -1,5 +1,3 @@
-"""Reject staged copies of credentials held in this checkout's private config."""
-
 from __future__ import annotations
 
 import argparse

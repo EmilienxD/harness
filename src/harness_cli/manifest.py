@@ -242,8 +242,6 @@ def _parse_actions(data: dict, manifest_path: Path, *, local: bool = False) -> t
             ):
                 raise ManifestError(f"{manifest_path}: upstream-skill requires a skill name")
         elif kind == "uv-tool" and "local_wheel" in entry:
-            # Offline candidate catalogues can bind a built artifact, never a fallback
-            # to an older release. Keep this transport unavailable to ordinary installs.
             if not local or "source" in entry or not isinstance(entry.get("package"), str):
                 raise ManifestError(f"{manifest_path}: local_wheel requires an explicit --local catalogue")
             if "bound_tool_dir" in entry:
@@ -504,7 +502,6 @@ def discover(root: Path | None = None, *, local: Path | None = None) -> dict[str
             )
         found[tool.name] = tool
     if checkout is not None and (checkout / ".harness-catalogue-overlay").is_file():
-        # Only an explicitly selected local overlay inherits ordinary tools and pins.
         if (checkout / ".harness-catalogue-overlay").read_text(encoding="utf-8").strip() != "bundled-v1":
             raise ManifestError("unsupported local catalogue overlay version")
         found = {**discover(), **found}

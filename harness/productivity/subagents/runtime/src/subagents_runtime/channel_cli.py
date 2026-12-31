@@ -1,4 +1,3 @@
-"""The persistent runtime's explicit, scriptable channel interface."""
 
 from __future__ import annotations
 
@@ -21,7 +20,6 @@ def _error(code, message, status):
 
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
-        # argparse's default echoes invalid arguments (possibly a copied credential).
         raise SystemExit(_error("usage", "Invalid arguments; see the command's --help.", 2))
 
 
@@ -94,7 +92,6 @@ def run(args):
     except FileExistsError:
         return _error("receipt_exists", "Choose a new receipt label; the existing receipt was not replaced.", 2)
     except (OSError, UnicodeError, sqlite3.Error):
-        # Never include paths, raw stdin or credentials in diagnostics.
         return _error("io", "Cannot read the input, write the output, or access local channel storage.", 1)
     except KeyboardInterrupt:
         return _error("cancelled", "Interrupted.", 130)

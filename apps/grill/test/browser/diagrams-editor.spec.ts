@@ -141,7 +141,6 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await expect(
       card.locator('[data-diagram-editor="fallback"]').getByText("This diagram is an image.", { exact: false }),
     ).toBeVisible();
-    // Viewing retains native canvas navigation (zoom/pan) without leaving view mode.
     const viewCanvas = editor.locator("canvas.excalidraw__canvas.interactive");
     await expect(viewCanvas).toBeVisible();
     const viewBox = (await viewCanvas.boundingBox())!;
@@ -151,7 +150,6 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     await page.mouse.move(viewBox.x + viewBox.width / 2 + 60, viewBox.y + viewBox.height / 2 + 40, { steps: 6 });
     await page.mouse.up();
     await expect.poll(async () => (await viewCanvas.screenshot()).equals(beforePan)).toBe(false);
-    // Pan back so subsequent coordinate checks target the centered diagram nodes.
     await page.mouse.move(viewBox.x + viewBox.width / 2 + 60, viewBox.y + viewBox.height / 2 + 40);
     await page.mouse.down();
     await page.mouse.move(viewBox.x + viewBox.width / 2, viewBox.y + viewBox.height / 2, { steps: 6 });

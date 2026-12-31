@@ -30,7 +30,6 @@ root = "support"
 platforms = ["pi"]
 executable = true
 
-# Provider-neutral starter policy shared by every installed provider.
 [[files]]
 src = "on-edit-reminder.toml"
 dest = ".harness/guards/on-edit-reminder.toml"

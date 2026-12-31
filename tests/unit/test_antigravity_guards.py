@@ -1,5 +1,3 @@
-"""Antigravity native hook registration and behavior tests for command-guard and prefer-fewer-comments."""
-
 from __future__ import annotations
 
 import json
@@ -29,7 +27,6 @@ def make_antigravity_event(
     step_idx: int = 1,
     extra: dict | None = None,
 ) -> dict:
-    """Build a realistic Antigravity 1.6.6 hook stdin payload."""
     payload: dict = {
         "hookEventName": hook_event_name,
         "cwd": str(cwd),
@@ -58,7 +55,6 @@ def _run_hook(
     *,
     env_extra: dict[str, str] | None = None,
 ) -> tuple[int, str, str]:
-    """Execute an installed Antigravity hook script from hooks_root's parent (matching agy cwd)."""
     raw = payload if isinstance(payload, str) else json.dumps(payload)
     env = dict(os.environ)
     if env_extra:
@@ -75,10 +71,6 @@ def _run_hook(
     )
     return proc.returncode, proc.stdout, proc.stderr
 
-
-# ---------------------------------------------------------------------------
-# Installer, hooks.json round-trip, co-existence, policy edits, uninstall
-# ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("scope", ("project", "user"))
 @pytest.mark.parametrize("remove_order", [
@@ -106,20 +98,17 @@ def test_antigravity_guards_install_coexist_preserve_user_hooks_and_remove_clean
     }
     hooks_json.write_text(json.dumps(user_hooks, indent=2) + "\n", encoding="utf-8")
 
-    # Install both guards together
     assert main(["install", "command-guard", "prefer-fewer-comments", *antigravity_env.cli_args(scope)]) == 0
     res = json.loads(capsys.readouterr().out)
     assert res["ok"] is True
 
     data = json.loads(hooks_json.read_text(encoding="utf-8"))
-    # User groups & ordering preserved
     assert list(data.keys())[:2] == ["z-user-first", "a-user-second"]
     assert data["z-user-first"] == user_hooks["z-user-first"]
     assert data["a-user-second"] == user_hooks["a-user-second"]
     assert "harness-command-guard" in data
     assert "harness-prefer-fewer-comments" in data
 
-    # Verify relative hooks/ command paths (no .claude/.codex leaked)
     cg_cmd = data["harness-command-guard"]["PreToolUse"][0]["hooks"][0]["command"]
     assert "hooks/command_guard_antigravity.py" in cg_cmd
     assert ".claude" not in cg_cmd and ".codex" not in cg_cmd
@@ -128,13 +117,11 @@ def test_antigravity_guards_install_coexist_preserve_user_hooks_and_remove_clean
     assert "hooks/prefer_fewer_comments_antigravity.py" in pfc_pre
     assert "hooks/prefer_fewer_comments_antigravity.py" in pfc_post
 
-    # No Claude/Codex/Pi directories created
     base = antigravity_env.home if scope == "user" else antigravity_env.project
     assert not (base / ".claude").exists()
     assert not (base / ".codex").exists()
     assert not (base / ".pi").exists()
 
-    # Starter policy edits are preserved across upgrade and uninstall
     cg_policy = base / ".harness/guards/command-guard.toml"
     pfc_policy = base / ".harness/guards/prefer-fewer-comments.toml"
     assert cg_policy.is_file()
@@ -144,7 +131,6 @@ def test_antigravity_guards_install_coexist_preserve_user_hooks_and_remove_clean
     cg_policy.write_text(custom_cg, encoding="utf-8")
     pfc_policy.write_text(custom_pfc, encoding="utf-8")
 
-    # User disables one Harness hook group via enabled: false -> preserved across repeat install
     data["harness-command-guard"]["enabled"] = False
     hooks_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     assert main(["install", "command-guard", "prefer-fewer-comments", *antigravity_env.cli_args(scope)]) == 0
@@ -153,11 +139,9 @@ def test_antigravity_guards_install_coexist_preserve_user_hooks_and_remove_clean
     assert after_repeat["harness-command-guard"]["enabled"] is False
     assert cg_policy.read_text(encoding="utf-8") == custom_cg
 
-    # Reset enabled back to remove cleanly
     del after_repeat["harness-command-guard"]["enabled"]
     hooks_json.write_text(json.dumps(after_repeat, indent=2) + "\n", encoding="utf-8")
 
-    # Remove first guard: second guard remains intact
     first, second = remove_order
     assert main(["uninstall", first, *antigravity_env.cli_args(scope)]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
@@ -165,7 +149,6 @@ def test_antigravity_guards_install_coexist_preserve_user_hooks_and_remove_clean
     assert f"harness-{first}" not in after_first
     assert f"harness-{second}" in after_first
 
-    # Remove second guard: only user hooks remain, customized starter policies preserved
     assert main(["uninstall", second, *antigravity_env.cli_args(scope)]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     after_second = json.loads(hooks_json.read_text(encoding="utf-8"))
@@ -226,23 +209,17 @@ def test_settings_merge_normalizes_antigravity_hook_paths_across_interpreter_dri
     assert unmerge(merged, old) == {}
 
 
-# ---------------------------------------------------------------------------
-# Command Guard behavioral fixture tests (real subprocess from .agents/ cwd)
-# ---------------------------------------------------------------------------
-
 def test_command_guard_antigravity_denies_configured_and_allows_control(antigravity_env, capsys):
     assert main(["install", "command-guard", *antigravity_env.cli_args("project")]) == 0
     capsys.readouterr()
     hooks_root = antigravity_env.project / ".agents/hooks"
 
-    # Custom sentinel policy
     policy = antigravity_env.project / ".harness/guards/command-guard.toml"
     policy.write_text(
         'version = 1\n\n[[rules]]\nreason = "Do not create disposable sentinel"\npatterns = ["HARNESS_DENY_SENTINEL"]\n',
         encoding="utf-8",
     )
 
-    # Denied command (including multiline, quoting, and nested shell invocation)
     for cmd in (
         "echo HARNESS_DENY_SENTINEL > sentinel.txt",
         "echo start\npython -c 'print(\"HARNESS_DENY_SENTINEL\")'",
@@ -260,7 +237,6 @@ def test_command_guard_antigravity_denies_configured_and_allows_control(antigrav
         assert parsed["decision"] == "deny"
         assert "Do not create disposable sentinel" in parsed["reason"]
 
-    # Allowed control returns empty JSON (pass-through, never auto_approve)
     allow_event = make_antigravity_event(
         "PreToolUse",
         antigravity_env.project,
@@ -314,10 +290,6 @@ def test_command_guard_antigravity_fails_closed_on_malformed_or_missing_policy(a
     assert json.loads(out)["decision"] == "deny"
 
 
-# ---------------------------------------------------------------------------
-# Prefer Fewer Comments behavioral fixture tests
-# ---------------------------------------------------------------------------
-
 def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_parallel_and_cooldown(
     antigravity_env, capsys, tmp_path
 ):
@@ -327,7 +299,6 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     env_extra = {"HARNESS_PFC_STATE_DIR": str(tmp_path / "pfc-state")}
     conv = "conv-pfc-1"
 
-    # 1. Under-budget write -> empty response (no advice)
     clean_file = antigravity_env.project / "clean.py"
     pre_clean = make_antigravity_event(
         "PreToolUse", antigravity_env.project, conversation_id=conv,
@@ -341,7 +312,6 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     )
     assert json.loads(_run_hook(hooks_root, "prefer_fewer_comments_antigravity.py", post_clean, env_extra=env_extra)[1]) == {}
 
-    # 2. Over-budget write -> returns overwriteResult preserving "Created file." + advisory
     noisy_file = antigravity_env.project / "noisy.py"
     noisy_content = (
         "# Line one explaining the obvious\n"
@@ -367,10 +337,8 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     assert "overwriteResult" in resp
     assert resp["overwriteResult"].startswith("Created file.\n\n[prefer-fewer-comments]\n")
     assert "noisy.py" in resp["overwriteResult"]
-    # File content stays intact (non-blocking)
     assert noisy_file.read_text(encoding="utf-8") == noisy_content
 
-    # 3. Pre-existing over-budget comments untouched by a clean edit -> NO advice!
     legacy_file = antigravity_env.project / "legacy.py"
     legacy_before = (
         "# Old comment 1\n# Old comment 2\n# Old comment 3\n# Old comment 4\n"
@@ -389,7 +357,6 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     )
     assert json.loads(_run_hook(hooks_root, "prefer_fewer_comments_antigravity.py", post_legacy, env_extra=env_extra)[1]) == {}
 
-    # 4. Failed/denied edit leaves no stale snapshot and emits no advice or cooldown
     failed_file = antigravity_env.project / "failed.py"
     failed_file.write_text("x = 1\n", encoding="utf-8")
     pre_fail = make_antigravity_event(
@@ -402,11 +369,9 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
         tool_call=pre_fail["toolCall"], result="", error="Target not found",
     )
     assert json.loads(_run_hook(hooks_root, "prefer_fewer_comments_antigravity.py", post_fail, env_extra=env_extra)[1]) == {}
-    # Snapshot must have been popped on failure
     snaps = list((tmp_path / "pfc-state" / "snapshots").glob("*.json"))
     assert snaps == []
 
-    # 5. Simultaneous parallel writes to two distinct files -> both correlated cleanly, no duplicates
     par_a = antigravity_env.project / "par_a.py"
     par_b = antigravity_env.project / "par_b.py"
     pre_a = make_antigravity_event(
@@ -428,7 +393,6 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     assert "par_a.py" in res_a["overwriteResult"]
     assert "par_b.py" in res_b["overwriteResult"]
 
-    # Repeat edit to par_a.py within cooldown -> suppressed (no duplicate)
     pre_a2 = make_antigravity_event(
         "PreToolUse", antigravity_env.project, conversation_id=conv,
         tool_call={"id": "c6", "name": "write_file", "args": {"Path": str(par_a), "Content": noisy_content + "# extra\n"}},

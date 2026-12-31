@@ -30,7 +30,7 @@ Done when: starting HEAD, checkout state, and the complete requested requirement
 
 ## 2. Implement and resolve obstacles autonomously
 
-Choose engineering approaches independently. Difficulty, size, and unrelated origin are not blockers. Produce the minimum code that solves the problem cleanly—no speculative features, premature abstractions, or unrequested configurability.
+Choose engineering approaches independently. Difficulty, size, and unrelated origin are not blockers. Produce the minimum code that solves the problem cleanly: no speculative features, premature abstractions, or unrequested configurability.
 
 A real blocker requires a material unanswered product decision, unavailable information or access, or missing authority. Before escalating: investigate first, attempt safe remedies, and complete independent work.
 
@@ -43,6 +43,6 @@ Done when: every requirement is implemented cleanly and every repairable obstacl
 
 ## 3. Validate and report
 
-Run the strongest relevant validation available and account for every acceptance criterion. Keep validation intact—fix underlying causes rather than skipping, relaxing, or mocking away real checks to get green. Iterate until live evidence supports the full result.
+Run the strongest relevant validation available and account for every acceptance criterion. Keep validation intact; fix underlying causes rather than skipping, relaxing, or mocking away real checks to get green. Iterate until live evidence supports the full result.
 
 Commit only under explicit completion instructions and only after validation passes. Report what changed, the exact validation evidence, any incidental repairs made along the way, and any remaining blocker.

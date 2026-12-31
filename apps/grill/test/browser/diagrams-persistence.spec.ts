@@ -212,7 +212,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     expect((await anonymous.get(`/api/v1/prompt-snapshots/${first.id}`)).status()).toBe(401);
     const cookieImage = await page.request.get(`/api/v1/assets/${image.asset_id}`);
     expect(cookieImage.status()).toBe(200);
-    // Explicit submission pins the reviewed PNG revision immutably; later diagram edits do not mutate v1.
     const submitKey = randomUUID();
     const previewBody = await preview.json();
     const submitted = await request.post(`/api/v1/rounds/${roundId}/submissions`, {
@@ -227,7 +226,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
     expect(v1.images).toHaveLength(1);
     expect(v1.images[0].asset_id).toBe(image.asset_id);
 
-    // A later revision cannot mutate the original baseline or a reviewed PNG.
     const latest = (await scenes()).find(
       (row: { question_id: string; diagram_id: string }) => row.question_id === "Q1" && row.diagram_id === "flow",
     );
@@ -268,7 +266,6 @@ test("durable drawings, undo, retry, immutable reviewed images, authenticated me
         await request.put(`${scenePath}/Q1/flow`, { headers, data: { ...latest, expected_revision: latest.revision } })
       ).status(),
     ).toBe(409);
-    // Existing interview deletion also removes scene rows, submissions, and every private export object.
     const local = JSON.parse(execSync("npx supabase status -o json", { encoding: "utf8" }));
     const objectUrl = `${local.API_URL}/storage/v1/object/authenticated/grill-assets/${roundId}/diagrams/${image.asset_id}.png`;
     const storageHeaders = { Authorization: `Bearer ${local.SERVICE_ROLE_KEY}`, apikey: local.SERVICE_ROLE_KEY };

@@ -5,7 +5,6 @@ requires = ["git"]
 dependencies = [{ name = "pi-transport", version = ">=1.0.0,<2.0.0", lifecycle = "coupled", platforms = ["pi"] }]
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
 
-# Project-local credentials used by `--ai` stay outside version control.
 workspace_gitignore = [".harness/config.local.json"]
 
 [platforms.claude]

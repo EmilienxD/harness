@@ -8,7 +8,7 @@
             "command": "${PYTHON}",
             "args": ["${CLAUDE_DIR}/hooks/usage_limit_wait_hook.py", "--claude"],
             "timeout": 604800,
-            "statusMessage": "Checking Claude usage limits — waits here if they are exhausted"
+            "statusMessage": "Checking Claude usage limits (waits here if they are exhausted)"
           }
         ]
       }
@@ -21,7 +21,7 @@
             "command": "${PYTHON}",
             "args": ["${CLAUDE_DIR}/hooks/usage_limit_wait_hook.py", "--claude"],
             "timeout": 604800,
-            "statusMessage": "Checking Claude usage limits — waits here if they are exhausted"
+            "statusMessage": "Checking Claude usage limits (waits here if they are exhausted)"
           }
         ]
       }

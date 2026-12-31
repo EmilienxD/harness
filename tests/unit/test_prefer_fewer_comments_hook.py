@@ -160,7 +160,6 @@ def test_unknown_extension_is_skipped():
     assert hook.family_for("notes.unknownext") is None
 
 
-
 def test_edit_only_reports_comments_the_edit_added():
     old = "# one\n# two\n# three\n# four\nvalue = 1\n"
     new = old + "other = 2\n"
@@ -254,7 +253,6 @@ def test_heredoc_without_a_file_target_is_ignored():
 
 def test_ordinary_shell_command_is_ignored():
     assert not hook.changes({"tool_name": "Bash", "tool_input": {"command": "git status # check"}})
-
 
 
 def test_hook_emits_context_shape_for_an_over_budget_write():

@@ -13,7 +13,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 The app renders repository Markdown from `../../docs/user/` at build time. Edit guides there;
 `src/content/site.ts` owns branding, navigation, tool type/external metadata, unlisted pages and home cards.
 Directory navigation groups include new guides automatically. Add other new pages explicitly.
-The loader rejects missing Markdown links, pages absent from navigation or `unlistedPages`, unknown provider names without a matching logo in `public/providers/`, and em dashes (`—`, U+2014) anywhere in public docs.
+The loader rejects missing Markdown links, pages absent from navigation or `unlistedPages`, unknown provider names without a matching logo in `public/providers/`, and em dashes (U+2014) anywhere in public docs.
 
 The site uses Next.js App Router with static export. Preserve existing Markdown URLs and
 Python-Markdown heading anchors when changing the loader. Search text is fetched from

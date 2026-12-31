@@ -1,4 +1,3 @@
-"""Provider-independent local channels. Cursors are per-channel, never consumed."""
 
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from subagents_runtime.storage import state_dir
 
 
 class Denied(Exception):
-    """Deliberately indistinguishable unknown, mismatched and already claimed access."""
+    pass
 
 
 class InvalidPosition(Exception):
@@ -86,8 +85,6 @@ def transaction(db, *, write=False):
 def _retain(result, name):
     if name is None:
         return result
-    # Optional bootstrap backup, never a lookup key. No CLI command reads or
-    # lists receipts. Write before commit so losing stdout doesn't burn a claim.
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
         raise InvalidReceipt
     directory = _root() / "receipts"
@@ -156,11 +153,9 @@ def send(channel, participant, body):
         sender = _authorize(db, channel, participant)
         if db.execute("SELECT 1 FROM sqlite_master WHERE name='workers'").fetchone() and db.execute(
                 "SELECT 1 FROM workers WHERE channel=?", (channel,)).fetchone():
-            # Only an explicit worker follow schedules a continuation.
             raise Denied
         position = _last(db, channel) + 1
         db.execute("INSERT INTO messages VALUES (?,?,?,?)", (channel, position, sender, body))
-    # A send position is not a read cursor: earlier incoming messages may still be unread.
     return {"channel": channel, "position": position}
 
 

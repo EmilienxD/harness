@@ -48,8 +48,6 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
     const parentScript = python + " " + (user ? quote(parentSkills + "/subagents-toolkit/scripts/partner.py") : parentSkills + "/subagents-toolkit/scripts/partner.py");
     await mkdir(project); await mkdir(config, {recursive:true});
     if (installed) {
-      // Only package acquisition is allowed here. The native CLI turns below use
-      // the normal isolated loopback fixtures, never developer settings or auth.
       const env = {...pi.workspace.env, UV_TOOL_DIR:join(root,"uv-tools"), UV_TOOL_BIN_DIR:join(root,"uv-bin"),
         UV_NO_CONFIG:"1", UV_PYTHON_DOWNLOADS:"never", HARNESS_STATE_DIR:state};
       const uvPython = join(checkout, ".venv", win ? "Scripts/python.exe" : "bin/python");
@@ -82,7 +80,6 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
     const settings = join(piRoot, ".pi/settings.json");
     await writeFile(settings, JSON.stringify({...JSON.parse(await readFile(settings, "utf8")), defaultTools:[shell]}));
     pi.workspace.env.HARNESS_STATE_DIR = state;
-    // The test driver opens the two providers independently, not via a Harness launcher.
     if (!isCodex) server = await startFakeAnthropicServer({repoRoot:project, diagnosticsPath:join(root,"structural.json"),
       scenarioCatalogHash:catalog, parseRequest:parseAnthropicMessagesRequest, transition:req => claudeRoute(ct, req)});
     const clean = Object.fromEntries(Object.entries(pi.workspace.env).filter(([k]) =>
@@ -97,9 +94,6 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
     if (isCodex) {
       codex = await startFakeOpenAiServer({scenarioCatalogHash:catalog, transition:req=>codexRoute(ct,project,req)});
       await mkdir(codexHome);
-      // Keep sandbox setup off the host temp tree. On Windows the restricted
-      // token needs inherited access below the disposable writable root;
-      // Python 3.13 mkdir(0700) sets a separate ACL on each new directory.
       await mkdir(join(root,"temp"));
       if (win) await mkdir(join(state,"channels","receipts"),{recursive:true});
       await writeFile(join(codexHome,"config.toml"), [
@@ -123,8 +117,6 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
         const prompt = (instruction === "/subagents-toolkit" ? "$subagents-toolkit" : instruction) + " [PAIR:"+name+"]";
         const args = codexSession ? ["exec","resume","--json","--skip-git-repo-check",codexSession,prompt]
           : ["exec","--json","--sandbox","workspace-write","--skip-git-repo-check",prompt];
-        // Native Windows sandbox initialization can take more than a minute.
-        // Keep the timeout bounded and distinguish process timeout from tool denial.
         const startedAt = Date.now();
         const r = await runCodex(args, project,env,240_000);
         const observed = JSON.stringify(codex.assertions().observations.map(o=>o.checkpoint ?? o.diagnostic));
@@ -175,8 +167,6 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
     let a!:Endpoint, b!:Endpoint;
     await parent("invite",{step:()=>({command:parentScript+" invite --file brief.txt",observe:e=>{valid(e); assert.ok(e.invitation); a=e;}}),answer:"Invitation prepared."});
     await parent("preclaim",{step:()=>({command:parentScript+" send "+ref(a)+" --file update.txt",observe:saved(2)}),answer:"Update saved."});
-    // The operator supplies only the invitation. A private file models the stdin handoff
-    // for interfaces without a separate shell stdin field; no secret in shell argv.
     const inviteFile=join(pi.root,"single-use.invitation");
     await writeFile(inviteFile,a.invitation!+"\n",{flag:"wx",mode:0o600});
     await child("join",{step:()=>({command:piScript("connect-agent")+" connect --file "+quote(inviteFile,win),observe:e=>{
@@ -195,7 +185,7 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
       answer:"Correction saved."},"/skill:reply-to-agent");
     const amendment="Second correction: compare C against A.";
     await child("amend",{step:()=>({command:pipe(amendment,piScript("reply-to-agent")+" send "+ref(b,win)),observe:saved(6)}),answer:"Second correction saved."},"/skill:reply-to-agent");
-    await rpc.close(); rpc=pi.rpc(); // New provider context, no transcript or invitation reuse.
+    await rpc.close(); rpc=pi.rpc();
     assert.equal(await child("missing",{step:previous=>{
       if (previous) throw new Error("Restarted provider unexpectedly has a previous answer");
       return undefined;

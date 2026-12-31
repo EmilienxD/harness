@@ -30,7 +30,7 @@ The core palette is:
 | Success wash | `#dbf4e9` | Answered-state backgrounds |
 | Danger | `#c0392b` | Errors and destructive intent |
 
-Use strong ink for the primary action instead of accent purple. Accent identifies focus and choice; success identifies answered questions. Do not rely on either alone—pair them with a label, icon, or status text.
+Use strong ink for the primary action instead of accent purple. Accent identifies focus and choice; success identifies answered questions. Do not rely on either alone; pair them with a label, icon, or status text.
 
 ## Typography
 

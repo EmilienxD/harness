@@ -1,4 +1,3 @@
-"""Complete paginated issue context for portable issue-readers."""
 import json
 from pathlib import Path
 import sys

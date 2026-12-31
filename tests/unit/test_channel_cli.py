@@ -1,6 +1,3 @@
-"""Independent clients, no provider/hook environment. Set HARNESS_CHANNEL_TEST_BINARY
-to repeat the same acceptance scenarios against an installed persistent runtime.
-"""
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
@@ -19,8 +16,6 @@ RUNTIME = Path(__file__).resolve().parents[2] / "harness/productivity/subagents/
 @pytest.fixture
 def clients(tmp_path):
     binary = os.environ.get("HARNESS_CHANNEL_TEST_BINARY")
-    # Only operating-system plumbing. Never forward provider variables, live
-    # profiles, caller credentials, inherited PYTHONPATH, or a personal state dir.
     env = {k: os.environ[k] for k in ("PATH", "SystemRoot", "WINDIR", "ComSpec") if k in os.environ}
     home = tmp_path / "home"
     home.mkdir()
@@ -52,7 +47,6 @@ def clients(tmp_path):
 
 def finish(process, body="", status=0):
     out, err = process.communicate(body.encode(), timeout=20)
-    # Don't put bootstrap secrets or subprocess environment in failure diagnostics.
     assert process.returncode == status
     if status in {0, 4}:
         assert not err
@@ -126,8 +120,6 @@ def test_competing_appends_and_read_during_output(clients):
     assert {(m["body"], m["sender"]) for m in history["messages"][1:]} == {
         (str(i), ("parent", "child")[i % 2]) for i in range(16)}
 
-    # Backpressure holds the reader in stdout after its snapshot. A concurrent
-    # commit belongs to the next suffix, even if the caller didn't finish reading.
     payload = "雪\n" * 100_000
     call("send", c, participant=ch, body=payload)
     read = start("read", c, "--after", "17", participant=p)
@@ -186,8 +178,6 @@ def test_retain_before_claim_even_if_output_is_lost(clients):
     assert receipt.read_bytes() == initial
     assert call("connect", "--save-as", "../outside", body=p["invitation"], status=2)["error"] == "usage"
 
-    # Closing the consumer before releasing stdin means that no bootstrap output
-    # can reach it. Successful recovery does not depend on subprocess return code.
     proc = start("connect", "--save-as", "child", child=True)
     proc.stdout.close()
     proc.stdin.write(p["invitation"].encode())
@@ -200,7 +190,6 @@ def test_retain_before_claim_even_if_output_is_lost(clients):
     assert call("connect", body=p["invitation"], status=3)["error"] == "denied"
     assert call("send", c, body="recovered", child=True, participant=retained["participant"])["position"] == 2
     assert call("read", c, participant=p["participant"])["messages"][-1]["body"] == "recovered"
-    # No CLI resolution of friendly receipt labels or receipt paths.
     for guessed in ("parent", str(receipt)):
         assert call("read", c, participant=guessed, status=3)["error"] == "denied"
 
@@ -223,7 +212,6 @@ def test_denials_are_generic_and_do_not_mutate_or_disclose(clients):
     assert call("read", c, "--after", "2", participant=p, status=2)["error"] == "position"
     assert call("wait", c, "--timeout", "nan", participant=p, status=2)["error"] == "usage"
     for invalid in (("read", c, "--unexpected", p), ("wait", c, "--timeout", p), (p,)):
-        # Unlike stock argparse diagnostics, usage failures never interpolate secrets.
         proc = start(*invalid)
         out, err = proc.communicate(timeout=15)
         assert not out and proc.returncode == 2 and p.encode() not in err

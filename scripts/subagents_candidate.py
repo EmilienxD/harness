@@ -1,5 +1,3 @@
-"""Generate an isolated --local catalogue from a built candidate wheel, not a release pin."""
-
 from __future__ import annotations
 
 import argparse
@@ -17,8 +15,6 @@ PROVIDERS = ("claude", "chatgpt", "pi", "antigravity")
 
 
 def build(wheel: Path, destination: Path, tool_dir: Path):
-    # The generated payload pairs this wheel with the exact uv persistent executable.
-    # This is intentionally not an ordinary, relocatable or published catalogue.
     if not tool_dir.is_absolute():
         raise ValueError("tool_dir must be the absolute isolated UV_TOOL_DIR")
     runtime = (

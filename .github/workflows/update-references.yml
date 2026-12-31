@@ -3,8 +3,6 @@ name: Update documentation references
 on:
   workflow_dispatch:
 
-# Refresh on demand to reserve the free allowance for releases.
-
 permissions:
   contents: write
 

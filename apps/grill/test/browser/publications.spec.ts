@@ -82,7 +82,6 @@ test("identical files under different references publish and survive partial-upl
     expect(initialCommit.ok(), await initialCommit.text()).toBeTruthy();
     const initialRoundId = (await initialCommit.json()).round_id as string;
 
-    // Submit Round 1 so Round 2 has a valid submitted predecessor.
     expect(
       (
         await request.put(`/api/v1/rounds/${initialRoundId}/answers/Q1`, {

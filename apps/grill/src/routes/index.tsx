@@ -189,7 +189,6 @@ function useConfirmation(): [boolean, () => void] {
   return [confirmed, confirm];
 }
 
-/** Start the clipboard write during the user gesture, including on Safari. */
 function copyText(text: string): Promise<void> {
   const copy = navigator.clipboard.writeText(text);
   return copy.catch(() => {
@@ -234,7 +233,6 @@ function SessionIdBadge({ sessionId, onError }: { sessionId: string; onError: (m
   );
 }
 
-/** A labelled icon stands alone for its provider; an unlabelled one decorates a title that already names it. */
 function ProviderIcon({ provider, labelled = false }: { provider: string | null | undefined; labelled?: boolean }) {
   const display = resolveProviderDisplay(provider);
   return <img src={display.icon} alt={labelled ? display.name : ""} title={labelled ? display.name : undefined} />;
@@ -299,7 +297,7 @@ function SessionRailSection({
               ) : null}
             </span>
             <span className="session-row__summary">
-              <span>Round {session.active_round_number ?? "—"}</span>
+              <span>Round {session.active_round_number ?? "-"}</span>
               <span aria-hidden="true">•</span>
               <span>
                 {session.answered_count}/{session.question_count} answered
@@ -387,7 +385,6 @@ function GrillBoard() {
   const roundElements = useRef(new Map<string, HTMLDivElement>());
   const scrolledActiveRound = useRef<{ session: string; roundId: string | null } | null>(null);
   const writes = useRef({ pending: 0, generation: 0 });
-  // Identity changes immediately on navigation, before an old request can publish its result.
   const selection = useRef<{ target: BoardSelection | null }>({ target: selected });
   const loadingSelection = useRef<typeof selection.current | null>(null);
   const loadedSelection = useRef<typeof selection.current | null>(null);
@@ -452,7 +449,6 @@ function GrillBoard() {
           loaded.push(cached);
           continue;
         }
-        // Authored content is immutable even while answers and submission state change.
         const { round } = await api<{ round: Round }>(`rounds/${summary.id}`, {
           headers: cached ? { "X-Grill-Content": "cached" } : {},
         });
@@ -498,7 +494,6 @@ function GrillBoard() {
         if (!live || document.hidden) return;
         const previous = revision.current;
         const changed = !previous || next.content !== previous.content;
-        // A failed navigation must retry even when the database has not changed.
         if (changed || (selection.current.target && loadedSelection.current !== selection.current)) {
           const listed = !changed || (await loadSessions());
           if (!live || document.hidden) return;
@@ -678,7 +673,6 @@ function GrillBoard() {
         await api(`interviews/${encodeURIComponent(session.id)}`, {
           method: "DELETE",
         });
-        // A list fetched before the delete must not restore the deleted session afterward.
         sessionListRequest.current += 1;
         const remaining = sessionList.current.filter((item) => item.id !== session.id);
         sessionList.current = remaining;
@@ -1082,7 +1076,7 @@ function DeleteSessionModal({
         <div>
           <dt>Progress</dt>
           <dd>
-            Round {session.active_round_number ?? "—"}
+            Round {session.active_round_number ?? "-"}
             <span aria-hidden="true"> · </span>
             {session.answered_count}/{session.question_count} answered
           </dd>
@@ -1318,7 +1312,6 @@ function Questionnaire({
 
   const answerFor = (id: string) => round.answers.find((answer) => answer.question_id === id);
   const answeredCount = round.answers.filter((answer) => answer.state === "queued").length;
-  // An active round's newest edit may still be saving, so its review stays available and saves first.
   const canReview = !readOnly || answeredCount > 0 || (round.latest_submission_version ?? 0) > 0;
 
   const registerFlush = useCallback((id: string, flush: () => Promise<boolean>) => {
@@ -1948,7 +1941,6 @@ function PromptModal({
     null,
   );
   const [submittedVersion, setSubmittedVersion] = useState<number>(round.latest_submission_version ?? 0);
-  // One intent key per reviewed submission attempt: transient retries reuse it so no extra versions are created.
   const intentKey = useRef<string>(crypto.randomUUID());
   const submitLock = useRef(false);
   const shortcuts = useShortcuts();
@@ -1976,7 +1968,6 @@ function PromptModal({
       }).then((result) => result.snapshot);
     try {
       const recorded = readOnly ? Promise.resolve({ prompt }) : recordCopySnapshot();
-      // Start clipboard permission within the gesture; Safari awaits the snapshot Blob.
       if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
         await navigator.clipboard.write([
           new ClipboardItem({
@@ -2033,7 +2024,6 @@ function PromptModal({
       setSubmittedVersion(result.submission.version);
       intentKey.current = crypto.randomUUID();
       confirmSubmit();
-      // The submission is already durable on the board; ignore transient reload blips so polling reconciles.
       await onReload().catch(() => undefined);
     } catch (cause) {
       const code = cause instanceof ApiError ? cause.code : "";
@@ -2043,7 +2033,6 @@ function PromptModal({
         setErrorState({ kind: "readonly", message: (cause as Error).message });
         void onReload();
       } else {
-        // Keep intentKey.current intact on transient/network failures so retrying cannot create extra versions.
         setErrorState({
           kind: "transient",
           message: cause instanceof Error && cause.message ? cause.message : "Could not save submission. Retry.",
@@ -2057,7 +2046,6 @@ function PromptModal({
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      // This listener registers before the warning's, so it must stand down or Escape would close both.
       if (ignoresShortcuts(event) || confirmingResubmit) return;
       if (matchesShortcut(event, "closeOverlay")) {
         event.preventDefault();

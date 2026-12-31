@@ -18,7 +18,6 @@ const installed = ["command-guard", "no-new-documents", "prefer-fewer-comments"]
 const catalog = createHash("sha256").update("session-guards:v1").digest("hex");
 const marker = "[E2E:session-guards]";
 
-/** Exercise coexisting retained guards on Codex while shell tools execute in a child directory. */
 export async function runCodexSessionGuards() {
   await validateCodexCli();
   const root = await canonicalMkdtemp(join(tmpdir(), "harness-session-guards-codex-"));
@@ -89,7 +88,6 @@ export async function runCodexSessionGuards() {
   }
 }
 
-/** Exercise denied mutation, redirected draft retry, and coexisting hooks on real Claude Code. */
 export async function runClaudeCoexistingGuardsRetry() {
   await validateClaudeCli();
   const root = await canonicalMkdtemp(join(tmpdir(), "harness-session-guards-claude-"));

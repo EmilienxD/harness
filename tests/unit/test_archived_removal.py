@@ -1,5 +1,3 @@
-"""Pre-archive install to post-archive receipt-driven uninstall across all providers."""
-
 from __future__ import annotations
 
 import json
@@ -123,7 +121,6 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     )
     assert retired_for_platform, f"expected retired tools supporting {platform.value}"
 
-    # 1. Install all supported retired tools alongside retained tools using the pre-archive catalogue.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: pre_archive)
     assert main([
         "install",
@@ -138,7 +135,6 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     install_result = json.loads(capsys.readouterr().out)
     assert install_result["ok"] is True
 
-    # Edit starter guard policies (both retired and retained) to verify user policy edits survive.
     retired_policy = project / ".harness/guards/on-edit-block.toml"
     retained_policy = project / ".harness/guards/command-guard.toml"
     assert retired_policy.is_file()
@@ -148,11 +144,9 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     retired_policy.write_text(edited_retired_policy, encoding="utf-8")
     retained_policy.write_text(edited_retained_policy, encoding="utf-8")
 
-    # 2. Switch to the post-archive catalogue.
     post_archive = {name: replace(tool, requires=()) for name, tool in discover().items()}
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: post_archive)
 
-    # list excludes all eight retired tools and exposes 54 selectable tools.
     assert main(["list", "--root", str(project), "--json"]) == 0
     catalog_list = json.loads(capsys.readouterr().out)
     available_names = {pkg["name"] for pkg in catalog_list["packages"] if pkg["available"]}
@@ -160,7 +154,6 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     assert set(ARCHIVED_TOOLS).isdisjoint(available_names)
     assert set(ARCHIVED_INTERNAL).isdisjoint(available_names)
 
-    # list --installed surfaces previously installed retired tools as unavailable.
     assert main([
         "list", "--installed", "--root", str(project), "--platform", platform.value, "--json",
     ]) == 0
@@ -171,7 +164,6 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     for name in RETAINED_TOOLS:
         assert by_name[name]["available"] is True
 
-    # New installs of any archived tool fail without mutating receipts or files.
     receipts_before = (state / "receipts.json").read_bytes()
     for name in ARCHIVED_TOOLS:
         assert main([
@@ -182,12 +174,10 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
         assert "unknown catalogue package" in err["error"]["message"]
     assert (state / "receipts.json").read_bytes() == receipts_before
 
-    # Upgrade succeeds while archived tools are still installed and does not reinstall anything archived.
     assert main(["upgrade", "--root", str(project), "--platform", platform.value, "--json"]) == 0
     upgrade_result = json.loads(capsys.readouterr().out)
     assert upgrade_result["ok"] is True
 
-    # 3. Incremental uninstall: remove commit first while other retired tools remain installed.
     assert "commit" in retired_for_platform
     assert main([
         "uninstall", "commit", "--root", str(project), "--platform", platform.value, "--json",
@@ -199,7 +189,6 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
         for change in commit_uninstall["results"][0]["changes"]
     )
 
-    # 4. Uninstall all remaining retired tools via the public CLI.
     remaining_retired = [name for name in retired_for_platform if name != "commit"]
     assert main([
         "uninstall",
@@ -223,18 +212,14 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
         assert "pi-path-guards" in removed_names
         assert "pi-transport" not in removed_names
 
-    # Verify receipts contain only retained tools (plus pi-transport on Pi).
     store = ReceiptStore.load(state / "receipts.json")
     packages = store.installation(project, platform.value)["packages"]
     expected_remaining = set(RETAINED_TOOLS) | ({"pi-transport"} if platform is Platform.PI else set())
     assert set(packages) == expected_remaining
 
-    # Verify user policy edits survived uninstall.
     assert retired_policy.read_text(encoding="utf-8") == edited_retired_policy
     assert retained_policy.read_text(encoding="utf-8") == edited_retained_policy
 
-    # Verify provider-specific files, fragments, extensions, and host actions are cleanly removed,
-    # while unrelated user settings and retained tools survive intact.
     if platform is Platform.CLAUDE:
         settings = json.loads((project / ".claude/settings.json").read_text(encoding="utf-8"))
         assert settings["env"] == {"PERSONAL_FLAG": "keep"}
@@ -301,7 +286,6 @@ def test_remembered_missing_dependency_is_not_silently_reinstalled(tmp_path, mon
     assert main(["install", "caveman", "--root", str(project), "--platform", "claude", "--json"]) == 0
     capsys.readouterr()
 
-    # Simulate an older receipt remembering a dependency that is no longer installed or active.
     receipts_path = state / "receipts.json"
     receipts = json.loads(receipts_path.read_text(encoding="utf-8"))
     installation = next(iter(receipts["installations"].values()))

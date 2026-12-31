@@ -2,7 +2,6 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-/** Portable fault-injecting Grill board fixture. Real app/database/storage acceptance uses --live. */
 export async function startGrillBoard() {
   const code = randomInt(10_000).toString().padStart(4, "0");
   const interviews = new Map<string, any>();

@@ -1,4 +1,3 @@
-"""Lay down *only* the preview skills into a new, empty, disposable skills root."""
 
 import argparse
 import json
@@ -12,7 +11,6 @@ SKILLS = ("subagents-toolkit", "connect-agent", "reply-to-agent")
 
 def stage(skills, runtime, provider):
     runtime = runtime.resolve(strict=True)
-    # Reject the same-named ephemeral installer before copying anything.
     subprocess.run([str(runtime), "channel", "invite", "--help"], check=True, stdout=subprocess.DEVNULL)
     subprocess.run([str(runtime), "worker", "start", "--help"], check=True, stdout=subprocess.DEVNULL)
     if skills.exists() and any(skills.iterdir()):
