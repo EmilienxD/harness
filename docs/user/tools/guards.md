@@ -17,7 +17,7 @@ Installed starter policies are preserved when you upgrade.
 | Package | Type | Platforms | Purpose |
 | --- | --- | --- | --- |
 | [`command-guard`](guards/command-guard.md) | Hook (hooks + Pi extension) | Claude Code, ChatGPT, Pi, Antigravity | Denies configured dangerous Bash and PowerShell commands before execution |
-| [`no-new-documents`](guards/no-new-documents.md) | Hook + Skill (2 skills) | Claude Code, ChatGPT, Pi | Routes new files in configured documentation directories through user-approved drafts |
+| [`no-new-documents`](guards/no-new-documents.md) | Hook + Skill (2 skills) | Claude Code, ChatGPT, Pi, Antigravity | Routes new files in configured documentation directories through user-approved drafts |
 | [`prefer-fewer-comments`](guards/prefer-fewer-comments.md) | Hook (hooks + Pi extension) | Claude Code, ChatGPT, Pi, Antigravity | Advisory comment and docstring budgets over newly written code commentary |
 | [`usage-limit-wait`](guards/usage-limit-wait.md) | Hook | Claude Code, ChatGPT | Pauses the session until an exhausted Claude or ChatGPT subscription usage window resets |
 

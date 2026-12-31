@@ -1,0 +1,23 @@
+{
+  "harness-no-new-documents": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} ${HOOKS_DIR}/no_new_documents_antigravity.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "${PYTHON} ${HOOKS_DIR}/no_new_documents_antigravity.py",
+        "timeout": 15
+      }
+    ]
+  }
+}

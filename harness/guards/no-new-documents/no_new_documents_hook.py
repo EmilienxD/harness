@@ -20,7 +20,8 @@ DRAFTS_DIR = Path(".harness/doc-drafts")
 CLAUDE = "claude"
 CHATGPT = "chatgpt"
 PI = "pi"
-COMMAND_PREFIX = {CLAUDE: "/", CHATGPT: "$", PI: "/"}
+ANTIGRAVITY = "antigravity"
+COMMAND_PREFIX = {CLAUDE: "/", CHATGPT: "$", PI: "/", ANTIGRAVITY: "/"}
 
 PROVIDER = CLAUDE
 

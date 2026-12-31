@@ -1,5 +1,5 @@
 name = "no-new-documents"
-version = "3.3.2"
+version = "3.4.0"
 description = "Cross-platform guard that routes new files in configured documentation directories through user-approved drafts"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/no-new-documents.md"
 
@@ -16,11 +16,22 @@ fragment = "claude/settings.fragment.json"
 status = "supported"
 fragment = "chatgpt/hooks.fragment.json"
 
+[platforms.antigravity]
+status = "supported"
+fragment = "antigravity/hooks.fragment.json"
+
+[[files]]
+src = "no_new_documents_antigravity.py"
+dest = "no_new_documents_antigravity.py"
+root = "hooks"
+platforms = ["antigravity"]
+executable = true
+
 [[files]]
 src = "no_new_documents_hook.py"
 dest = "no_new_documents_hook.py"
 root = "hooks"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 executable = true
 
 [[files]]
@@ -34,7 +45,7 @@ executable = true
 src = "no-new-documents.toml"
 dest = ".harness/guards/no-new-documents.toml"
 root = "workspace"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 starter = true
 
 [[files]]
@@ -69,13 +80,13 @@ platforms = ["pi"]
 src = "approve-doc-draft/SKILL.md"
 dest = "approve-doc-draft/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 
 [[files]]
 src = "reject-doc-draft/SKILL.md"
 dest = "reject-doc-draft/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "antigravity"]
 
 [[files]]
 src = "approve-doc-draft/chatgpt/openai.yaml"

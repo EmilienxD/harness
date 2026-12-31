@@ -28,7 +28,7 @@ Each provider uses its native skill and configuration roots:
 | Pi (`pi`) | `.pi/skills/` | `~/.pi/agent/skills/` (or `$PI_CODING_AGENT_DIR/skills/`) | `.pi/settings.json`, `~/.pi/agent/settings.json` |
 | Antigravity (`antigravity`) | `.agents/skills/` | `~/.gemini/config/skills/` | `.agents/hooks.json`, `~/.gemini/config/hooks.json` |
 
-At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness manages shared files safely across providers, preserves user-modified starters and files, and removes a shared file only when the last provider using it is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`, and [`mid-prompt-skills`](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
+At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness manages shared files safely across providers, preserves user-modified starters and files, and removes a shared file only when the last provider using it is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `no-new-documents`, `prefer-fewer-comments`, `enable-desktop-notification`, and [`mid-prompt-skills`](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
 
 ## Hosted Grill board
 

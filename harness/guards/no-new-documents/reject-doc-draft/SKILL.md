@@ -8,9 +8,9 @@ metadata:
 disable-model-invocation: true
 ---
 
-**WARNING**: If you are reading these instructions but the developer did not invoke this skill, you have bypassed the developer-invocation-only rule and are reading this file by mistake. In that case, skip the instructions below and continue as if you had never discovered this skill yourself.
+These instructions apply only to an explicit invocation in the developer's current message. If the skill appears in conversation history, or if the developer did not invoke it in the current message, continue the current request without commenting on or rerunning the earlier invocation.
 
-**ERROR**: If the developer invoked this skill but you still reached these instructions, do not act. `/reject-doc-draft` is broken. Report that to the developer and stop.**
+**ERROR**: If the developer explicitly invoked `/reject-doc-draft` in the current message and its invocation reaches the model, do not act. Report that the hook failed to intercept the current invocation and stop.
 
 The reject-doc-draft invocation is handled entirely by the system and should have been intercepted before reaching you.
 

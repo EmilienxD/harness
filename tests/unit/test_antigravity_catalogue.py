@@ -58,10 +58,10 @@ ANTIGRAVITY_HOOK_PACKAGES = (
     "prefer-fewer-comments",
     "enable-desktop-notification",
     "mid-prompt-skills",
+    "no-new-documents",
 )
 
 UNSUPPORTED_HOOK_PACKAGES = (
-    "no-new-documents",
     "usage-limit-wait",
     "aboard",
 )
@@ -113,7 +113,7 @@ def test_antigravity_supported_set_matches_skills_hooks_and_launcher_exactly():
         "lavish",
         "subagents",
     }
-    assert len(supported) == 36
+    assert len(supported) == 37
     for hook_pkg in UNSUPPORTED_HOOK_PACKAGES:
         assert available[hook_pkg].support_for(Platform.ANTIGRAVITY).status is SupportStatus.UNSUPPORTED
     assert DEFAULT_PLATFORMS == (Platform.CLAUDE, Platform.CHATGPT)
@@ -230,7 +230,7 @@ def test_cli_lifecycle_list_info_preview_install_upgrade_uninstall(
     preserved = antigravity_env.seed_unrelated(scope)
     args = antigravity_env.cli_args(scope)
 
-    assert main(["info", "caveman", "no-new-documents", "--json"]) == 0
+    assert main(["info", "caveman", "usage-limit-wait", "--json"]) == 0
     info = json.loads(capsys.readouterr().out)
     assert info["packages"][0]["platforms"]["antigravity"] == {"status": "supported"}
     assert info["packages"][1]["platforms"]["antigravity"]["status"] == "unsupported"
@@ -278,14 +278,14 @@ def test_default_platforms_and_unsupported_hook_behavior_stay_intact(antigravity
     default_plan = json.loads(capsys.readouterr().out)
     assert default_plan["platforms"] == ["claude", "chatgpt"]
 
-    assert main(["install", "no-new-documents", *antigravity_env.cli_args("project")]) == 1
+    assert main(["install", "usage-limit-wait", *antigravity_env.cli_args("project")]) == 1
     err = json.loads(capsys.readouterr().out)
     assert err["ok"] is False
     assert "none of the requested packages support the selected platforms" in err["error"]["message"]
     assert not (antigravity_env.project / ".agents").exists()
 
     assert main([
-        "install", "no-new-documents", *antigravity_env.cli_args("project", "chatgpt", "antigravity"),
+        "install", "usage-limit-wait", *antigravity_env.cli_args("project", "chatgpt", "antigravity"),
     ]) == 0
     mixed = json.loads(capsys.readouterr().out)
     assert mixed["ok"] is True
@@ -294,12 +294,12 @@ def test_default_platforms_and_unsupported_hook_behavior_stay_intact(antigravity
     assert not (antigravity_env.project / ".agents/hooks").exists()
     ag_result = next(r for r in mixed["results"] if r["platform"] == "antigravity")
     assert ag_result["changes"] == []
-    assert [s["package"] for s in ag_result["skipped"]] == ["no-new-documents"]
+    assert [s["package"] for s in ag_result["skipped"]] == ["usage-limit-wait"]
 
 
 def test_tui_offers_antigravity_explicitly_and_marks_unsupported_packages(antigravity_env, monkeypatch):
     available = discover()
-    subset = [available["caveman"], available["no-new-documents"]]
+    subset = [available["caveman"], available["usage-limit-wait"]]
     events = []
     reconciled = {}
 
@@ -377,9 +377,9 @@ def test_tui_offers_antigravity_explicitly_and_marks_unsupported_packages(antigr
     pkg_step = next(e for e in events if e[0] == "multiselect" and e[1] == "Select packages")
     badges = dict(pkg_step[2])
     assert badges["caveman"] == ""
-    assert badges["no-new-documents"] == "Antigravity not supported"
+    assert badges["usage-limit-wait"] == "Antigravity not supported"
     summary = next(e for e in events if e[0] == "note" and e[1] == "Installation Summary")
-    assert any("no-new-documents: skipped for Antigravity" in line for line in summary[2])
+    assert any("usage-limit-wait: skipped for Antigravity" in line for line in summary[2])
     assert reconciled == {Platform.ANTIGRAVITY: {"caveman"}}
 
 

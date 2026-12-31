@@ -401,3 +401,98 @@ def test_prefer_fewer_comments_antigravity_under_over_preexisting_failed_paralle
     par_a.write_text(noisy_content + "# extra\n# extra 2\n# extra 3\n", encoding="utf-8")
     post_a2 = make_antigravity_event("PostToolUse", antigravity_env.project, conversation_id=conv, tool_call=pre_a2["toolCall"], result="Updated file.")
     assert json.loads(_run_hook(hooks_root, "prefer_fewer_comments_antigravity.py", post_a2, env_extra=env_extra)[1]) == {}
+
+
+@pytest.mark.parametrize("scope", ("project", "user"))
+def test_antigravity_document_guard_lifecycle(antigravity_env, capsys, scope):
+    root = antigravity_env.project
+    docs = root / "docs"
+    docs.mkdir()
+    existing = docs / "existing.md"
+    existing.write_bytes(b"old")
+    args = antigravity_env.cli_args(scope)
+    user_hooks = antigravity_env.seed_unrelated(scope)
+    assert main(["install", "no-new-documents", "mid-prompt-skills", "command-guard", *args]) == 0
+    capsys.readouterr()
+    hooks_path = antigravity_env.hooks_path(scope)
+    settings = json.loads(hooks_path.read_text(encoding="utf-8"))
+    assert {"personal-hook", "harness-no-new-documents", "harness-command-guard", "harness-mid-prompt-skills"} <= set(settings)
+    assert len(settings["harness-no-new-documents"]["PreInvocation"]) == 1
+    for skill in ("approve-doc-draft", "reject-doc-draft"):
+        assert (antigravity_env.skills_root(scope) / skill / "SKILL.md").is_file()
+    policy_root = root if scope == "project" else antigravity_env.home
+    assert (policy_root / ".harness/guards/no-new-documents.toml").is_file()
+    env = {"HOME": str(antigravity_env.home), "USERPROFILE": str(antigravity_env.home)}
+
+    def run(event):
+        code, out, err = _run_hook(hooks_path.parent / "hooks", "no_new_documents_antigravity.py", event, env_extra=env)
+        assert code == 0, err
+        return json.loads(out)
+
+    def tool(name, args):
+        return run(make_antigravity_event("PreToolUse", root,
+            tool_call={"name": name, "id": "call", "args": args}))
+
+    assert tool("edit_file", {"Path": str(existing), "Target": "old", "Replacement": "new"}) == {}
+    existing.write_bytes(b"new")
+    assert tool("write_file", {"Path": "docs/existing.md", "Content": "updated"}) == {}
+    assert tool("write_file", {"Path": "other.md", "Content": "allowed"}) == {}
+    assert tool("run_command", {"CommandLine": 'echo draft > "other file.md"', "Cwd": str(docs)})["decision"] == "deny"
+    draft_dir = root / ".harness/doc-drafts/docs"
+    for name in ("keep me.md", "discard.md"):
+        response = tool("write_file", {"Path": f"docs/{name}", "Content": "draft bytes"})
+        assert response["decision"] == "deny"
+        assert f".harness/doc-drafts/docs/{name}" in response["reason"]
+        assert not (docs / name).exists()
+        relative = f".harness/doc-drafts/docs/{name}"
+        assert tool("write_file", {"Path": relative, "Content": "draft bytes"}) == {}
+        draft_dir.mkdir(parents=True, exist_ok=True)
+        (draft_dir / name).write_bytes(b"draft bytes")
+    assert tool("write_file", {"Path": ""})["decision"] == "deny"
+    assert existing.read_bytes() == b"new"
+
+    def prompt(text, step, *, source="USER", transcript_type="USER_INPUT", child=False, invocation=0, content=None, malformed=False):
+        event = make_antigravity_event("PreInvocation", root,
+            conversation_id="conv", root_conversation_id="parent" if child else "conv",
+            extra={"invocationNum": invocation, "lastUserInput": text})
+        record = json.dumps({"type": transcript_type, "source": source,
+            "content": text if content is None else content, "step_index": step}) + "\n"
+        Path(event["transcriptPath"]).write_text("{" if malformed else record, encoding="utf-8")
+        return run(event)
+
+    def stopped(response):
+        assert response["terminationBehavior"] == "terminate"
+        return response["injectSteps"][0]["errorMessage"]["userMessage"]
+
+    assert "discard.md" in stopped(prompt("/approve-doc-draft", 1))
+    assert (draft_dir / "discard.md").is_file()
+    assert "keep me.md" in stopped(prompt('/approve-doc-draft "docs/keep me.md"', 2))
+    assert (docs / "keep me.md").read_bytes() == b"draft bytes"
+    assert not (draft_dir / "keep me.md").exists()
+    (draft_dir / "keep me.md").write_bytes(b"different")
+    stopped(prompt('/approve-doc-draft "docs/keep me.md"', 2))
+    assert (draft_dir / "keep me.md").read_bytes() == b"different"
+    stopped(prompt('/approve-doc-draft "docs/keep me.md"', 3))
+    assert (docs / "keep me.md").read_bytes() == b"draft bytes"
+    assert (draft_dir / "keep me.md").read_bytes() == b"different"
+    assert prompt("Explain /reject-doc-draft docs/discard.md", 4).get("terminationBehavior") is None
+    assert prompt("/reject-doc-draft docs/discard.md", 5, child=True) == {}
+    assert prompt("/reject-doc-draft docs/discard.md", 5, invocation=1) == {}
+    stopped(prompt("/reject-doc-draft docs/discard.md", 5, source="MODEL"))
+    assert (draft_dir / "discard.md").exists()
+    assert prompt("Continue", 5, malformed=True) == {}
+    stopped(prompt("/reject-doc-draft docs/discard.md", 5, malformed=True))
+    assert (draft_dir / "discard.md").exists()
+    stopped(prompt("/reject-doc-draft docs/discard.md", 6, source="USER_EXPLICIT",
+        content="<USER_REQUEST>/reject-doc-draft docs/discard.md</USER_REQUEST><skill>expanded</skill>"))
+    assert not (draft_dir / "discard.md").exists()
+    assert not (docs / "discard.md").exists()
+    context = prompt("Continue", 7)["injectSteps"][0]["systemMessage"]["systemMessage"]
+    assert "discard.md" in context and "keep me.md" in context
+    assert main(["uninstall", "no-new-documents", *args]) == 0
+    capsys.readouterr()
+    settings = json.loads(hooks_path.read_text(encoding="utf-8"))
+    assert "harness-no-new-documents" not in settings
+    assert {"harness-mid-prompt-skills", "harness-command-guard", "personal-hook"} <= set(settings)
+    assert user_hooks[0][0].read_text(encoding="utf-8") == user_hooks[0][1]
+    assert not (hooks_path.parent / "hooks/no_new_documents_antigravity.py").exists()
