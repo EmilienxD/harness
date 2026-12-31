@@ -92,7 +92,12 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
     const codexHome = join(root,"codex");
     if (isCodex) {
       codex = await startFakeOpenAiServer({scenarioCatalogHash:catalog, transition:req=>codexRoute(ct,project,req)});
-      await mkdir(codexHome); await mkdir(state,{recursive:true});
+      await mkdir(codexHome);
+      // Keep sandbox setup off the host temp tree. On Windows the restricted
+      // token needs inherited access below the disposable writable root;
+      // Python 3.13 mkdir(0700) sets a separate ACL on each new directory.
+      await mkdir(join(root,"temp"));
+      if (win) await mkdir(join(state,"channels","receipts"),{recursive:true});
       await writeFile(join(codexHome,"config.toml"), [
         'model = "codex-e2e"', 'model_provider = "fixture"', 'sandbox_mode = "workspace-write"',
         'approval_policy = "never"', ...(win ? ['windows.sandbox = "unelevated"'] : []),
@@ -108,6 +113,7 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
       ct.set(name,turn);
       if (codex) {
         const env = {...clean, HOME:home,USERPROFILE:home,APPDATA:config,LOCALAPPDATA:config,CODEX_HOME:codexHome,
+          TEMP:join(root,"temp"), TMP:join(root,"temp"), TMPDIR:join(root,"temp"),
           HARNESS_STATE_DIR:state,PAIR_KEY:codex.authToken,NO_PROXY:"127.0.0.1,localhost",
           HTTPS_PROXY:"http://127.0.0.1:1",HTTP_PROXY:"http://127.0.0.1:1",ALL_PROXY:"http://127.0.0.1:1"};
         const prompt = (instruction === "/subagents-toolkit" ? "$subagents-toolkit" : instruction) + " [PAIR:"+name+"]";

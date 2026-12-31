@@ -92,6 +92,7 @@ export function codexRoute(turns: Map<string, Turn>, project: string, request: O
         : /process (?:still )?running|session_id[\s"\\]*:[\s"\\]*\d/u.test(out) ? "helper did not settle within the shell yield"
         : out.includes("staged persistent runtime is unavailable") ? "installed runtime unavailable"
         : out.includes("unable to use this local receipt or installation") ? "helper reported local path or permission failure"
+        : out.includes("access local channel storage") ? "channel input/output or storage failure"
         : out.includes("exit code") || out.includes("exit_code") ? "shell returned without a successful helper result"
         : "no successful helper result";
       throw new OpenAiProtocolError("$.input", "Codex native shell: " + reason);
