@@ -26,7 +26,7 @@ Looking for Pi UI or terminal extensions? See [Extensions](extensions.md).
 | Package | Type | Platforms | Purpose |
 | --- | --- | --- | --- |
 | [`agent-launcher`](productivity/agent-launcher.md) | CLI + Skill | Claude Code, ChatGPT, Antigravity | Project-configurable launcher (`cch`, `cxh`, `agh`) for Claude Code, Codex, and Antigravity |
-| [`chrome-devtools`](productivity/chrome-devtools.md) | CLI + Skill (External, Google) | Claude Code, ChatGPT, Pi | Upstream Chrome DevTools browser automation CLI and skill |
+| [`chrome-devtools`](productivity/chrome-devtools.md) | CLI + Skill (External, Google) | Claude Code, ChatGPT, Pi, Antigravity | Upstream Chrome DevTools browser automation CLI and skill |
 | [`enable-desktop-notification`](productivity/enable-desktop-notification.md) | Hook + Skill | Claude Code, ChatGPT, Pi, Antigravity | Enables desktop notifications for final responses in the current session without a model call |
 | [`mid-prompt-skills`](productivity/mid-prompt-skills.md) | Hook | Claude Code, ChatGPT, Pi, Antigravity | Loads explicitly named skills after other prompt text |
 | [`subagents`](productivity/subagents.md) | Package (3 skills + CLI) | Claude Code, ChatGPT, Pi, Antigravity | Pairs local agent conversations and supervises explicit cross-provider background workers |

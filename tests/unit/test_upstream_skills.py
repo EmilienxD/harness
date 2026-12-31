@@ -39,7 +39,7 @@ def upstream(tmp_path, monkeypatch):
     return state
 
 
-@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI))
+@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY))
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_upstream_bridge_lifecycle(platform, scope, tmp_path, monkeypatch, upstream):
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
@@ -55,7 +55,7 @@ def test_upstream_bridge_lifecycle(platform, scope, tmp_path, monkeypatch, upstr
     support = installed.parent / "references/example.bin"
     assert hashlib.sha256(support.read_bytes()).hexdigest() == hashlib.sha256(bytes(range(256))).hexdigest()
     receipt = installed_packages(target, store)["lavish"]
-    assert receipt["version"].startswith("1.2.0+")
+    assert receipt["version"].startswith(f"{available['lavish'].version}+")
     assert receipt["actions"] == []
     assert len(receipt["files"]) == 2
     assert installer.reconcile({"lavish"}) == []
