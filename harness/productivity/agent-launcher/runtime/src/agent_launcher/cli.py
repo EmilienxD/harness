@@ -6,7 +6,8 @@ import shutil
 import signal
 import subprocess
 import sys
-from contextlib import contextmanager
+import tomllib
+from contextlib import contextmanager, redirect_stdout
 from importlib.resources import files
 from pathlib import Path
 from types import ModuleType
@@ -63,7 +64,7 @@ def _load_module(path: Path) -> ModuleType:
         with _config_import_path(path.parent):
             spec.loader.exec_module(module)
     except Exception as exc:
-        raise ConfigurationError(f"{path}: configuration import failed: {exc}") from exc
+        raise ConfigurationError(f"{path}: configuration import failed ({type(exc).__name__})") from exc
     return module
 
 
@@ -102,12 +103,14 @@ def _load_configuration(
     if type(version) is not int or version != CONFIG_VERSION:
         raise ConfigurationError(f"{path}: CONFIG_VERSION must be {CONFIG_VERSION}")
     raw_commands = getattr(module, "COMMANDS", None)
-    if not isinstance(raw_commands, dict) or set(raw_commands) != set(ADAPTERS):
+    if not isinstance(raw_commands, dict) or not (
+        {"claude", "chatgpt"} <= set(raw_commands) <= set(ADAPTERS)
+    ):
         raise ConfigurationError(
-            f"{path}: COMMANDS must be a mapping with exactly claude and chatgpt"
+            f"{path}: COMMANDS must specify claude and chatgpt; antigravity is optional"
         )
     commands = {
-        provider: adapter.select_command(raw_commands, path)
+        provider: adapter.select_command({**COMMANDS, **raw_commands}, path)
         for provider, adapter in ADAPTERS.items()
     }
     configure = getattr(module, "configure", None)
@@ -120,12 +123,31 @@ def _load_configuration(
     try:
         configuration = configure()
     except Exception as exc:
-        raise ConfigurationError(f"{path}: configure() failed: {exc}") from exc
+        raise ConfigurationError(f"{path}: configure() failed ({type(exc).__name__})") from exc
     if not isinstance(configuration, LaunchConfiguration):
         raise ConfigurationError(f"{path}: configure() must return LaunchConfiguration")
     claude = _validate_options("claude", configuration.claude, path)
     chatgpt = _validate_options("chatgpt", configuration.chatgpt, path)
-    return commands, LaunchConfiguration(claude=claude, chatgpt=chatgpt)
+    antigravity = configuration.antigravity
+    if antigravity is not None:
+        _validate_options("antigravity", antigravity, path)
+    return commands, LaunchConfiguration(claude, chatgpt, antigravity)
+
+
+def _options(provider: str, config: LaunchConfiguration, path: Path) -> LaunchOptions:
+    options = getattr(config, provider)
+    if provider != "antigravity" or options is not None:
+        return options
+    # Keep config.py compatible with the older pinned cch/cxh distribution.
+    # A custom configure().antigravity completely replaces the sidecar.
+    starter = path.parent / "antigravity/config.toml"
+    if not starter.is_file():
+        return LaunchOptions()
+    try:
+        settings = tomllib.loads(starter.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        raise ConfigurationError(f"{starter}: cannot read UTF-8 TOML ({type(exc).__name__})") from exc
+    return _validate_options(provider, LaunchOptions(settings=settings), starter)
 
 
 def _configured(
@@ -137,20 +159,20 @@ def _configured(
             f"agent-launcher is not enabled for {start or Path.cwd()}: "
             f"no {CONFIG_RELATIVE_PATH.as_posix()} found in this project. "
             "Install agent-launcher with project scope or run "
-            "cch --hns-init / cxh --hns-init at the project root."
+            "cch --hns-init / cxh --hns-init / agh --hns-init at the project root."
         )
     commands, configuration = _load_configuration(path)
     return path, commands, configuration
 
 
 def render(start: Path | None = None, *, provider: str = "claude") -> str:
-    _path, _commands, configuration = _configured(start)
-    return _adapter(provider).render(getattr(configuration, provider))
+    path, _commands, configuration = _configured(start)
+    return _adapter(provider).render(_options(provider, configuration, path))
 
 
 def render_settings(start: Path | None = None, *, provider: str = "claude") -> str:
     path, _commands, configuration = _configured(start)
-    return _adapter(provider).render_settings(getattr(configuration, provider), path)
+    return _adapter(provider).render_settings(_options(provider, configuration, path), path)
 
 
 def initialize(project: Path) -> int:
@@ -162,6 +184,7 @@ def initialize(project: Path) -> int:
         Path("system-prompt.md"),
         Path("claude/settings.json"),
         Path("chatgpt/config.toml"),
+        Path("antigravity/config.toml"),
         Path("extensions/__init__.py"),
     ):
         target = destination / relative
@@ -175,7 +198,11 @@ def initialize(project: Path) -> int:
 
 def _run_child(argv: list[str]) -> int:
     executable = shutil.which(argv[0]) or argv[0]
-    child = subprocess.Popen([executable, *argv[1:]])
+    try:
+        child = subprocess.Popen([executable, *argv[1:]])
+    except FileNotFoundError:
+        print("agent-launcher: native executable not found; check PATH and COMMANDS", file=sys.stderr)
+        return 127
     previous: dict[signal.Signals, object] = {}
 
     def forward(signum, _frame):
@@ -201,8 +228,11 @@ def _run_child(argv: list[str]) -> int:
 
 def _launch(arguments: list[str], provider: str) -> int:
     adapter = _adapter(provider)
-    path, commands, configuration = _configured()
-    options = getattr(configuration, provider)
+    # Trusted Python configuration may print; never mix it with the child's
+    # stdout (in particular the ACP JSON-RPC stream).
+    with redirect_stdout(sys.stderr):
+        path, commands, configuration = _configured()
+        options = _options(provider, configuration, path)
     with adapter.native_arguments(commands[provider], options, arguments, path) as argv:
         return _run_child(argv)
 
@@ -245,13 +275,18 @@ def chatgpt_entrypoint() -> None:
     _entrypoint("chatgpt", "cxh")
 
 
+def antigravity_entrypoint() -> None:
+    _entrypoint("antigravity", "agh")
+
+
 if __name__ == "__main__":
     name = Path(sys.argv[0]).stem.lower()
-    chatgpt_entrypoint() if name == "cxh" else claude_entrypoint()
+    {"cxh": chatgpt_entrypoint, "agh": antigravity_entrypoint}.get(name, claude_entrypoint)()
 
 
 __all__ = [
     "ConfigurationError",
+    "antigravity_entrypoint",
     "chatgpt_entrypoint",
     "claude_entrypoint",
     "initialize",

@@ -159,8 +159,16 @@ def _prepare_local_extension(action: HostAction) -> PreparedAction:
         raise HostActionError(f"could not build local extension at {source}: {exc}") from exc
 
 
+def _verify_wheel(action: HostAction) -> None:
+    if action.type == "uv-tool" and "sha256" in action.data:
+        source = Path(_required_string(action, "source"))
+        if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != action.data["sha256"]:
+            raise HostActionError("local runtime wheel missing or SHA-256 mismatch")
+
+
 def prepare(action: HostAction) -> PreparedAction:
     if action.type == "uv-tool":
+        _verify_wheel(action)
         _required_string(action, "source")
         _required_string(action, "package")
         return PreparedAction(action)
@@ -207,6 +215,7 @@ def prepare(action: HostAction) -> PreparedAction:
 
 def apply(prepared: PreparedAction) -> None:
     action = prepared.action
+    _verify_wheel(action)
     if action.type == "uv-tool":
         uv = shutil.which("uv")
         if not uv:
@@ -314,6 +323,23 @@ def is_current(action: HostAction) -> bool:
             if not isinstance(direct, dict):
                 return False
             source = _required_string(action, "source")
+            if "sha256" in action.data:
+                _verify_wheel(action)
+                if direct.get("url") != Path(source).resolve().as_uri():
+                    return False
+                # uv does not record an archive hash for local wheels. Verify the
+                # actual pure-Python payload rather than treating a path as a version.
+                site = Path(distribution.locate_file("")).resolve()
+                with zipfile.ZipFile(source) as wheel:
+                    for member in wheel.infolist():
+                        if member.is_dir() or member.filename.endswith(".dist-info/RECORD"):
+                            continue
+                        installed = (site / member.filename).resolve()
+                        if not installed.is_relative_to(site) or not installed.is_file():
+                            return False
+                        if installed.read_bytes() != wheel.read(member):
+                            return False
+                return True
             if Path(source).is_dir():
                 project = tomllib.loads((Path(source) / "pyproject.toml").read_text(encoding="utf-8"))["project"]
                 return direct.get("url") == Path(source).resolve().as_uri() and distribution.version == project["version"]

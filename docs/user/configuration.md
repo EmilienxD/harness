@@ -28,7 +28,7 @@ Each provider uses its native skill and configuration roots:
 | Pi (`pi`) | `.pi/skills/` | `~/.pi/agent/skills/` (or `$PI_CODING_AGENT_DIR/skills/`) | `.pi/settings.json`, `~/.pi/agent/settings.json` |
 | Antigravity (`antigravity`) | `.agents/skills/` | `~/.gemini/config/skills/` | `.agents/hooks.json`, `~/.gemini/config/hooks.json` |
 
-At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness tracks receipt ownership per provider: installing both providers shares the skill files without writing Codex-only `agents/openai.yaml` metadata for Antigravity, refuses to downgrade a shared file from a newer installed version, preserves user-modified starters and files, and removes a shared file only when its last owning provider is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
+At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness tracks receipt ownership per provider: installing both providers shares the skill files without writing Codex-only `agents/openai.yaml` metadata for Antigravity, refuses to downgrade a shared file from a newer installed version, preserves user-modified starters and files, and removes a shared file only when its last owning provider is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`, and the [mid-prompt skills preview](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
 
 ## Hosted Grill board
 
@@ -38,7 +38,21 @@ Private project settings (`.harness/config.local.json`) take priority over share
 
 ## Agent launches
 
-[Subagents](tools/productivity/subagents.md) lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
+[Agent launcher](tools/productivity/agent-launcher.md) shares one user-installed
+runtime across its provider and project receipts. Project installations lay down
+editable starters in `.harness/agent-launcher/`; user installations require a
+separate `--hns-init` per project. Antigravity's `agh` uses the same pinned runtime.
+It installs no Antigravity skill or native preferences.
+
+The ordinary [Subagents](tools/productivity/subagents.md) catalogue lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
+
+The [installed Subagents candidate](tools/productivity/subagents.md#installed-candidate-discussion-or-background-worker)
+uses invitations for interactive discussions and a receipt-bound persistent runtime
+for explicitly requested workers. Its isolated local catalogue binds the built wheel
+by SHA-256, not the old Git pin. Project and user installations use the roots above;
+the preview's Pi skills are declared in its native npm package. The Antigravity layout
+is available to inspect, but authenticated pairing and work are not certified.
+Do not point a preview at shared uv tools, installer receipts, personal homes or live projects.
 
 [Aboard](tools/extensions/aboard.md) has separate VS Code settings for its panel and Auto Run.
 

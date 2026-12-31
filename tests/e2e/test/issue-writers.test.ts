@@ -1,19 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { runIssueWritersJourney } from "../tools/issue-writers/run.js";
+import { runPiIssueWriters } from "../tools/pi-issues/run.js";
+import { previewInClaude, runIssueWritersJourney } from "../tools/issue-writers/run.js";
 
 for (const platform of ["claude", "chatgpt"] as const) {
-  const cliName = platform === "claude" ? "Claude Code" : "Codex";
-  test(`issue-writers portable batch drafts, dry-runs offline, and publishes verified native graph across fresh ${cliName} conversations`, async () => {
+  const direction = platform === "claude" ? "Claude Code to Codex" : "Codex to Claude Code";
+  test(`issue-writers portable batch drafts, dry-runs offline, and publishes verified native graph across providers: ${direction}`, async (t) => {
     const result = await runIssueWritersJourney(platform);
     assert.deepEqual(result.checkpoints, [
-      "draft-start", "draft-write-spec", "draft-write-child", "draft-complete",
+      "draft-start", "draft-check-storage", "draft-write-spec", "draft-write-child", "draft-complete",
       "publish-list", "publish-dry", "publish-live", "publish-complete",
     ]);
     assert.equal(result.hooksInstalled, false);
     assert.equal(result.gitignoreUntouched, true);
-    assert.equal(result.gitExcludeConfigured, true);
+    if (result.restrictedGitMetadata) {
+      assert.equal(platform, "chatgpt"); assert.equal(process.platform, "win32");
+      assert.equal(result.gitExcludeConfigured, false);
+      t.diagnostic("Workspace-write protected Git metadata; Git verified the drafts-only fallback.");
+    } else assert.equal(result.gitExcludeConfigured, true);
     assert.equal(result.dryRunMadeGhCalls, false);
     assert.equal(result.batchExistsAfterPublish, false);
     assert.equal(result.foreignBatchPreserved, true);
@@ -35,3 +40,7 @@ for (const platform of ["claude", "chatgpt"] as const) {
     assert.equal(result.unexpectedRequests, 0);
   });
 }
+
+test("Pi to Claude Code: fresh native read-only preview, then Pi reviews changes before publishing", async () => {
+  await runPiIssueWriters("project", previewInClaude);
+});

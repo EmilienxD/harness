@@ -224,12 +224,12 @@ def test_init_preserves_existing_starter(tmp_path):
     existing = tmp_path / ".harness" / "agent-launcher" / "system-prompt.md"
     existing.parent.mkdir(parents=True)
     existing.write_text("mine", encoding="utf-8")
-    assert initialize(tmp_path) == 4
+    assert initialize(tmp_path) == 5
     assert existing.read_text(encoding="utf-8") == "mine"
 
 
 def test_init_creates_inert_launcher_only_settings_starters(tmp_path):
-    assert initialize(tmp_path) == 5
+    assert initialize(tmp_path) == 6
     root = tmp_path / ".harness" / "agent-launcher"
     assert json.loads((root / "claude" / "settings.json").read_text(encoding="utf-8")) == {}
     assert tomllib.loads((root / "chatgpt" / "config.toml").read_text(encoding="utf-8")) == {}

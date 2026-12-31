@@ -226,32 +226,38 @@ export async function runPiIssueReaders(scope: "project" | "user", mode: "json" 
   } finally { await fixture.close(); }
 }
 
-export async function runPiIssueWriters(scope: "project" | "user") {
+export async function runPiIssueWriters(scope: "project" | "user",
+  previewElsewhere?: (root: string, workspace: Parameters<typeof runFixtureInstaller>[0], batchId: string) => Promise<void>) {
   const shell = process.platform === "win32" ? "powershell" : "bash";
   const python = await pythonCommand();
   const specMarker = "[E2E:pi-issue-writers:to-spec]";
   const draftMarker = "[E2E:pi-issue-writers:draft]";
   const publishMarker = "[E2E:pi-issue-writers:publish]";
+  const reviewMarker = "[E2E:pi-issue-writers:review]";
+  const refusalMarker = "[E2E:pi-issue-writers:keep-in-chat]";
+  const blockedId = "blocked-aabbccdd";
+  const firstPreview = "Dry run first.";
+  const secondPreview = "Preview the edited batch.";
+  const approval = "Yes, let's proceed.";
 
   const specContent = "# Pi Portable Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nPi portable batch spec.\n";
   const childContent = "# Pi Portable Child\n\n> [AI]-basic-difficulty, [AI]-afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement 01-spec.md.\n\n## Blocked by\n\n- 01-spec.md\n";
 
   let draftCmd = "";
   let publishCmd = "";
+  let referencePath = "";
+  let storageCmd = "";
   let ghStatePath = "";
   let createdBatchId = "";
   let createdBatchRelPath = "";
-  let dryDigest = "";
+
 
   const fixture = await createPiFixture({
-    scenarioCatalogHash: createHash("sha256").update("pi-issue-writers:v3").digest("hex"),
+    scenarioCatalogHash: createHash("sha256").update("pi-issue-writers:v4").digest("hex"),
     transition: (request) => {
       const userText = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
       if (userText.includes("Draft file path:")) {
         throw new Error("Pi issue-writers received unexpected legacy pre-inference draft path injection");
-      }
-      if (userText.includes(specMarker)) {
-        return createPiToolScenario({ name: "pi-to-spec-chat", marker: specMarker, steps: [] }).transition(request);
       }
       const outputs = request.input.filter((item) => item.type === "function_call_output");
       const callStep = (id: string, checkpoint: string, tool: string, input: Record<string, unknown>) => ({
@@ -278,6 +284,18 @@ export async function runPiIssueWriters(scope: "project" | "user") {
         },
       });
 
+      if (userText.includes(refusalMarker)) {
+        const denied = outputs.find(item => item.call_id === "call_pi_iw_refuse");
+        if (!denied) return callStep("call_pi_iw_refuse", "check-unprotected-drafts", shell, {
+          command: `cd refusal-checkout; ${storageCmd} ${blockedId} 01-private.md`,
+        });
+        assert.equal(parseJsonBlock(text(denied)).ok, false);
+        return done("private_chat_only", "Draft for review here in chat: keep the existing custom ignore rules. No Markdown file was saved.");
+      }
+      if (userText.includes(specMarker)) {
+        assert.equal(outputs.length, 0);
+        return done("chat_spec", "Problem: the developer needs portable drafts. Solution: keep editable Markdown in the target checkout.");
+      }
       if (userText.includes(draftMarker)) {
         const startOut = outputs.find((item) => item.call_id === "call_pi_iw_start");
         if (!startOut) {
@@ -289,6 +307,11 @@ export async function runPiIssueWriters(scope: "project" | "user") {
         createdBatchRelPath = String(started.path);
         assert.ok(containsPath(fixture.workspace.projectRoot, join(fixture.workspace.projectRoot, createdBatchRelPath)));
 
+        const guarded = outputs.find(item => item.call_id === "call_pi_iw_storage");
+        if (!guarded) return callStep("call_pi_iw_storage", "check-storage", shell, {
+          command: `${storageCmd} "${createdBatchId}" 01-spec.md 02-child.md`,
+        });
+        assert.equal(parseJsonBlock(text(guarded)).ok, true);
         if (!outputs.some((item) => item.call_id === "call_pi_iw_spec")) {
           return callStep("call_pi_iw_spec", "write-spec", "write", { path: `${createdBatchRelPath}/01-spec.md`, content: specContent });
         }
@@ -298,27 +321,53 @@ export async function runPiIssueWriters(scope: "project" | "user") {
         return done("pi_iw_draft_done", "Drafted portable batch.");
       }
 
-      if (userText.includes(publishMarker)) {
-        const listOut = outputs.find((item) => item.call_id === "call_pi_iw_list");
+      if (userText.includes(publishMarker) || userText.includes(reviewMarker)) {
+        const lastTurn = text(request.input.filter(item => item.role === "user").at(-1)?.content).trim();
+        const result = (id: string) => outputs.find(item => item.call_id === id);
+        if (!result("call_pi_iw_read_ref")) {
+          return callStep("call_pi_iw_read_ref", "read-publishing-reference", "read", { path: referencePath });
+        }
+        const listOut = result("call_pi_iw_list");
         if (!listOut) {
           return callStep("call_pi_iw_list", "list", shell, { command: `${publishCmd} list --json` });
         }
         const listed = parseJsonBlock(text(listOut)) as { batches: { id: string }[] };
         assert.ok(listed.batches.some((entry) => entry.id === createdBatchId));
-
-        const dryOut = outputs.find((item) => item.call_id === "call_pi_iw_dry");
-        if (!dryOut) {
-          return callStep("call_pi_iw_dry", "dry-run", shell, { command: `${publishCmd} publish --batch "${createdBatchId}" --dry --json` });
+        let digestFlag = "";
+        if (userText.includes(reviewMarker)) {
+          if (lastTurn.includes(reviewMarker)) return done("options", "Publish or preview this batch?");
+          if (lastTurn.endsWith("Yes.")) return done("clarify", "Which would you like: publication on GitHub or an offline preview?");
+          // Choose a reviewed digest from this conversation's tool history, never from fixture memory.
+          const revised = userText.includes(secondPreview);
+          const dryId = revised ? "call_pi_iw_revised" : "call_pi_iw_dry";
+          const dryOut = result(dryId);
+          if (lastTurn.endsWith(firstPreview) || lastTurn.endsWith(secondPreview)) {
+            if (!dryOut) return callStep(dryId, "dry-run", shell, { command: `${publishCmd} publish --batch "${createdBatchId}" --dry --json` });
+            const dry = parseJsonBlock(text(dryOut));
+            assert.equal(dry.ok, true);
+            assert.equal(dry.dry, true);
+            assert.match(String(dry.batch_digest), /^[a-f0-9]{64}$/);
+            if (revised) assert.notEqual(dry.batch_digest, parseJsonBlock(text(result("call_pi_iw_dry"))).batch_digest);
+            return done(revised ? "ask_revised" : "ask_reviewed", `Publish batch ${createdBatchId} to fixture/issues as previewed?`);
+          }
+          if (!dryOut || !lastTurn.endsWith(approval)) throw new Error("Unexpected continuation history");
+          const reviewed = parseJsonBlock(text(dryOut));
+          digestFlag = ` --digest "${reviewed.batch_digest}"`;
+          if (!revised) {
+            const stale = result("call_pi_iw_stale");
+            if (!stale) return callStep("call_pi_iw_stale", "reject-stale-preview", shell, {
+              command: `${publishCmd} publish --batch "${createdBatchId}"${digestFlag} --json`,
+            });
+            const rejected = parseJsonBlock(text(stale));
+            assert.equal(rejected.ok, false);
+            assert.match(String(rejected.error), /changed since preview/);
+            return done("stale", "Nothing published. The draft changed; preview the edits before approving again.");
+          }
         }
-        const dry = parseJsonBlock(text(dryOut));
-        assert.equal(dry.ok, true);
-        assert.equal(dry.dry, true);
-        dryDigest = String(dry.batch_digest);
-
-        const pubOut = outputs.find((item) => item.call_id === "call_pi_iw_pub");
+        const pubOut = result("call_pi_iw_pub");
         if (!pubOut) {
           assert.equal((JSON.parse(readFileSync(ghStatePath, "utf8")) as { calls: unknown[] }).calls.length, 0);
-          return callStep("call_pi_iw_pub", "publish", shell, { command: `${publishCmd} publish --batch "${createdBatchId}" --digest "${dryDigest}" --json` });
+          return callStep("call_pi_iw_pub", "publish", shell, { command: `${publishCmd} publish --batch "${createdBatchId}"${digestFlag} --json` });
         }
         const pub = parseJsonBlock(text(pubOut)) as { ok: boolean; published: { number: number }[] };
         assert.equal(pub.ok, true);
@@ -346,10 +395,12 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     const toSpecSkill = join(platform, "skills", "to-spec", "SKILL.md");
     const draftSkill = join(platform, "skills", "draft-issues", "SKILL.md");
     const publishSkill = join(platform, "skills", "publish-issues", "SKILL.md");
-    for (const skillFile of [toSpecSkill, draftSkill, publishSkill]) {
+    await assert.rejects(access(publishSkill));
+    for (const skillFile of [toSpecSkill, draftSkill]) {
+      await access(join(skillFile, "..", "references", "publishing.md"));
       await access(skillFile);
       const scriptsDir = join(skillFile, "..", "scripts");
-      assert.deepEqual((await readdir(scriptsDir)).sort(), ["issue_drafts.py", "issues_core.py"]);
+      assert.deepEqual((await readdir(scriptsDir)).sort(), ["check_draft_storage.py", "issue_drafts.py", "issues_core.py"]);
     }
     await assert.rejects(access(join(platform, "skills", "draft-issue")));
     await assert.rejects(access(join(platform, "skills", "to-spec-draft-issue")));
@@ -358,7 +409,9 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     await assert.rejects(access(join(platform, "hooks")));
 
     draftCmd = bundledCommand(draftSkill, "issue_drafts.py", python, shell).shell;
-    publishCmd = bundledCommand(publishSkill, "issue_drafts.py", python, shell).shell;
+    publishCmd = draftCmd;
+    storageCmd = bundledCommand(draftSkill, "check_draft_storage.py", python, shell).shell;
+    referencePath = join(draftSkill, "..", "references", "publishing.md");
 
     const rpc = fixture.rpc();
     const discovered = await rpc.request("get_commands");
@@ -366,16 +419,19 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     for (const [name, expectedPath] of [
       ["skill:to-spec", toSpecSkill],
       ["skill:draft-issues", draftSkill],
-      ["skill:publish-issues", publishSkill],
     ] as const) {
       const cmd = commands.find((entry) => entry.name === name && entry.source === "skill");
       assert.ok(cmd?.sourceInfo?.path && resolve(cmd.sourceInfo.path) === resolve(expectedPath));
     }
-    assert.equal(commands.some((entry) => entry.name === "publish-issues"), false);
+    assert.equal(commands.some((entry) => ["publish-issues", "skill:publish-issues"].includes(entry.name)), false);
 
     // 1. Default conversational /skill:to-spec creates zero drafts.
+    const checkoutStatus = () => execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: project, env: fixture.workspace.env, windowsHide: true });
+    const beforeSpec = (await checkoutStatus()).stdout;
     const specRun = await fixture.runJson({ prompt: `/skill:to-spec fixture ${specMarker}` });
     assert.equal(specRun.status, "success");
+    assert.equal(specRun.toolExecutions.length, 0);
+    assert.equal((await checkoutStatus()).stdout, beforeSpec);
     assert.equal(existsSync(join(project, ".harness", "issue-drafts")), false);
 
     // 2. /skill:draft-issues starts a portable batch and writes spec + child.
@@ -392,15 +448,56 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     await writeFile(join(foreignDir, ".batch.json"), JSON.stringify({ version: 1, id: "foreign-aabbccdd", name: "foreign", repository: "fixture/issues", items: {} }));
     await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign\n\n> [AI]-afk\n\nKeep untouched.\n");
 
-    // 3. Fresh Pi session publishes via /skill:publish-issues (cross-conversation portability!).
-    const publishRun = await fixture.runJson({ prompt: `/skill:publish-issues publish ${createdBatchId} ${publishMarker}` });
-    assert.equal(publishRun.status, "success");
-    assert.equal(publishRun.toolExecutions.some((tool) => tool.isError), false);
+    // A fresh Pi session continues without new drafts; all GitHub effects go to the fixture.
+    const calls = () => (JSON.parse(readFileSync(gh.statePath, "utf8")) as { calls: unknown[] }).calls.length;
+    const batchDir = join(project, createdBatchRelPath);
+    const draftFile = join(batchDir, "01-spec.md");
+    const branches = await readdir(join(project, ".harness", "issue-drafts"));
+    assert.equal(calls(), 0);
+    if (previewElsewhere) {
+      await previewElsewhere(fixture.root, fixture.workspace, createdBatchId);
+      assert.equal(calls(), 0);
+      assert.deepEqual(await readdir(join(project, ".harness", "issue-drafts")), branches);
+    }
+    if (scope === "project") {
+      const review = fixture.rpc();
+      const offer = await review.prompt(`/skill:draft-issues Continue batch ${createdBatchId} for fixture/issues. ${reviewMarker}`);
+      assert.equal(offer.status, "success");
+      assert.deepEqual(offer.toolExecutions.map(tool => tool.name), ["read", shell]);
+      const ambiguous = await review.prompt("Yes.");
+      assert.equal(ambiguous.status, "success");
+      assert.equal(ambiguous.toolExecutions.length, 0);
+      assert.equal(calls(), 0);
+      const original = await readFile(draftFile, "utf8");
+      const preview = await review.prompt(firstPreview);
+      assert.equal(preview.status, "success");
+      assert.equal(preview.toolExecutions.length, 1);
+      assert.equal(calls(), 0);
+      assert.equal(await readFile(draftFile, "utf8"), original);
+      // A real developer edit between turns invalidates the first approval.
+      await writeFile(draftFile, original + "\nEdited after preview.\n");
+      const stale = await review.prompt(approval);
+      assert.equal(stale.status, "success");
+      assert.equal(stale.toolExecutions.length, 1);
+      assert.equal(calls(), 0);
+      assert.deepEqual(await readdir(join(project, ".harness", "issue-drafts")), branches);
+      assert.equal((await review.prompt(secondPreview)).status, "success");
+      assert.equal(calls(), 0);
+      const live = await review.prompt(approval);
+      assert.equal(live.status, "success");
+      assert.equal(live.toolExecutions.length, 1);
+    } else {
+      const live = await fixture.runJson({ prompt: `/skill:draft-issues Publish batch ${createdBatchId} to fixture/issues. ${publishMarker}` });
+      assert.equal(live.status, "success");
+      assert.deepEqual(live.toolExecutions.map(tool => tool.name), ["read", shell, shell]);
+      assert.equal(live.toolExecutions.some(tool => tool.isError), false);
+    }
 
     const published = await readPublishedIssues(gh.statePath);
     assert.equal(published.length, 2);
     assert.equal(published[0]!.number, 101);
     assert.deepEqual(published[0]!.labels, ["[AI]-spec"]);
+    assert.equal(published[0]!.body.includes("Edited after preview."), scope === "project");
     assert.equal(published[1]!.number, 102);
     assert.deepEqual(published[1]!.labels, ["[AI]-basic-difficulty", "[AI]-afk"]);
     assert.equal(published[1]!.parent, 101);
@@ -409,6 +506,24 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     assert.equal(published[1]!.body.includes("## Parent"), false);
     assert.equal(existsSync(join(project, createdBatchRelPath)), false);
     assert.equal(existsSync(join(foreignDir, "01-foreign.md")), true);
+
+    if (scope === "project") {
+      // An independently initialized checkout with existing local rules that do not ignore the planned Markdown.
+      const nested = join(project, "refusal-checkout");
+      const drafts = join(nested, ".harness", "issue-drafts");
+      const dir = join(drafts, blockedId);
+      await mkdir(dir, { recursive: true });
+      await execFileAsync("git", ["init", "-b", "main"], { cwd: nested, env: fixture.workspace.env, windowsHide: true });
+      await writeFile(join(dir, ".batch.json"), JSON.stringify({ version: 1, id: blockedId, name: "blocked", repository: "fixture/issues", items: {} }));
+      await writeFile(join(drafts, ".gitignore"), "personal-rule.log\n");
+      const callsBefore = calls();
+      const refused = await fixture.runJson({ prompt: `/skill:draft-issues Save an issue in batch ${blockedId} in refusal-checkout. ${refusalMarker}` });
+      assert.equal(refused.status, "success");
+      assert.deepEqual(refused.toolExecutions.map(tool => tool.name), [shell]);
+      assert.deepEqual(await readdir(dir), [".batch.json"]); // no private Markdown written
+      assert.equal(await readFile(join(drafts, ".gitignore"), "utf8"), "personal-rule.log\n");
+      assert.equal(calls(), callsBefore);
+    }
 
     // 4. Uninstall issue-writers cleanly while preserving standalone issue-readers.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-writers"], { scope });
@@ -422,6 +537,7 @@ export async function runPiIssueWriters(scope: "project" | "user") {
     await assert.rejects(access(join(platform, "skills", "review-this", "SKILL.md")));
     assert.equal(await readFile(settingsPath, "utf8"), settingsBeforeInstall);
     assert.equal(fixture.assertions().unexpectedRequests, 0);
+    assert.equal(fixture.assertions().inferenceRequests, scope === "project" ? 20 : 10);
     return { version: fixture.version, scope, inferenceRequests: fixture.assertions().inferenceRequests };
   } finally { await fixture.close(); }
 }

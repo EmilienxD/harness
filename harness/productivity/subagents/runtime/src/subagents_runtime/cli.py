@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sys
 
-from subagents_runtime import __version__
+from subagents_runtime import __version__, channel_cli, legacy, worker_cli
 from subagents_runtime.delegation import arm_reply, process_inbox
 from subagents_runtime.sessions import SessionError, launch, launch_delegated, resume
 from subagents_runtime.progress import choose_current_session, watch
@@ -111,8 +111,9 @@ def cmd_inbox_cleanup(args: argparse.Namespace) -> int:
     return 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser(*, channel_mode=False) -> argparse.ArgumentParser:
+    parser_type = channel_cli.SafeParser if channel_mode else argparse.ArgumentParser
+    parser = parser_type(
         prog="harness",
         description="Launch and continue persistent subagent conversations.",
     )
@@ -120,6 +121,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--version", action="version", version=f"harness subagents {__version__}"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    legacy.register(commands)
+    channel_cli.register(commands)
+    worker_cli.register(commands)
     run_parser = commands.add_parser(
         "run", help="open an independent visible agent session"
     )
@@ -180,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    args = build_parser(channel_mode=argv[:1] in (["channel"], ["worker"])).parse_args(argv)
     try:
         return args.func(args)
     except (SessionError, ValueError) as exc:

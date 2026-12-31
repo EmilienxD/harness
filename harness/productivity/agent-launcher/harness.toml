@@ -1,6 +1,6 @@
 name = "agent-launcher"
-version = "1.1.11"
-description = "Project-configurable launcher for Claude Code and Codex"
+version = "1.2.1"
+description = "Project-configurable launcher for Claude Code, Codex and Antigravity"
 
 [platforms.claude]
 status = "supported"
@@ -8,9 +8,12 @@ status = "supported"
 [platforms.chatgpt]
 status = "supported"
 
+[platforms.antigravity]
+status = "supported"
+
 [platforms.pi]
 status = "unsupported"
-reason = "Not required for Pi; this package provides Claude Code and Codex launchers."
+reason = "Not required for Pi; this package provides Claude Code, Codex and Antigravity launchers."
 
 [[files]]
 src = "claude/SKILL.md"
@@ -28,4 +31,4 @@ starter = true
 [[actions]]
 type = "uv-tool"
 package = "harness-agent-launcher"
-source = "git+https://github.com/EmilienxD/harness@21a856ef7335dc089a70701dbd2540375fc955f2#subdirectory=harness/productivity/agent-launcher/runtime"
+source = "git+https://github.com/EmilienxD/harness@a3b99f800d608e0ab99bcc279e53be28f1af756b#subdirectory=harness/productivity/agent-launcher/runtime"

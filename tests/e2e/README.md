@@ -5,6 +5,15 @@ native tools, project resources, extensions/hooks, filesystem, and session lifec
 Tool implementers use this environment to verify observable behavior, without paid inference or
 prompt-text assertions. Read the repository's `harness-e2e` skill before changing this boundary.
 
+## Agent launcher
+
+`npm run e2e:agent-launcher` needs the installed Claude Code, Codex and Antigravity
+CLIs plus a synced root Python environment. Run `npm run e2e:agent-launcher:antigravity`
+for just the local-preview install, shared ownership and ACP journey. It installs
+the tool into a temporary uv tool directory and calls the installed `agh` from a
+nested project. The real ACP check sends only `initialize`, never a prompt or
+authentication request. Process and cancellation checks use a synthetic child.
+
 ## Run Pi checks
 
 Prerequisites: Node.js >=22.19.0, npm, uv, a synced root Python environment (`uv sync`), and stable Pi >=1.2.0 and <2.0.0 on `PATH`.
@@ -407,6 +416,26 @@ Run `npm run e2e:pi-web-toolkit` for the executable journeys. Chrome, Edge or Ch
 required. These Windows headless checks cover native integration; public engine availability,
 POSIX and interactive Pi rendering remain separate acceptance boundaries.
 
+## Subagents: installed wheel and migration gate
+
+From the checkout run `uv run python scripts/rehearse_subagents_upgrade.py`. This
+uses an actual 0.7.7 installer from the last pre-channel revision, downloads its immutable
+runtime, and builds the candidate installer and runtime. It needs Git, uv, npm, Pi,
+and Codex on PATH. It creates private temporary state and never submits a provider
+turn. Use the same checkout for `uv run pytest` and both `npm run check` commands
+(this directory and `apps/docs`).
+
+From this directory run `npm run test:staged-pairing` and `npm run test:headless-workers`.
+The pairing test also exercises a **real catalogue installation** in distinct Claude and
+Pi projects, with both project- and user-scope installations. It checks native discovery, private/restarted turns, actual selected bytes,
+six retained messages and request counts (Claude 9, Pi 15, no unexpected requests).
+For the worker test, set `HARNESS_CHANNEL_TEST_BINARY` to an absolute, privately installed
+candidate wheel's persistent CLI to verify that artifact instead of installing checkout
+source. The [tool guide](../../docs/user/tools/productivity/subagents.md#installed-acceptance-on-windows-verified-boundaries)
+records the support and release gates. Run `npm run e2e:codex-pairing-gate` explicitly to
+attempt the real Codex-parent/Pi-child gate. It fails on refusal, without weakening
+permissions, and is not included in the certified matrix.
+
 ## Pi persistent subagents
 
 Checkout-runtime regressions publish BOM-prefixed requests through native shell tools in JSON auto
@@ -498,7 +527,9 @@ user RPC and lifecycle journeys. Shell mutations and competing tool replacements
 
 ## Pi issue workflows
 
-`test:pi-issues` installs `issue-readers` and `issue-writers` as standalone native skills (each with its bundled Python CLI, no hooks, no Pi extension, and no `pi-issue-workflows` dependency) at project and user scope. Real Pi JSON/RPC sessions verify native `/skill:address-this`, `/skill:review-this`, `/skill:to-spec`, `/skill:draft-issues`, and `/skill:publish-issues` discovery (with no extension command aliases and no pre-inference prompt injection), explicit agent execution of `scripts/issue_context.py` and `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`), no-write conversational `/skill:to-spec`, portable `.harness/issue-drafts/<batch>/` directories ignored via `.git/info/exclude`, verified native GitHub sub-issue and blocking dependency links, cross-conversation continuation, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and independent receipt-driven removal. A local fake `gh` records read, create, comment, parent, and blocker API calls; no GitHub credentials or external tracker mutations are involved. Python unit tests additionally exercise concurrent batches, cross-provider continuation, age beyond a week, legacy `2.3.14` flat-draft & `.publishing` migration/recovery, offline dry-run validation, Final Label Policy (opt-outs, custom labels, no `chrome` alias, malformed metadata), spec + three sequential children graph verification, injected timeouts after create/comment/parent/blocker links, concurrent publish/edit protection, `2.3.14 -> 3.0.0` upgrades with receipt-based removal of archived `pi-issue-workflows`, and clean uninstall across Claude Code, ChatGPT, and Pi.
+`test:pi-issues` installs `issue-readers` and `issue-writers` as standalone native skills (each with its bundled Python CLI, no hooks, no Pi extension, and no `pi-issue-workflows` dependency) at project and user scope. Real Pi JSON/RPC sessions verify native `/skill:address-this`, `/skill:review-this`, `/skill:to-spec` and `/skill:draft-issues` discovery (with no extension command aliases and no pre-inference prompt injection), explicit agent execution of `scripts/issue_context.py` and `scripts/issue_drafts.py` (`start`, `list`, `publish --dry`, `publish`), no-write conversational `/skill:to-spec`, portable `.harness/issue-drafts/<batch>/` directories ignored via `.git/info/exclude`, verified native GitHub sub-issue and blocking dependency links, cross-conversation continuation, dirty-worktree reporting vs `--strict` rejection, GitHub error handling, and independent receipt-driven removal. A local fake `gh` records read, create, comment, parent, and blocker API calls; no GitHub credentials or external tracker mutations are involved. Python unit tests additionally exercise concurrent batches, cross-provider continuation, age beyond a week, legacy `2.3.14` flat-draft & `.publishing` migration/recovery, offline dry-run validation, Final Label Policy (opt-outs, custom labels, no `chrome` alias, malformed metadata), spec + three sequential children graph verification, injected timeouts after create/comment/parent/blocker links, concurrent publish/edit protection, upgrades from `2.3.14` and the archived `3.1.0` package with receipt-based removal of archived `pi-issue-workflows`, and clean uninstall across Claude Code, ChatGPT, and Pi.
+
+The project-scope writer journey checks offline and GitHub-fixture effects between separate turns: an ambiguous yes, a preview, a stale digest after an edit, and approval of the refreshed preview. User scope exercises direct publication. `npm run e2e:issue-writers` runs both Claude Code to Codex and Codex to Claude Code continuations in one disposable checkout per direction with Codex in its native workspace-write sandbox. On a fresh Windows Codex checkout the helper can report that it could not update protected Git metadata: before any Markdown write the installed storage checker verifies Git exclusion, adding only an untracked rule in the drafts root if needed. The journey checks the actual exclude state and calls `git check-ignore` independently without loosening permissions. The Issue Writers test also hands a Pi-authored batch to a fresh Claude session allowed only the exact list and preview commands, then checks the unchanged batch and zero GitHub calls before returning to Pi. These scripted inference fixtures verify integration and effects, not a live model's judgment of consent.
 
 `npm run e2e:pi-issues:live` additionally exercises the exact private
 `EmilienxD/harness-e2e` repository with the real authenticated `gh` CLI, while retaining

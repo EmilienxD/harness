@@ -1,0 +1,11 @@
+{
+  "harness-mid-prompt-skills": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "${PYTHON} ${HOOKS_DIR}/mid_prompt_skills_antigravity.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

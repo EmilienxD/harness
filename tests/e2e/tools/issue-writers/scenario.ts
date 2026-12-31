@@ -6,10 +6,11 @@ import { E2eProtocolError, isRecord, type AnthropicMessagesRequest, type Anthrop
 import { OpenAiProtocolError, type OpenAiResponseOutput, type OpenAiResponsesRequest, type OpenAiScenarioResponse } from "../../core/openai-server.js";
 
 export const DRAFT_MARKER = "[E2E:issue-writers:draft]";
+export const PREVIEW_MARKER = "[E2E:issue-writers:preview-only]";
 export const PUBLISH_MARKER = "[E2E:issue-writers:publish]";
 export const SPEC_CONTENT = "# Fixture Platform Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nExercise portable issue batch drafting and verified publication.\n";
 export const CHILD_CONTENT = "# Implement portable publisher\n\n> [AI]-basic-difficulty, [AI]-afk\n\n## Parent\n\n01-spec.md\n\n## What to build\n\nImplement the requirements in 01-spec.md through the real CLI and fake endpoint.\n\n## Acceptance criteria\n\n- [ ] Native sub-issue and blocker links are verified.\n\n## Blocked by\n\n- 01-spec.md\n";
-export const scenarioCatalogHash = createHash("sha256").update("issue-writers:v4").digest("hex");
+export const scenarioCatalogHash = createHash("sha256").update("issue-writers:v5").digest("hex");
 
 const CLAUDE_START = "toolu_e2e_iw_start";
 const CLAUDE_WRITE_SPEC = "toolu_e2e_iw_write_spec";
@@ -26,9 +27,11 @@ const CODEX_DRY = "call_e2e_iw_dry";
 const CODEX_PUB = "call_e2e_iw_pub";
 
 export interface IssueWritersCommands {
+  readonly storageCli: string;
+  readonly selectedBatch: () => string;
   readonly draftCli: string;
   readonly publishCli: string;
-  readonly onBatchStarted?: (batchId: string) => void;
+  readonly onBatchStarted?: (batchId: string, localExclude: unknown) => void;
   readonly onBeforeLivePublish?: () => void;
 }
 
@@ -38,7 +41,7 @@ export function claudeTransition(
   commands: IssueWritersCommands,
 ): AnthropicScenarioResponse {
   const text = deepText(request);
-  if (text.includes(PUBLISH_MARKER)) {
+  if (text.includes(PUBLISH_MARKER) || text.includes(PREVIEW_MARKER)) {
     const pubResult = resultFor(request, CLAUDE_PUB);
     if (pubResult) {
       requirePublishJson(pubResult, "claude");
@@ -55,6 +58,12 @@ export function claudeTransition(
       const dry = parseJsonFromToolOutput(dryResult, "claude");
       if (dry.ok !== true || dry.dry !== true || typeof dry.batch_digest !== "string") {
         throw new E2eProtocolError("$.messages", "dry-run preview did not succeed", "issue-writers");
+      }
+      if (text.includes(PREVIEW_MARKER)) {
+        if (dry.batch_id !== commands.selectedBatch() || dry.repository !== "fixture/issues" ||
+            !Array.isArray(dry.entries) || dry.entries.length !== 2) throw new E2eProtocolError("$.messages", "wrong preview", "issue-writers");
+        return { scenario: "issue-writers", checkpoint: "preview-complete", messageId: stableId("claude:preview-complete"),
+          stopReason: "end_turn", content: [{ type: "text", text: "Previewed the selected batch. No issues published." }] };
       }
       commands.onBeforeLivePublish?.();
       const batchId = String(dry.batch_id);
@@ -73,7 +82,7 @@ export function claudeTransition(
     }
     const listResult = resultFor(request, CLAUDE_LIST);
     if (listResult) {
-      const batchId = findTargetBatchId(listResult, "claude");
+      const batchId = findTargetBatchId(listResult, "claude", commands.selectedBatch());
       return {
         scenario: "issue-writers",
         checkpoint: "publish-dry",
@@ -101,7 +110,7 @@ export function claudeTransition(
     };
   }
 
-  // Drafting turn
+  if (!text.includes(DRAFT_MARKER)) throw new E2eProtocolError("$.messages", "unknown fixture route", "issue-writers");
   const startResult = resultFor(request, CLAUDE_START);
   if (!startResult) {
     return {
@@ -119,8 +128,14 @@ export function claudeTransition(
   }
   const started = parseJsonFromToolOutput(startResult, "claude");
   const batchPath = requireSafeBatchPath(String(started.path ?? ""), repoRoot, "claude");
-  commands.onBatchStarted?.(String(started.id ?? ""));
+  commands.onBatchStarted?.(String(started.id ?? ""), started.git_excluded);
 
+  const guarded = resultFor(request, "toolu_e2e_iw_storage");
+  if (!guarded) return { scenario: "issue-writers", checkpoint: "draft-check-storage", messageId: stableId("claude:storage"), stopReason: "tool_use", content: [{
+    type: "tool_use", id: "toolu_e2e_iw_storage", name: "Bash",
+    input: { command: `${commands.storageCli} "${started.id}" 01-spec.md 02-child.md`, timeout: 30_000 },
+  }] };
+  if (parseJsonFromToolOutput(guarded, "claude").ok !== true) throw new E2eProtocolError("$.messages", "unsafe draft storage; no Markdown authorized", "issue-writers");
   if (!resultFor(request, CLAUDE_WRITE_SPEC)) {
     return {
       scenario: "issue-writers",
@@ -198,7 +213,7 @@ export function codexTransition(
     }
     const listResult = outputFor(CODEX_LIST);
     if (listResult) {
-      const batchId = findTargetBatchId(listResult, "codex");
+      const batchId = findTargetBatchId(listResult, "codex", commands.selectedBatch());
       return {
         scenario: "issue-writers",
         checkpoint: "publish-dry",
@@ -212,7 +227,7 @@ export function codexTransition(
     };
   }
 
-  // Drafting turn
+  if (!text.includes(DRAFT_MARKER)) throw new OpenAiProtocolError("$.input", "unknown fixture route", "issue-writers");
   const startResult = outputFor(CODEX_START);
   if (!startResult) {
     return {
@@ -223,9 +238,13 @@ export function codexTransition(
   }
   const started = parseJsonFromToolOutput(startResult, "codex");
   const batchPath = requireSafeBatchPath(String(started.path ?? ""), repoRoot, "codex");
-  commands.onBatchStarted?.(String(started.id ?? ""));
+  commands.onBatchStarted?.(String(started.id ?? ""), started.git_excluded);
 
   const relDir = relative(repoRoot, batchPath).replaceAll("\\", "/");
+  const guarded = outputFor("call_e2e_iw_storage");
+  if (!guarded) return { scenario: "issue-writers", checkpoint: "draft-check-storage",
+    output: execCall("call_e2e_iw_storage", `${commands.storageCli} "${started.id}" 01-spec.md 02-child.md`) };
+  if (parseJsonFromToolOutput(guarded, "codex").ok !== true) throw new OpenAiProtocolError("$.input", "unsafe draft storage; no Markdown authorized", "issue-writers");
   if (!outputFor(CODEX_WRITE_SPEC)) {
     return {
       scenario: "issue-writers",
@@ -274,10 +293,10 @@ function parseJsonFromToolOutput(result: unknown, platform: "claude" | "codex"):
   throw new OpenAiProtocolError("$.input", "tool output did not contain expected JSON", "issue-writers");
 }
 
-function findTargetBatchId(listResult: unknown, platform: "claude" | "codex"): string {
+function findTargetBatchId(listResult: unknown, platform: "claude" | "codex", requested: string): string {
   const data = parseJsonFromToolOutput(listResult, platform);
   const batches = Array.isArray(data.batches) ? data.batches : [];
-  const found = batches.find((item) => isRecord(item) && typeof item.id === "string" && item.id.startsWith("fixture-plan-"));
+  const found = batches.find((item) => isRecord(item) && typeof item.id === "string" && item.id === requested);
   if (isRecord(found) && typeof found.id === "string") return found.id;
   if (platform === "claude") throw new E2eProtocolError("$.messages", "list output missing fixture-plan batch", "issue-writers");
   throw new OpenAiProtocolError("$.input", "list output missing fixture-plan batch", "issue-writers");

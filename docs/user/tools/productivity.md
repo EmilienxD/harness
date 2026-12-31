@@ -19,7 +19,7 @@ Install a package from the Harness catalogue, or run `harness install <package>`
 | [`file-mentions`](productivity/file-mentions.md) | Pi | Automatically include @referenced text files and bounded folder listings in Pi prompts |
 | [`handoff`](productivity/handoff.md) | Claude Code, ChatGPT, Pi, Antigravity | Compacts the conversation into a handoff doc for another agent |
 | [`handoff-grilling`](productivity/handoff-grilling.md) | Claude Code, ChatGPT, Pi, Antigravity | Preserves a grill-me conversation in a detailed handoff doc |
-| [`mid-prompt-skills`](productivity/mid-prompt-skills.md) | Claude Code, ChatGPT, Pi | Load skills invoked after other prompt text in Claude Code, ChatGPT, and Pi |
+| [`mid-prompt-skills`](productivity/mid-prompt-skills.md) | Claude Code, ChatGPT, Pi; Antigravity CLI preview | Load explicitly named skills after other prompt text |
 | [`next-decision`](productivity/next-decision.md) | Claude Code, ChatGPT, Pi, Antigravity | Resolves a plan's open decisions one at a time with focused choices and a recommendation |
 | [`polished-code-blocks`](productivity/polished-code-blocks.md) | Pi | Render numbered Pi code blocks with rounded frames, syntax highlighting and exact-content copying |
 | [`setup-command-aliases`](productivity/setup-command-aliases.md) | Claude Code, ChatGPT, Pi, Antigravity | Add or modify cross-platform shell command aliases (PowerShell, Bash, Zsh) |

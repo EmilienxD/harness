@@ -1,14 +1,16 @@
-"""Comprehensive unit & integration tests for portable issue-writers 3.0.0."""
+"""Comprehensive unit & integration tests for portable issue-writers."""
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+import zipfile
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -368,7 +370,7 @@ def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, 
         assert cli_main(["install", "issue-writers", "--root", str(repo), "--platform", platform, "--json"]) == 0
 
     claude_draft_cli = repo / ".claude/skills/draft-issues/scripts/issue_drafts.py"
-    chatgpt_list_cli = repo / ".agents/skills/publish-issues/scripts/issue_drafts.py"
+    chatgpt_list_cli = repo / ".agents/skills/draft-issues/scripts/issue_drafts.py"
     pi_spec_cli = repo / ".pi/skills/to-spec/scripts/issue_drafts.py"
     assert claude_draft_cli.is_file()
     assert chatgpt_list_cli.is_file()
@@ -791,7 +793,7 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
 
 
 # ---------------------------------------------------------------------------
-# 5. Upgrade 2.3.14 -> 3.0.0, pi-issue-workflows retirement, uninstall & issue-readers independence
+# 5. Upgrade legacy 2.3.14, pi-issue-workflows retirement, uninstall & issue-readers independence
 # ---------------------------------------------------------------------------
 
 
@@ -902,7 +904,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
 
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     assert "pi-issue-workflows" not in current_catalogue  # retired & archived!
-    assert current_catalogue["issue-writers"].version == "3.2.0"
+    assert current_catalogue["issue-writers"].version == "4.0.0"
 
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-writers"] = replace(_stage_previous_2_3_14(tmp_path), requires=())
@@ -926,7 +928,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         assert (project / ".codex/hooks/issue_writers_hook.py").is_file()
         assert (project / ".agents/skills/draft-issue/SKILL.md").is_file()
 
-    # 2. Upgrade to 3.0.0 using the post-archive catalogue.
+    # 2. Upgrade using the post-archive catalogue.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_out = json.loads(capsys.readouterr().out)
@@ -938,14 +940,15 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         Platform.PI: project / ".pi/skills",
     }[platform]
 
-    # New 3 skills + bundled scripts installed cleanly.
-    for skill in ("to-spec", "draft-issues", "publish-issues"):
+    # Both skills + bundled scripts installed cleanly.
+    for skill in ("to-spec", "draft-issues"):
         assert (skills_root / skill / "SKILL.md").is_file()
         assert (skills_root / skill / "scripts/issue_drafts.py").is_file()
         assert (skills_root / skill / "scripts/issues_core.py").is_file()
         assert (skills_root / skill / "agents/openai.yaml").is_file() == (platform is Platform.CHATGPT)
 
     # Retired skills, hooks, Pi extension, and archived pi-issue-workflows are ALL removed!
+    assert not (skills_root / "publish-issues").exists()
     assert not (skills_root / "draft-issue").exists()
     assert not (skills_root / "to-spec-draft-issue").exists()
     if platform is Platform.CLAUDE:
@@ -968,11 +971,11 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         s = json.loads((project / ".pi/settings.json").read_text(encoding="utf-8"))
         assert s == {"theme": "personal", "packages": ["./personal"]}
 
-    # Receipts contain only issue-writers 3.2.0 and issue-readers 1.8.0!
+    # Receipts contain only issue-writers 4.0.0 and issue-readers 1.8.0!
     store = ReceiptStore.load(state / "receipts.json")
     pkgs = store.installation(project, platform.value)["packages"]
     assert set(pkgs) == {"issue-writers", "issue-readers"}
-    assert pkgs["issue-writers"]["version"] == "3.2.0"
+    assert pkgs["issue-writers"]["version"] == "4.0.0"
 
     # Co-installed issue-readers still intact.
     assert (skills_root / "address-this/SKILL.md").is_file()
@@ -981,8 +984,161 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
     # 3. Clean uninstall of issue-writers preserves unrelated user settings and issue-readers.
     assert cli_main(["uninstall", "issue-writers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
-    for skill in ("to-spec", "draft-issues", "publish-issues"):
+    for skill in ("to-spec", "draft-issues"):
         assert not (skills_root / skill).exists()
     assert (skills_root / "address-this/SKILL.md").is_file()
     assert (skills_root / "review-this/SKILL.md").is_file()
     assert (skills_root / "address-this/scripts/issue_context.py").is_file()
+
+
+def test_upgrade_3_1_shared_project_skills_and_interrupted_publication(tmp_path, monkeypatch, capsys):
+    """Install both real historical receipts before upgrading either shared project target."""
+    # Rebuild from the 3.1.0 package tree (no repository metadata or non-package files):
+    # git archive --format=zip --mtime=2026-01-01T00:00:00Z --output=tests/unit/fixtures/issue-writers-3.1.0.zip \
+    #   99422892cf9215e15e19ca58c5ebb71f0cac3306:harness/building/issue-writers
+    old_root = tmp_path / "old-package"
+    fixture = ROOT / "tests/unit/fixtures/issue-writers-3.1.0.zip"
+    assert hashlib.sha256(fixture.read_bytes()).hexdigest() == "5fdae13456530db9ef07eb8f5230782ccc5583db058dc8330af44b160c465b3c"
+    with zipfile.ZipFile(fixture) as archive:
+        archive.extractall(old_root)
+    previous = load_tool(old_root)
+    current = discover()["issue-writers"]
+    assert previous.version == "3.1.0"
+    catalogue = {current.name: replace(previous, requires=())}
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **_: catalogue)
+    repo = init_git_repo(tmp_path / "project")
+
+    def install_command(command, platform):
+        tool_args = [] if command == "upgrade" else ["issue-writers"]
+        assert cli_main([command, *tool_args, "--platform", platform, "--scope", "project",
+                         "--root", str(repo), "--json"]) == 0
+        assert json.loads(capsys.readouterr().out)["ok"]
+
+    def receipt(platform):
+        store = ReceiptStore.load(tmp_path / "harness-state/receipts.json")
+        return store.installation(repo, platform)["packages"][current.name]
+
+    for provider in ("chatgpt", "antigravity"):
+        install_command("install", provider)
+        assert receipt(provider)["version"] == previous.version
+
+    skills = repo / ".agents/skills"
+    old = skills / "publish-issues"
+    old_core = old / "scripts/issues_core.py"
+    spec = importlib.util.spec_from_file_location("fixture_writer_310", old_core)
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    fake = FakeGitHub()
+    monkeypatch.setattr(module, "run_gh", fake.run)
+    monkeypatch.setattr(core, "run_gh", fake.run)
+    batch = module.start_batch(repo, name="interrupted")
+    directory = repo / batch["path"]
+    draft = directory / "01-task.md"
+    draft.write_text("# Edited draft\n\n> none\n\nKeep this wording.\n", encoding="utf-8")
+    fake.faults[("create", 1)] = "timeout_after"
+    assert not module.publish_batch(repo, batch_selector=batch["id"], dry=False)["ok"]
+    assert len(fake.issues) == 1
+    preserved = {f.name: f.read_bytes() for f in directory.iterdir() if f.is_file()}
+    assert "01-task.md" in preserved and ".batch.json" in preserved
+
+    edited = old / "SKILL.md"
+    edited.write_bytes(b"Locally edited old skill: keep me.")
+    unowned = old / "personal-notes.txt"
+    unowned.write_bytes(b"Not installer-owned.")
+    catalogue[current.name] = replace(current, requires=())
+    install_command("upgrade", "chatgpt")
+    assert receipt("chatgpt")["version"] == current.version
+    assert receipt("antigravity")["version"] == previous.version
+    assert old_core.is_file()  # Still owned by the other project provider
+    assert not (old / "agents/openai.yaml").exists()  # ChatGPT-only metadata
+    install_command("upgrade", "antigravity")
+    assert not old_core.exists() and not (old / "scripts/issue_drafts.py").exists()
+    assert edited.read_bytes() == b"Locally edited old skill: keep me."
+    assert unowned.read_bytes() == b"Not installer-owned."
+    for provider in ("chatgpt", "antigravity"):
+        record = receipt(provider)
+        assert record["version"] == current.version
+        assert not any(Path(f["path"]).is_relative_to(old) for f in record["files"])
+        for skill in ("to-spec", "draft-issues"):
+            reference = skills / skill / "references/publishing.md"
+            assert reference.read_bytes() == (PACKAGE_DIR / "references/publishing.md").read_bytes()
+            assert any(Path(f["path"]) == reference for f in record["files"])
+    assert {f.name: f.read_bytes() for f in directory.iterdir() if f.is_file()} == preserved
+    assert core.publish_batch(repo, batch_selector=batch["id"], dry=False)["ok"]
+    assert len(fake.issues) == 1 and not directory.exists()
+    install_command("uninstall", "chatgpt")
+    assert (skills / "to-spec/references/publishing.md").is_file()
+    install_command("uninstall", "antigravity")
+    assert not (skills / "to-spec").exists()
+    assert edited.is_file() and unowned.is_file()
+
+
+@pytest.mark.parametrize(("provider", "skill_root"), [
+    ("claude", ".claude/skills"), ("chatgpt", ".agents/skills"),
+    ("pi", ".pi/skills"), ("antigravity", ".agents/skills"),
+])
+def test_two_fresh_standalone_publishers(tmp_path, monkeypatch, provider, skill_root):
+    repo = init_git_repo(tmp_path / "project")
+    monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
+    tool = replace(discover()["issue-writers"], requires=())
+    monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **_: {tool.name: tool})
+    assert cli_main(["install", tool.name, "--root", str(repo), "--platform", provider, "--json"]) == 0
+    installed = repo / skill_root
+    assert {p.parent.name for p in installed.glob("*/SKILL.md")} == {"to-spec", "draft-issues"}
+    # Move one installed skill away from its sibling and validate a real batch with its own scripts.
+    for skill in ("to-spec", "draft-issues"):
+        isolated = tmp_path / "standalone" / skill
+        isolated.parent.mkdir(exist_ok=True)
+        (installed / skill).rename(isolated)
+        # Follow the installed Markdown link, not any prose or checkout-relative assumption.
+        links = re.findall(r"\[[^\]]+\]\(([^)]+\.md)\)", (isolated / "SKILL.md").read_text(encoding="utf-8"))
+        local_docs = [(isolated / link).resolve() for link in links]
+        assert local_docs and all(doc.is_relative_to(isolated) and doc.is_file() for doc in local_docs)
+        assert any(doc.read_bytes() == (PACKAGE_DIR / "references/publishing.md").read_bytes() for doc in local_docs)
+        cli = isolated / "scripts/issue_drafts.py"
+        batch = json.loads(run_cli(cli, ["start", "--name", skill, "--json"], repo).stdout)
+        guard = isolated / "scripts/check_draft_storage.py"
+        assert json.loads(run_cli(guard, [batch["id"], "01-task.md"], repo).stdout) == {"ok": True, "storage": "already-ignored"}
+        draft = repo / batch["path"] / "01-task.md"
+        draft.write_text("# Single task\n\n> none\n\nIndependent copy.\n", encoding="utf-8")
+        preview = json.loads(run_cli(cli, ["publish", "--batch", batch["id"], "--dry", "--json"], repo).stdout)
+        assert preview["ok"] and preview["dry"] and preview["repository"] == "acme/demo"
+        assert preview["entries"][0]["title"] == "Single task"
+        isolated.rename(installed / skill)
+
+
+def test_draft_storage_fallback_and_refusal_without_markdown_or_git_config_changes(tmp_path):
+    repo = init_git_repo(tmp_path / "project")
+    exclude = repo / ".git/info/exclude"
+    original_exclude = exclude.read_bytes()
+    batch = core.start_batch(repo, name="private")
+    exclude.write_bytes(original_exclude)  # Simulate the restricted checkout after batch allocation.
+    drafts_root = (repo / batch["path"]).parent
+    ignore = drafts_root / ".gitignore"
+    candidate = repo / batch["path"] / "01-private.md"
+    guard = PACKAGE_DIR / "scripts/check_draft_storage.py"
+
+    def check(*names):
+        return run_cli(guard, [batch["id"], *names], repo)
+
+    assert json.loads(check(candidate.name, "02-next.md").stdout) == {"ok": True, "storage": "drafts-directory"}
+    assert ignore.read_bytes() == b"*\n"
+    assert exclude.read_bytes() == original_exclude
+    for target in (candidate, candidate.with_name("02-next.md"), ignore):
+        assert subprocess.run(["git", "check-ignore", "-q", "--", str(target)], cwd=repo).returncode == 0
+    assert not candidate.exists()
+    assert json.loads(check(candidate.name).stdout)["storage"] == "already-ignored"
+
+    # Existing custom rules cannot be overwritten; tracking any planned path blocks the whole set.
+    ignore.write_bytes(b"01-private.md\n")
+    assert check(candidate.name, "02-next.md").returncode != 0
+    assert ignore.read_bytes() == b"01-private.md\n"
+    assert not candidate.exists() and not candidate.with_name("02-next.md").exists()
+    assert check("../escaping.md").returncode != 0
+    candidate.write_bytes(b"Existing tracked document")
+    subprocess.run(["git", "add", "-f", "--", str(candidate)], cwd=repo, check=True)
+    assert check(candidate.name).returncode != 0
+    assert candidate.read_bytes() == b"Existing tracked document"
+    assert (repo / ".gitignore").read_bytes() == b"node_modules/\n"
+    assert exclude.read_bytes() == original_exclude

@@ -65,7 +65,7 @@ export async function runLivePiIssues(scope: "project" | "user") {
   let batchId = "";
   let batchRelPath = "";
   let draftCmd = "";
-  let publishCmd = "";
+  let storageCmd = "";
   let addressCmd = "";
   let reviewCmd = "";
 
@@ -95,6 +95,10 @@ export async function runLivePiIssues(scope: "project" | "user") {
       if (!containsPath(fixture.workspace.projectRoot, join(fixture.workspace.projectRoot, batchRelPath))) {
         throw new OpenAiProtocolError("$.input", "escaping batch destination", "pi-live-issues");
       }
+      const guard = outputs.find(item => item.call_id === "call_live_storage");
+      if (!guard) return { scenario: "pi-live-draft", checkpoint: "check-storage", output: { type: "function_call", id: "fc_live_storage", call_id: "call_live_storage", name: shell,
+        arguments: JSON.stringify({ command: `${storageCmd} "${batchId}" 01-parent.md 02-child.md` }), status: "completed" } };
+      assert.equal(parseJsonBlock(text(guard.output)).ok, true);
       if (!outputs.some((item) => item.call_id === "call_live_parent")) {
         return { scenario: "pi-live-draft", checkpoint: "draft-parent", output: { type: "function_call", id: "fc_live_parent", call_id: "call_live_parent", name: "write", arguments: JSON.stringify({ path: `${batchRelPath}/01-parent.md`, content: `# ${titleParent}\n\n> [AI]-routine-difficulty, [AI]-afk\n\nParent acceptance requirements.\n` }), status: "completed" } };
       }
@@ -104,10 +108,19 @@ export async function runLivePiIssues(scope: "project" | "user") {
       return { scenario: "pi-live-draft", checkpoint: "complete", output: { type: "message", id: "msg_live_draft_done", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Drafted live batch.", annotations: [] }] } };
     }
     if (userText.includes(publishMarker)) {
-      return createPiToolScenario({ name: "pi-live-publish", marker: publishMarker, steps: [
-        { checkpoint: "dry-run", tool: shell, input: { command: `${publishCmd} publish --batch "${batchId}" --dry --json` } },
-        { checkpoint: "publish", tool: shell, input: { command: `${publishCmd} publish --batch "${batchId}" --json` } },
-      ] }).transition(request);
+      const dryId = "call_live_preview";
+      const dry = outputs.find(item => item.call_id === dryId);
+      const pubId = "call_live_publish";
+      const live = outputs.find(item => item.call_id === pubId);
+      if (live) {
+        assert.equal(parseJsonBlock(text(live.output)).ok, true);
+        return { scenario: "pi-live-publish", checkpoint: "complete", output: { type: "message", id: "msg_live_published", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Batch published.", annotations: [] }] } };
+      }
+      const digest = dry && parseJsonBlock(text(dry.output)).batch_digest;
+      if (dry) assert.match(String(digest), /^[a-f0-9]{64}$/);
+      const id = dry ? pubId : dryId;
+      const command = `${draftCmd} publish --batch "${batchId}" ${dry ? `--digest "${digest}"` : "--dry"} --json`;
+      return { scenario: "pi-live-publish", checkpoint: dry ? "publish" : "dry-run", output: { type: "function_call", id: `fc_${id}`, call_id: id, name: shell, arguments: JSON.stringify({ command }), status: "completed" } };
     }
     const kind = userText.includes(addressMarker) ? "address" : userText.includes(reviewMarker) ? "review" : undefined;
     if (!kind) throw new OpenAiProtocolError("$.input", "unknown live issue fixture route", "pi-live-issues");
@@ -142,11 +155,12 @@ export async function runLivePiIssues(scope: "project" | "user") {
     addressCmd = bundledCommand(join(platform, "skills", "address-this", "SKILL.md"), "issue_context.py", python, shell).shell;
     reviewCmd = bundledCommand(join(platform, "skills", "review-this", "SKILL.md"), "issue_context.py", python, shell).shell;
     draftCmd = bundledCommand(join(platform, "skills", "draft-issues", "SKILL.md"), "issue_drafts.py", python, shell).shell;
-    publishCmd = bundledCommand(join(platform, "skills", "publish-issues", "SKILL.md"), "issue_drafts.py", python, shell).shell;
+
+    storageCmd = bundledCommand(join(platform, "skills", "draft-issues", "SKILL.md"), "check_draft_storage.py", python, shell).shell;
 
     const rpc = fixture.rpc({ timeoutMs: 180_000 });
     assert.equal((await rpc.prompt(`/skill:draft-issues fixture batch ${draftMarker}`, 60_000)).status, "success");
-    assert.equal((await fixture.runJson({ prompt: `/skill:publish-issues ${publishMarker}` })).status, "success");
+    assert.equal((await fixture.runJson({ prompt: `/skill:draft-issues Publish batch ${batchId} to ${REPOSITORY}. ${publishMarker}` })).status, "success");
     const created = await ownIssues();
     assert.equal(created.length, 2);
     parentNumber = created.find((item) => item.title === titleParent)!.number;

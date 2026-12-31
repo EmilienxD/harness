@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "harness-agent-launcher"
-version = "1.1.4"
+version = "1.2.0"
 description = "Project-configurable agent launcher"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -13,6 +13,7 @@ dependencies = []
 [project.scripts]
 cch = "agent_launcher.cli:claude_entrypoint"
 cxh = "agent_launcher.cli:chatgpt_entrypoint"
+agh = "agent_launcher.cli:antigravity_entrypoint"
 
 [tool.hatch.build]
 # The repository's temp* ignore pattern also matches templates/.
