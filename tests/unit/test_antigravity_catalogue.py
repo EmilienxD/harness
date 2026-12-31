@@ -1,4 +1,4 @@
-"""First-class Antigravity installer target, 27-package matrix, and Codex shared-ownership tests."""
+"""First-class Antigravity installer target, package matrix, and Codex shared-ownership tests."""
 
 from __future__ import annotations
 
@@ -102,15 +102,17 @@ def _synthetic_shared_skill(tmp_path: Path, name: str, version: str, body: str, 
     return load_tool(root)
 
 
-def test_antigravity_supported_set_matches_the_27_portable_packages_exactly():
+def test_antigravity_supported_set_matches_skills_hooks_and_launcher_exactly():
     available = discover()
     supported = {
         name
         for name, tool in available.items()
         if tool.support_for(Platform.ANTIGRAVITY).status is SupportStatus.SUPPORTED
     }
-    assert supported == set(ANTIGRAVITY_PORTABLE_PACKAGES) | set(ANTIGRAVITY_HOOK_PACKAGES)
-    assert len(supported) == 32
+    assert supported == {
+        *ANTIGRAVITY_PORTABLE_PACKAGES, *ANTIGRAVITY_HOOK_PACKAGES, "agent-launcher"
+    }
+    assert len(supported) == 33
     for hook_pkg in UNSUPPORTED_HOOK_PACKAGES:
         assert available[hook_pkg].support_for(Platform.ANTIGRAVITY).status is SupportStatus.UNSUPPORTED
     assert DEFAULT_PLATFORMS == (Platform.CLAUDE, Platform.CHATGPT)
