@@ -22,7 +22,7 @@ def _error(code, message, status):
 class SafeParser(argparse.ArgumentParser):
     def error(self, message):
         # argparse's default echoes invalid arguments (possibly a copied credential).
-        raise SystemExit(_error("usage", "Invalid channel arguments; see harness channel --help.", 2))
+        raise SystemExit(_error("usage", "Invalid arguments; see the command's --help.", 2))
 
 
 def register(commands):

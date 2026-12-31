@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 
-from subagents_runtime import __version__, channel_cli
+from subagents_runtime import __version__, channel_cli, worker_cli
 from subagents_runtime.delegation import arm_reply, process_inbox
 from subagents_runtime.sessions import SessionError, launch, launch_delegated, resume
 from subagents_runtime.progress import choose_current_session, watch
@@ -123,6 +123,7 @@ def build_parser(*, channel_mode=False) -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     channel_cli.register(commands)
+    worker_cli.register(commands)
     run_parser = commands.add_parser(
         "run", help="open an independent visible agent session"
     )
@@ -184,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     argv = sys.argv[1:] if argv is None else argv
-    args = build_parser(channel_mode=argv[:1] == ["channel"]).parse_args(argv)
+    args = build_parser(channel_mode=argv[:1] in (["channel"], ["worker"])).parse_args(argv)
     try:
         return args.func(args)
     except (SessionError, ValueError) as exc:

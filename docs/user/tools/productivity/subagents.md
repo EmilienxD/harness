@@ -94,4 +94,33 @@ On POSIX use `<venv>/bin/harness`. Use the same absolute `HARNESS_STATE_DIR` out
 
 **Verified boundary:** the focused journey connects independently started Claude Code 2.1.346 and Pi 1.10.0 with separate disposable projects/profiles, native tools and loopback inference. It checks native discovery of all three skills in both providers, installed-script execution, pre-claim updates, unsent turns, explicit replies/corrections, manual continuation and restarted access against ordered, persisted history. These are deterministic model fixtures, not a measure of a live model's judgment. The CLI and skill-helper tests also exercise multiple and nested channels, denied claims, lost context and interrupted waiting. No live authenticated Antigravity conversation or Codex pairing is claimed. Antigravity's earlier isolated ACP check reached initialization, not an authenticated working session.
 
-**Repeat:** from `tests/e2e`, run `npm run test:staged-pairing`; from the checkout run `uv run pytest -q tests/unit/test_staged_pairing.py tests/unit/test_channel_cli.py`. Set `HARNESS_CHANNEL_TEST_BINARY` to an installed persistent executable to run both against that build. Otherwise the staging tests install the checkout runtime in a temporary environment. Automatic execution remains a separate integration; the preview neither launches it nor falls back to the old interactive transport.
+**Repeat:** from `tests/e2e`, run `npm run test:staged-pairing`; from the checkout run `uv run pytest -q tests/unit/test_staged_pairing.py tests/unit/test_channel_cli.py`. Set `HARNESS_CHANNEL_TEST_BINARY` to an installed persistent executable to run against that build. Otherwise the staging tests install the checkout runtime in a temporary environment. Pairing never launches a process or falls back to the old interactive transport.
+
+## Headless workers (source runtime 3.3.0 candidate)
+
+Use the **persistent** executable installed from this checkout, not the catalogue installer or a launcher wrapper. Staging the toolkit as described above also binds its `scripts/worker.py` helper to that executable. Nothing here changes the shipped installer pin or retires the legacy workflow.
+
+For example, after the developer has chosen Pi and the existing project:
+
+```text
+harness worker start --provider pi --root "/absolute/project" --file brief.txt
+harness worker follow CHANNEL "PRIVATE_RECEIPT_PATH" --file update.txt
+harness worker status CHANNEL "PRIVATE_RECEIPT_PATH"
+harness worker wait CHANNEL "PRIVATE_RECEIPT_PATH" --position N --timeout 30
+harness worker result CHANNEL "PRIVATE_RECEIPT_PATH" --position 1
+```
+
+Start and follow also accept UTF-8 stdin. Save the private path and public channel ID. The initial position is 1; each follow returns its own position. A start receipt means a supervisor was reserved, not that the provider authenticated or answered. Status reports queued input, run coverage and an event count without raw provider output. Only a native successful terminal result is published to the channel. The ordered history, including old answers, remains on this machine after the CLI exits. A single native continuation may cover several busy follow-ups, in order. Use `wait-all --target CHANNEL RECEIPT N` with repeated targets for multiple results.
+
+**Recovery.** Reread a particular input's answer with `result`, or use `recover "PRIVATE_RECEIPT_PATH"` if start stdout was lost: the start command announces that path on stderr first. Do not list or inspect other receipts. If both outputs and the path are lost, the channel name alone does not restore access. A wait timeout (exit 4) or interrupted wait does not stop work. Explicit `cancel CHANNEL RECEIPT` requests termination of that process family; poll status until confirmed. Cancellation does not undo earlier effects. A failed or uncertain run stops the queue with its history intact. If a supervisor's identity cannot be verified after a crash, check existing results and project effects before deciding with the developer what to do. Readers never restart it; there is no automatic replay or cross-reboot wake-up promise.
+
+**Authorization.** Use the exact provider, project and scope the developer approved. There is no trust enrollment, permission grant or automatic substitution. Claude print mode has no trust dialog: `--already-trusted-root` requires the developer's confirmation that this exact root is already trusted. Native restrictions remain the provider's and OS's responsibility. Do not translate a restriction to a more permissive provider. Project/user Harness model, effort and Claude denied-tool defaults are retained; unsupported custom command wrappers are rejected. An explicit `--allow-child PROVIDER` grants at most one grandchild at the same root, not access to the parent receipt, permission for other providers, or further descendants. No such grant is implicit. This is not a sandbox against processes with the same OS privileges.
+
+| Candidate | Verified boundary on Windows |
+|---|---|
+| Claude Code 2.1.346 | Native print JSONL, successful result, exact-session continuation; explicit skill selection refused until pre-turn validation exists. |
+| Codex 0.180.0 (`codex` or `chatgpt`) | Native exec JSONL, read-only fixture configuration, thread ID and exact resume; missing auth fails; explicit skill selection refused. |
+| Pi 1.10.0 | Native RPC state/model/skill discovery, terminal settlement, exact saved-session continuation. Requested named skills are verified in the receiving process before prompting. |
+| Antigravity (`agy`) | Restricted ACP candidate: initialization verified, but a disposable unauthenticated `session/new` returned -32000. No prompt sent. Native successful turn, settings and resumption are **not verified**; protocol fixtures are not live acceptance. Client-side file, terminal and permission callbacks are refused. |
+
+Real CLI tests replace only inference with authenticated loopback endpoints. They exercise three concurrent providers, Pi → Codex nested execution, busy/racing updates and re-reading old answers from fresh processes. No personal auth or live inference was tested. Windows process-family cancellation additionally uses a deterministic native npm-style shim and an actual child with a delayed side effect. POSIX process-group behavior is implemented but not certified by this Windows run. For acceptance: `npm run test:headless-workers` and `npm run test:staged-pairing` from `tests/e2e`; `uv run pytest -q tests/unit/test_headless_workers.py` and `uv run python tests/e2e/tools/headless-workers/agy_probe.py` from the checkout. Do not remove the legacy route on this evidence alone.

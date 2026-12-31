@@ -101,16 +101,20 @@ def _retain(result, name):
     return {k: v for k, v in result.items() if k != "participant"} | {"receipt": str(path)}
 
 
+def schema(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS channels (
+            id TEXT PRIMARY KEY, invitation BLOB UNIQUE, parent BLOB NOT NULL, child BLOB)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS messages (
+            channel TEXT REFERENCES channels(id), position INTEGER NOT NULL,
+            sender TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(channel, position)) WITHOUT ROWID""")
+
+
 def invite(brief, *, save_as=None):
     channel = secrets.token_hex(16)
     invitation = _reference("hci1", channel)
     participant = _reference("hcp1", channel)
     with database(create=True) as db, transaction(db, write=True):
-        db.execute("""CREATE TABLE IF NOT EXISTS channels (
-            id TEXT PRIMARY KEY, invitation BLOB UNIQUE, parent BLOB NOT NULL, child BLOB)""")
-        db.execute("""CREATE TABLE IF NOT EXISTS messages (
-            channel TEXT REFERENCES channels(id), position INTEGER NOT NULL,
-            sender TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(channel, position)) WITHOUT ROWID""")
+        schema(db)
         db.execute("INSERT INTO channels VALUES (?,?,?,NULL)",
                    (channel, _digest(invitation), _digest(participant)))
         db.execute("INSERT INTO messages VALUES (?,1,'parent',?)", (channel, brief))
@@ -150,6 +154,10 @@ def _last(db, channel):
 def send(channel, participant, body):
     with database() as db, transaction(db, write=True):
         sender = _authorize(db, channel, participant)
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='workers'").fetchone() and db.execute(
+                "SELECT 1 FROM workers WHERE channel=?", (channel,)).fetchone():
+            # Only an explicit worker follow schedules a continuation.
+            raise Denied
         position = _last(db, channel) + 1
         db.execute("INSERT INTO messages VALUES (?,?,?,?)", (channel, position, sender, body))
     # A send position is not a read cursor: earlier incoming messages may still be unread.

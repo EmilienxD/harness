@@ -5,7 +5,7 @@ license: MIT
 ---
 # Separate discussion
 
-For a new delegation, default to an invitation. Write a brief the other conversation can use alone: purpose, decisions already made, constraints and permissions, relevant file locations, open questions and desired outcome. Use only material authorized for that child. If key information is missing, mark it as a question. If the developer explicitly wants background execution, this interactive preview cannot launch it; don't silently replace it with an invitation.
+For a new delegation, default to an invitation. Write a brief the other conversation can use alone: purpose, decisions already made, constraints and permissions, relevant file locations, open questions and desired outcome. Use only material authorized for that child. If key information is missing, mark it as a question. Only when the developer explicitly requests headless execution, follow [automatic workers](WORKERS.md) instead of issuing an invitation.
 
 Use [channel operations](CHANNEL.md) to invite. Retain the returned endpoint **for this child**. Give the developer one copyable line for their intended child: `/connect-agent INVITATION` in Claude Code, `$connect-agent INVITATION` in Codex, or `/skill:connect-agent INVITATION` in Pi. If their interface is unknown, use “Use connect-agent with this invitation: INVITATION”. Say that the invitation is ready, not that anyone is running. The developer opens the child independently with their choice of directory, model and permissions. Never start a terminal, editor or provider.
 
