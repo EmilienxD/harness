@@ -72,3 +72,26 @@ harness channel wait <channel> --after 3 --timeout 15
 - **Privacy:** protect the state directory and receipts under your OS account. The database stores message text locally, not encrypted. It stores hashes of credentials; optional private receipts store the credentials themselves. Routine sends, reads and waits never print credentials. Nothing expires; only explicit removal of state erases history. Keep receipts, invitation lines, message output and your backups out of repositories and logs. Local processes with your OS privileges are not isolated from each other.
 
 To repeat the installed-runtime acceptance checks, set `HARNESS_CHANNEL_TEST_BINARY` to the absolute path of the installed executable and run `uv run pytest -q tests/unit/test_channel_cli.py` from the checkout. The tests use independent clients and disposable state, not authenticated provider sessions.
+
+
+## Interactive pairing preview (isolated installation only)
+
+The normal catalogue installation above still uses the original skills and hooks. This source preview stages three shared skills without installing hooks, starting a terminal, or changing provider settings. Use a disposable project and isolated provider configuration, not an existing installation. It is not the automatic worker launcher.
+
+From the checkout, install the persistent runtime into a private virtual environment as described above; use its absolute executable path. Then stage the preview into each conversation's **empty native skills root**, for example:
+
+```text
+python harness/productivity/subagents/staged/stage.py --provider claude --runtime "<venv>/Scripts/harness.exe" --skills-root "<parent-project>/.claude/skills"
+python harness/productivity/subagents/staged/stage.py --provider pi --runtime "<venv>/Scripts/harness.exe" --skills-root "<child-project>/.pi/skills"
+```
+
+On POSIX use `<venv>/bin/harness`. Use the same absolute `HARNESS_STATE_DIR` outside both projects, and open each agent independently. Keep the provider's ordinary file/tool permissions. The staging script binds the executable and places the shared operations reference and helper beside each installed skill. Codex's project root for skills is `.agents/skills`; select `--provider chatgpt` for its metadata.
+
+1. Ask the parent to prepare a separate discussion. It gives you **one invitation**, not a running child. Choose your child UI and open it yourself. In Pi, for example, paste the supplied `/skill:connect-agent …` line. The child sees the brief and all updates already saved.
+2. Talk privately for as long as you like. Ask the child to send just a question, answer or correction. “Send your previous answer” uses only the answer available in this chat; it cannot extract a transcript or promise identical formatting. For exact text, copy and paste it yourself.
+3. You can ask the parent for history, send another question, cancel a wait or continue from a manually pasted answer. No acknowledgement is required. “Saved” does not mean an idle peer has seen it. Prompt that peer to read when needed.
+4. To resume after losing context, keep the **private receipt path and channel ID for your side** on the same machine and local state. Ask the agent to recover that pairing. It reads through the runtime without displaying the credential. Do not send receipts to your peer. A spent invitation cannot recreate a lost participant credential.
+
+**Verified boundary:** the focused journey connects independently started Claude Code 2.1.346 and Pi 1.10.0 with separate disposable projects/profiles, native tools and loopback inference. It checks native discovery of all three skills in both providers, installed-script execution, pre-claim updates, unsent turns, explicit replies/corrections, manual continuation and restarted access against ordered, persisted history. These are deterministic model fixtures, not a measure of a live model's judgment. The CLI and skill-helper tests also exercise multiple and nested channels, denied claims, lost context and interrupted waiting. No live authenticated Antigravity conversation or Codex pairing is claimed. Antigravity's earlier isolated ACP check reached initialization, not an authenticated working session.
+
+**Repeat:** from `tests/e2e`, run `npm run test:staged-pairing`; from the checkout run `uv run pytest -q tests/unit/test_staged_pairing.py tests/unit/test_channel_cli.py`. Set `HARNESS_CHANNEL_TEST_BINARY` to an installed persistent executable to run both against that build. Otherwise the staging tests install the checkout runtime in a temporary environment. Automatic execution remains a separate integration; the preview neither launches it nor falls back to the old interactive transport.

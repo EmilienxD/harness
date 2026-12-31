@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test:staged-pairing": "esbuild test/staged-pairing.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/staged-pairing.test.js && node --test dist/test/staged-pairing.test.js",
     "test:grill-session-directory": "esbuild test/grill-session-directory.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/grill-session-directory.test.js && node --test dist/test/grill-session-directory.test.js",
     "test:session-guards": "esbuild test/session-guards.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/session-guards.test.js && node --test dist/test/session-guards.test.js",
     "test:pi-environment-context": "esbuild test/pi-environment-context.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/pi-environment-context.test.js && node --test dist/test/pi-environment-context.test.js",
