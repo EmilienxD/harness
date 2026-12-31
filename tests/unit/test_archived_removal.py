@@ -23,6 +23,7 @@ ARCHIVED_TOOLS = (
     "on-read-reminder",
     "test-workflows",
     "commit",
+    "redirect-subagents",
 )
 ARCHIVED_INTERNAL = ("path-guard-common", "pi-path-guards", "pi-issue-workflows")
 RETAINED_TOOLS = ("command-guard", "prefer-fewer-comments", "caveman")
@@ -150,7 +151,7 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
     assert main(["list", "--root", str(project), "--json"]) == 0
     catalog_list = json.loads(capsys.readouterr().out)
     available_names = {pkg["name"] for pkg in catalog_list["packages"] if pkg["available"]}
-    assert len(available_names) == 54
+    assert len(available_names) == 53
     assert set(ARCHIVED_TOOLS).isdisjoint(available_names)
     assert set(ARCHIVED_INTERNAL).isdisjoint(available_names)
 
@@ -234,10 +235,13 @@ def test_pre_archive_install_to_post_archive_uninstall_preserves_user_state(
         for token in (
             "commit_hook.py", "on_edit_block_hook.py", "on_edit_reminder_hook.py",
             "on_read_reminder_hook.py", "prefer_edit_tool_hook.py", "prefer_read_tool_hook.py",
+            "redirect_subagents_hook.py",
         ):
             assert token not in rendered
             assert not (project / ".claude/hooks" / token).exists()
         assert not (project / ".claude/hooks/path_guard_common.py").exists()
+        assert not (project / ".claude/hooks/rs_io.py").exists()
+        assert not (project / ".claude/harness-redirect-subagents").exists()
         for skill in ("commit", "test-workflows", "report-gotchas"):
             assert not (project / ".claude/skills" / skill).exists()
         assert (project / ".claude/hooks/command_guard_hook.py").is_file()

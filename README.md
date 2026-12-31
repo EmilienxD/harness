@@ -36,7 +36,7 @@ Invoke skills as `/skill-name` in Claude Code and Antigravity, `$skill-name` in 
 
 ## Tools
 
-All 54 selectable tools in the active catalogue are listed below. Click a tool name for its full guide (platforms, configuration, and usage). Tools marked **External** are created by third-party authors and included in the catalogue for convenience.
+All 53 selectable tools in the active catalogue are listed below. Click a tool name for its full guide (platforms, configuration, and usage). Tools marked **External** are created by third-party authors and included in the catalogue for convenience.
 
 | Tool | Type | What it's used for | GitHub |
 | --- | --- | --- | --- |
@@ -73,7 +73,6 @@ All 54 selectable tools in the active catalogue are listed below. Click a tool n
 | [**prefer-fewer-comments**](docs/user/tools/guards/prefer-fewer-comments.md) | Hook (hooks + Pi extension) | Enforce advisory comment and docstring budgets on newly written code commentary. | [harness/guards/prefer-fewer-comments](https://github.com/EmilienxD/harness/tree/main/harness/guards/prefer-fewer-comments) |
 | [**prototype**](docs/user/tools/workflows/prototype.md) | Skill | Build a throwaway logic or UI prototype on a dedicated branch to answer one design question. | [harness/planning/prototype](https://github.com/EmilienxD/harness/tree/main/harness/planning/prototype) |
 | [**read-all-adrs**](docs/user/tools/workflows/read-all-adrs.md) | Skill | Read every Markdown ADR under `docs/adr/` for full architectural context. | [harness/planning/read-all-adrs](https://github.com/EmilienxD/harness/tree/main/harness/planning/read-all-adrs) |
-| [**redirect-subagents**](docs/user/tools/guards/redirect-subagents.md) | Hook | Redirect Claude Code's built-in Agent tool subagents to alternate providers. | [harness/guards/redirect-subagents](https://github.com/EmilienxD/harness/tree/main/harness/guards/redirect-subagents) |
 | [**resolving-merge-conflicts**](docs/user/tools/workflows/resolving-merge-conflicts.md) | Skill | Resolve in-progress Git merge and rebase conflicts while preserving intent on both sides. | [harness/engineering/resolving-merge-conflicts](https://github.com/EmilienxD/harness/tree/main/harness/engineering/resolving-merge-conflicts) |
 | [**setup-command-aliases**](docs/user/tools/productivity/setup-command-aliases.md) | Skill | Add or update shell command aliases in PowerShell, Bash, or Zsh. | [harness/productivity/setup-command-aliases](https://github.com/EmilienxD/harness/tree/main/harness/productivity/setup-command-aliases) |
 | [**setup-git-worktree-maker**](docs/user/tools/workflows/setup-git-worktree-maker.md) | Skill | Create a project-native command for generating fully initialized Git worktrees. | [harness/engineering/setup-git-worktree-maker](https://github.com/EmilienxD/harness/tree/main/harness/engineering/setup-git-worktree-maker) |

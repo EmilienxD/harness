@@ -19,7 +19,6 @@ Installed starter policies are preserved when you upgrade.
 | [`command-guard`](guards/command-guard.md) | Hook (hooks + Pi extension) | Claude Code, ChatGPT, Pi, Antigravity | Denies configured dangerous Bash and PowerShell commands before execution |
 | [`no-new-documents`](guards/no-new-documents.md) | Hook + Skill (2 skills) | Claude Code, ChatGPT, Pi | Routes new files in configured documentation directories through user-approved drafts |
 | [`prefer-fewer-comments`](guards/prefer-fewer-comments.md) | Hook (hooks + Pi extension) | Claude Code, ChatGPT, Pi, Antigravity | Advisory comment and docstring budgets over newly written code commentary |
-| [`redirect-subagents`](guards/redirect-subagents.md) | Hook | Claude Code | Redirects Claude Code's built-in Agent tool subagents to alternate providers |
 | [`usage-limit-wait`](guards/usage-limit-wait.md) | Hook | Claude Code, ChatGPT | Pauses the session until an exhausted Claude or ChatGPT subscription usage window resets |
 
 ## Pi guard extensions
@@ -33,6 +32,6 @@ Installed starter policies are preserved when you upgrade.
 
 Editable policies live at `.harness/guards/<package>.toml` for a project or `~/.harness/guards/<package>.toml` for user scope. Every policy starts with `version = 1`. User rules load first and project rules follow. Ordered exclusions or exemptions can override earlier matches. The `.claude/`, `.codex/`, and `.agents/` folders contain provider hook registrations and executables, not these policies.
 
-The `redirect-subagents`, `usage-limit-wait`, `exclude-unwanted-tools`, and `slash-command-guard` packages do not use a TOML starter policy.
+The `usage-limit-wait`, `exclude-unwanted-tools`, and `slash-command-guard` packages do not use a TOML starter policy.
 
 Guards help prevent common mistakes in supported tool calls. They are not security sandboxes. Looking for Aboard or Pi UI extensions instead? See [Extensions](extensions.md).

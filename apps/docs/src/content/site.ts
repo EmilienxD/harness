@@ -110,7 +110,6 @@ export const navigation: NavTabConfig[] = [
           "tools/guards/command-guard",
           "tools/guards/no-new-documents",
           "tools/guards/prefer-fewer-comments",
-          "tools/guards/redirect-subagents",
           "tools/guards/usage-limit-wait",
         ],
       },
@@ -207,7 +206,6 @@ export const toolMeta: Record<string, ToolMeta> = {
   "tools/guards/exclude-unwanted-tools": { kind: "Pi extension", sidebarLabel: "Pi ext" },
   "tools/guards/no-new-documents": { kind: "Hook + Skill", detail: "Hooks, Pi extension + 2 skills" },
   "tools/guards/prefer-fewer-comments": { kind: "Hook", detail: "Hooks + Pi extension" },
-  "tools/guards/redirect-subagents": { kind: "Hook" },
   "tools/guards/slash-command-guard": { kind: "Pi extension", sidebarLabel: "Pi ext" },
   "tools/guards/usage-limit-wait": { kind: "Hook" },
 

@@ -442,20 +442,20 @@ def test_catalogue_only_labels_unsupported_selected_providers():
     options = {
         tool.name: option
         for tool, option in zip(
-            (tools["aboard"], tools["command-guard"], tools["redirect-subagents"]),
+            (tools["aboard"], tools["command-guard"], tools["usage-limit-wait"]),
             cli._tool_options(
-                [tools["aboard"], tools["command-guard"], tools["redirect-subagents"]],
+                [tools["aboard"], tools["command-guard"], tools["usage-limit-wait"]],
                 set(),
-                (Platform.CLAUDE, Platform.CHATGPT),
+                (Platform.CLAUDE, Platform.PI),
             ),
         )
     }
 
     assert options["aboard"].badge == ""
     assert options["command-guard"].badge == ""
-    assert options["redirect-subagents"].badge == "ChatGPT not supported"
+    assert options["usage-limit-wait"].badge == "Pi not supported"
     claude_only = cli._tool_options(
-        [tools["command-guard"]], set(), (Platform.CLAUDE,)
+        [tools["usage-limit-wait"]], set(), (Platform.CLAUDE,)
     )
     assert claude_only[0].badge == ""
 
@@ -1464,7 +1464,7 @@ def test_every_catalogue_manifest_loads():
         "improve-codebase-architecture", "senior-advisor", "grill-me-in-lavish",
         "prefer-edit-tool", "prefer-read-tool", "report-gotchas",
         "on-edit-block", "on-edit-reminder", "on-read-reminder",
-        "test-workflows", "commit",
+        "test-workflows", "commit", "redirect-subagents",
         "path-guard-common", "pi-path-guards",
     }.isdisjoint(tools)
     expected_categories = {
@@ -1497,7 +1497,7 @@ def test_every_catalogue_manifest_loads():
         "guards": {
             "command-guard", "slash-command-guard", "exclude-unwanted-tools", "no-new-documents",
             "prefer-fewer-comments",
-            "redirect-subagents", "usage-limit-wait",
+            "usage-limit-wait",
         },
         "vscode": {"aboard", "auto"},
         "internal": {"pi-transport"},
@@ -1508,7 +1508,7 @@ def test_every_catalogue_manifest_loads():
         category = tool.root.relative_to(catalogue_root).parts[0]
         actual_categories.setdefault(category, set()).add(name)
     assert actual_categories == expected_categories
-    assert sum(1 for tool in tools.values() if tool.selectable) == 54
+    assert sum(1 for tool in tools.values() if tool.selectable) == 53
     for tool in tools.values():
         resolve_dependencies([tool], tools)
 

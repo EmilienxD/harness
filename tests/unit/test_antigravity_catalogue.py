@@ -62,7 +62,6 @@ ANTIGRAVITY_HOOK_PACKAGES = (
 
 UNSUPPORTED_HOOK_PACKAGES = (
     "no-new-documents",
-    "redirect-subagents",
     "usage-limit-wait",
     "aboard",
 )
