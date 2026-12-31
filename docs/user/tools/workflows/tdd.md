@@ -25,7 +25,7 @@ The agent tests critical paths and complex logic through public interfaces. It w
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs the skill and testing/mocking guidelines—no test runner or project configuration. The agent uses your project's existing tests, ADRs, and repository instructions when present.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs the skill and testing/mocking guidelines, with no test runner or project configuration. The agent uses your project's existing tests, ADRs, and repository instructions when present.
 
 ## Example
 

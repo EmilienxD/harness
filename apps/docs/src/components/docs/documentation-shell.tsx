@@ -59,7 +59,17 @@ function SidebarNavigation({ groups, currentSlug, onNavigate }: { groups: NavGro
           </button>
         </h3>
         <div id={panelId} hidden={!expanded}>
-          {group.links.map(link => <Link key={link.slug} href={link.href} onClick={onNavigate} className={`sidebar-link ${link.slug === currentSlug ? "is-active" : ""}`} aria-current={link.slug === currentSlug ? "page" : undefined}>{link.title}</Link>)}
+          {group.links.map(link => (
+            <Link key={link.slug} href={link.href} onClick={onNavigate} className={`sidebar-link ${link.slug === currentSlug ? "is-active" : ""}`} aria-current={link.slug === currentSlug ? "page" : undefined}>
+              <span className="sidebar-link-title">{link.title}</span>
+              {(link.badge || link.external) && (
+                <span className="sidebar-badges">
+                  {link.external && <span className="sidebar-badge sidebar-badge--external" title="External third-party tool">Ext</span>}
+                  {link.badge && <span className="sidebar-badge">{link.badge}</span>}
+                </span>
+              )}
+            </Link>
+          ))}
         </div>
       </div>;
     })}

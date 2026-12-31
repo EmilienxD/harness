@@ -1,6 +1,6 @@
 # Aboard
 
-Aboard is a VS Code extension for Claude Code, ChatGPT, and Pi conversations. It opens interactive work and AUTO RUN workers in visible terminals, and one-shot work you never take over — automatic delegations and AUTO RUN's read-only exploration — in background processes, with fleet and activity tracking for both.
+Aboard is a VS Code extension for Claude Code, ChatGPT, and Pi conversations. It opens interactive work and AUTO RUN workers in visible terminals, and one-shot work you never take over (automatic delegations and AUTO RUN's read-only exploration) in background processes, with fleet and activity tracking for both.
 
 Install it through the [Harness catalogue](../../README.md#installation) by selecting `aboard`. Harness verifies the VSIX and installs the worker assets Aboard needs.
 

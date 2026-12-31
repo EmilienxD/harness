@@ -1,6 +1,6 @@
 # Grill-Me board
 
-A private board for visual design interviews with Claude Code, ChatGPT, Pi, and other skill-capable coding agents (including Antigravity). Your agent publishes questions through the portable `grill.py` CLI. You explore the options, answer them, review the combined prompt, and submit your answers on the board—whether the agent is currently waiting or offline. Each user deploys their own instance. There is no shared public board intended for users. See the [Grill me in cloud guide](../../docs/user/tools/workflows/grill-me-in-cloud.md) for installation and everyday use.
+A private board for visual design interviews with Claude Code, ChatGPT, Pi, and other skill-capable coding agents (including Antigravity). Your agent publishes questions through the portable `grill.py` CLI. You explore the options, answer them, review the combined prompt, and submit your answers on the board, whether the agent is currently waiting or offline. Each user deploys their own instance. There is no shared public board intended for users. See the [Grill me in cloud guide](../../docs/user/tools/workflows/grill-me-in-cloud.md) for installation and everyday use.
 
 ## What you can do
 
@@ -69,6 +69,6 @@ Review waits for changed diagrams and their images to save. Retry if a save fail
 
 The board is a personal tool, not a multi-user service. The four-digit code is a lightweight gate, not strong public-facing authentication. Only connect agents whose generated interactive content you trust to run in your browser.
 
-Keep session links and your access code private. Concurrent edits from two devices use the last saved value. Drafts stay private until you choose **Submit answers**; each submission is immutable, and you can confirm a newer submission while the round remains active. Submitting answers does not automatically wake up a stopped agent—reopen or message an agent to continue. Unfinished interviews remain available, and historical `provider:session` links continue to resolve. Finishing an interview archives it for 30 days before cleanup.
+Keep session links and your access code private. Concurrent edits from two devices use the last saved value. Drafts stay private until you choose **Submit answers**; each submission is immutable, and you can confirm a newer submission while the round remains active. Submitting answers does not automatically wake up a stopped agent; reopen or message an agent to continue. Unfinished interviews remain available, and historical `provider:session` links continue to resolve. Finishing an interview archives it for 30 days before cleanup.
 
 Restore a finished interview during that period if you need it again. Publishing a new round restores its interview automatically.

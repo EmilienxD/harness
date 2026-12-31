@@ -6,7 +6,7 @@ Remove `powershell`, `codemode`, `find`, `grep`, and `ls` from Pi's session tool
 
 ## When to use it
 
-Use this when you want a smaller, consistent tool set in Pi—for example, to keep agents on a preferred shell or search workflow. Other tools continue to follow Pi's normal selection rules.
+Use this when you want a smaller, consistent tool set in Pi, for example to keep agents on a preferred shell or search workflow. Other tools continue to follow Pi's normal selection rules.
 
 This is a tool preference, not a security boundary.
 

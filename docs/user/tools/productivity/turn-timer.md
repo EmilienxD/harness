@@ -16,7 +16,7 @@ See [Get started](../../getting-started.md) for installation options.
 
 ## When to use it
 
-Use `turn-timer` when you want a lightweight stopwatch to see how long a turn—including tool calls and automatic continuations—is taking.
+Use `turn-timer` when you want a lightweight stopwatch to see how long a turn (including tool calls and automatic continuations) is taking.
 
 ## How it works
 

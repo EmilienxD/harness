@@ -24,7 +24,7 @@ The footer displays:
 
 - **Project name** and **Git branch** (`main` is highlighted in red)
 - **Provider**, **model ID**, and **thinking level**
-- **Context usage** as `used/threshold/window` — for example, `125k/200k/256k` means 125,000 tokens used in a 256,000-token window, with automatic compaction at 200,000.
+- **Context usage** as `used/threshold/window`. For example, `125k/200k/256k` means 125,000 tokens used in a 256,000-token window, with automatic compaction at 200,000.
   - `off` as the threshold means automatic compaction is disabled.
   - `?` indicates a value is unavailable.
   - Usage color reflects pressure against the budget: **green** (< 50%), **blue** (50–74%), **yellow** (75–89%), and **red** (90%+).

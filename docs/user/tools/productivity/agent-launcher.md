@@ -1,6 +1,6 @@
 # Agent launcher
 
-Platforms: **Claude Code, ChatGPT/Codex, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Antigravity**.
 
 Launch Claude Code, Codex, or Antigravity with repeatable, project-specific settings while keeping your usual commands short.
 

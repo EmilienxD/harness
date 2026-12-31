@@ -16,7 +16,7 @@ See [Get started](../../getting-started.md) for installation options.
 
 ## When to use it
 
-Use `file-mentions` to hand Pi specific files or folder listings right in your prompt—such as a design doc or a couple of directories to compare—so the agent does not have to search for them first.
+Use `file-mentions` to hand Pi specific files or folder listings right in your prompt, such as a design doc or a couple of directories to compare, so the agent does not have to search for them first.
 
 ## How to use it
 

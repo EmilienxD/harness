@@ -1,5 +1,29 @@
 export type IconName = "rocket" | "settings" | "terminal" | "zap" | "shield" | "workflow" | "puzzle" | "git" | "book" | "layers";
 
+export type ToolKind =
+  | "Skill"
+  | "Skill set"
+  | "Skill + CLI"
+  | "CLI + Skill"
+  | "Hook"
+  | "Hook + Skill"
+  | "Pi extension"
+  | "VS Code extension"
+  | "Package";
+
+export interface ExternalSource {
+  creator: string;
+  url: string;
+  fork?: boolean;
+}
+
+export interface ToolMeta {
+  kind: ToolKind;
+  sidebarLabel?: string;
+  detail?: string;
+  external?: ExternalSource;
+}
+
 export interface ResourceCard {
   title: string;
   href: string;
@@ -40,6 +64,7 @@ export interface DocArticle {
   tab: string;
   description: string;
   platforms: string[];
+  meta?: ToolMeta;
   sourcePath: string;
   sections: DocSection[];
 }
@@ -48,6 +73,8 @@ export interface NavLink {
   slug: string;
   href: string;
   title: string;
+  badge?: string;
+  external?: boolean;
 }
 
 export interface NavGroupData {

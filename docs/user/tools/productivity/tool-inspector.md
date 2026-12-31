@@ -26,6 +26,6 @@ Use `tool-inspector` when debugging extensions, checking which tools are actuall
 
 ## Notes and caveats
 
-- Inspection is strictly local—it does not execute tools or send a model request.
+- Inspection is strictly local: it does not execute tools or send a model request.
 - If a Pi version does not support the startup listing hook, Pi shows a warning and `/tools` continues to work normally.
 

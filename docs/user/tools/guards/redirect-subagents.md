@@ -6,7 +6,7 @@ Intercept configured Claude Code built-in `Agent` subagents and run them through
 
 ## When to use it
 
-Use Redirect Subagents when you want specific built-in Claude Agent tasks—such as `Explore`—handled by another local backend or model profile (for example, to reduce Claude subscription usage).
+Use Redirect Subagents when you want specific built-in Claude Agent tasks (such as `Explore`) handled by another local backend or model profile (for example, to reduce Claude subscription usage).
 
 It only affects Claude Code's built-in `Agent` tool. It does not change top-level Claude sessions or Harness's separate `subagents` delegation package.
 

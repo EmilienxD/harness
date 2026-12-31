@@ -14,7 +14,7 @@ See [Get started](../../getting-started.md) for installation scope and platform 
 
 ## When to use it
 
-Use `caveman` when you want shorter, faster-to-scan replies—and fewer output tokens—during debugging, code review, or rapid iteration.
+Use `caveman` when you want shorter, faster-to-scan replies (and fewer output tokens) during debugging, code review, or rapid iteration.
 
 ## How to use it
 
