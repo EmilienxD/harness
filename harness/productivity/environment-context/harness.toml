@@ -1,7 +1,7 @@
 name = "environment-context"
 version = "1.0.0"
 description = "Add OS, fixed session-start time, and compact Git status with full file counts to Pi context"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#environment-context"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/environment-context.md"
 
 [platforms.claude]
 status = "unsupported"

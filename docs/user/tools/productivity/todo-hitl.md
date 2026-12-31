@@ -2,20 +2,35 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install todo-hitl`. See [installation and scope](../../getting-started.md).
+Mark deferred code work that needs a human decision with `TODO(HITL)` comments, then investigate and resolve them deliberately one at a time.
 
-## Use it
+## Install
 
-This package installs two skills in Claude Code, ChatGPT, and Pi. Invoke `/mark-as-todo-hitl`, `$mark-as-todo-hitl`, or Pi's `/skill:mark-as-todo-hitl` when code work must wait for a human decision. The agent adds a concise native-language comment such as `TODO(HITL): choose the retention period` at the relevant location and makes no other code changes.
+```bash
+harness install todo-hitl
+```
 
-## What happens
+This package installs two developer-invoked skills: `mark-as-todo-hitl` and `address-todo-hitl`. See [Get started](../../getting-started.md) for installation scope and platform options.
 
-Invoke `/address-todo-hitl` or `$address-todo-hitl` when you are ready to resolve one. The agent finds the most important marker, investigates surrounding code and tests, and proposes a concrete resolution. It waits for your agreement before modifying code. After implementation and verification, it removes the marker only if its work is complete, then reports the next remaining marker, if any.
+## When to use it
 
-## Practical note
+- Use **`mark-as-todo-hitl`** when you hit a choice or piece of work that must wait for human input and you want to leave a searchable marker without changing behavior.
+- Use **`address-todo-hitl`** when you are ready to inspect a marker, agree on a fix, and implement it.
 
-You can supply a marker or scope to `address-todo-hitl`. Without one, it ranks markers by impact, risk, and how much work they unblock. The marker stays in the code if the proposed resolution has not yet been agreed or completed.
+## How to use it
 
-## Pi usage
+Both skills are developer-invoked only.
 
-Use `/skill:mark-as-todo-hitl [task]`. Use `/skill:address-todo-hitl` to investigate a marker and agree on remediation before implementing it. Both shared skill entry points are installed.
+| Platform | Mark deferred work | Resolve deferred work |
+| --- | --- | --- |
+| Claude Code | `/mark-as-todo-hitl [deferred work]` | `/address-todo-hitl [marker or scope]` |
+| Antigravity | `/mark-as-todo-hitl [deferred work]` | `/address-todo-hitl [marker or scope]` |
+| ChatGPT | `$mark-as-todo-hitl [deferred work]` | `$address-todo-hitl [marker or scope]` |
+| Pi | `/skill:mark-as-todo-hitl [deferred work]` | `/skill:address-todo-hitl [marker or scope]` |
+
+## What to expect
+
+- **`mark-as-todo-hitl`** adds the shortest useful comment in the language's native syntax (for example, `TODO(HITL): choose the retention period`) at the relevant location and makes no other code changes. If the target or task is ambiguous, it asks one clarifying question.
+- **`address-todo-hitl`** finds the most important `TODO(HITL)` marker by impact, risk, and how much work it unblocks (or focuses on the marker/scope you specify). It reads surrounding code, callers, tests, and local docs, then recommends a concrete resolution and waits for your agreement before changing any code.
+- After implementation and verification, it removes the marker only once the work is complete, then asks if you want to move on to the next remaining marker (if any).
+

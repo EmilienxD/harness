@@ -2,20 +2,40 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install handoff`. See [installation and scope](../../getting-started.md).
+Compact the current conversation into a temporary handoff document so a fresh agent or session can pick up where you left off.
 
-## Use it
+## Install
 
-Invoke `/handoff` in Claude Code or `$handoff` in ChatGPT before moving work to another agent or session. Add a next-session focus if useful, for example `$handoff finish the migration checks`.
+```bash
+harness install handoff
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The skill writes a handoff document in your operating system's temporary directory. It summarizes the conversation, points to existing plans, commits, or diffs instead of copying them, and redacts sensitive information. Give the generated document to the receiving agent. For a `grill-me` design discussion whose reasoning trail must be preserved, use `handoff-grilling`.
+## When to use it
 
-## Practical note
+Use `handoff` when switching sessions, handing work to another agent, or starting fresh after a long thread without losing context.
 
-The optional text after the invocation sets the receiving session's focus. Keep referenced artifacts available to the next agent. The handoff intentionally points to them rather than embedding their full contents. Check the generated document's path before ending the original session.
+- Use **`handoff`** for a compact continuation summary.
+- Use [`handoff-grilling`](./handoff-grilling.md) when transferring a `grill-me` design discussion whose full reasoning trail, rejected alternatives, and verbatim initial request must be preserved.
 
-## Pi usage
+## How to use it
 
-Use `/skill:handoff`. The shared workflow writes a redacted temporary artifact. Native compaction does not replace the user-requested handoff document.
+`handoff` is developer-invoked only.
+
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/handoff [next-session focus]` |
+| Antigravity | `/handoff [next-session focus]` |
+| ChatGPT | `$handoff [next-session focus]` |
+| Pi | `/skill:handoff [next-session focus]` |
+
+Add an optional focus (for example, `finish the migration checks`) to tailor the document for what the next session will do.
+
+## What to expect
+
+- The document is saved to your operating system's temporary directory, not inside your repository.
+- Existing artifacts (specs, plans, ADRs, issues, commits, diffs) are referenced by path or URL instead of duplicated. Keep those artifacts accessible to the next session.
+- Sensitive information such as API keys, passwords, and personal data is redacted.
+- Note the generated file path before ending the original session so you can pass it to the next agent.
+

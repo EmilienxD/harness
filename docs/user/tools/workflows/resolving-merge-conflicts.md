@@ -6,24 +6,29 @@ Install with `harness install resolving-merge-conflicts`. See [installation and 
 
 ## When to use
 
-Use this skill while a Git merge or rebase is stopped on unresolved conflicts. It is intended to finish the operation, including its commits.
+Use `resolving-merge-conflicts` while a Git merge or rebase is stopped on unresolved conflicts. It is intended to resolve every conflict and finish the operation, including its commits.
+
+The agent may invoke this skill automatically when it encounters unresolved conflicts, or you can invoke it explicitly.
 
 ## Invocation
 
-Use `/resolving-merge-conflicts [context]` in Claude Code or `$resolving-merge-conflicts [context]` in ChatGPT. State the merge goal if it is not obvious from history.
+State the merge or rebase goal if it is not obvious from history.
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/resolving-merge-conflicts [context]` |
+| ChatGPT | `$resolving-merge-conflicts [context]` |
+| Pi | `/skill:resolving-merge-conflicts [context]` |
+| Antigravity | `/resolving-merge-conflicts [context]` |
 
 ## What happens
 
-The agent checks Git state, conflicting files, commits, and relevant issues or pull requests. It resolves each hunk according to both sides' intent, records trade-offs when needed, runs project checks, stages results, and finishes the merge or continues the rebase through all commits. It does not abort the operation.
+The agent checks Git state, conflicting files, commits, and relevant issues or pull requests. It resolves each hunk according to both sides' intent (noting trade-offs where incompatible), runs project checks, stages results, and finishes the merge or continues the rebase through all commits. It does not abort the operation.
 
-## Files and prerequisites
+## Prerequisites and limits
 
-Claude Code, ChatGPT, and Pi are supported. An in-progress Git merge or rebase and the repository's validation tools are practical prerequisites. The package installs a skill but no project configuration. Running it changes conflicted files and Git history.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. Requires an in-progress Git merge or rebase and your repository's validation tools. The package installs no project configuration. Running it modifies conflicted files and Git history.
 
 ## Example
 
 After `git rebase main` stops, use `/resolving-merge-conflicts Preserve the new authentication flow while rebasing billing`.
-
-## Pi usage
-
-Use `/skill:resolving-merge-conflicts`. The same merge/rebase intent tracing, resolution and project verification apply through native read, edit and shell tools.

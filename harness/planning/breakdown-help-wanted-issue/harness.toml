@@ -2,7 +2,7 @@ name = "breakdown-help-wanted-issue"
 version = "1.6.0"
 description = "Explore a request and agree with the user on what to build"
 requires = ["git", "gh"]
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/breakdown-help-wanted-issue.md"
 
 [platforms.claude]
 status = "supported"

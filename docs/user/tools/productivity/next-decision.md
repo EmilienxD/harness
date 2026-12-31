@@ -2,20 +2,45 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install next-decision`. See [installation and scope](../../getting-started.md).
+Work through a plan's open decisions one at a time, with four focused options and a clear recommendation in each round.
 
-## Use it
+## Install
 
-Invoke `/next-decision` in Claude Code or `$next-decision` in ChatGPT with a plan or topic, for example `$next-decision API migration plan`.
+```bash
+harness install next-decision
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-Each round selects the most important open choice whose prerequisites are settled, presents four viable options, recommends one, and waits for your answer. After you choose, the agent records the decision, updates an existing plan document when the task includes one, and continues to the next choice. It stops when none remain. Use `decisions` to review uncertain choices already made.
+## When to use it
 
-## Practical note
+Use `next-decision` when a plan or design has several unresolved questions and you want to settle them sequentially instead of answering a long wall of questions at once.
 
-Point the agent to an existing plan file when you want answers recorded there. You can accept the recommendation or choose another option. The skill then moves to the next ready decision. Facts the agent can establish from available context are resolved before asking you to decide.
+- Use **`next-decision`** to move *forward* through open choices in a plan.
+- Use [`decisions`](./decisions.md) to look *back* and flag low-confidence choices already made.
+- Use [`stop-overthinking`](./stop-overthinking.md) to cut analysis short and get a direct recommendation on whether to proceed.
 
-## Pi usage
+## How to use it
 
-Use `/skill:next-decision [plan]`. The shared workflow presents recommendations and waits for the user to choose before continuing the decision sequence.
+`next-decision` is developer-invoked only.
+
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/next-decision [plan or topic]` |
+| Antigravity | `/next-decision [plan or topic]` |
+| ChatGPT | `$next-decision [plan or topic]` |
+| Pi | `/skill:next-decision [plan or topic]` |
+
+Point to an existing plan file (for example, `docs/api-migration-plan.md`) if you want your answers written into it as you go.
+
+## What to expect
+
+Each round:
+
+1. Picks the highest-impact open choice whose prerequisites are already settled.
+2. Presents the four strongest distinct options.
+3. Recommends one option with a concise reason.
+4. Stops and waits for your choice.
+
+Facts the agent can look up directly from the codebase or context are resolved first rather than put to you as decisions. After you choose, the agent records the answer (and updates the plan file if one was provided), then moves to the next open decision until none remain.
+

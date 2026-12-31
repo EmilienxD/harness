@@ -17,7 +17,7 @@ harness install subagents --platform chatgpt --root <project-directory>
 - Use `--dry-run` to preview changes.
 - Restart your agent (or start a new Antigravity session) after installation. In Pi, you can use `/reload` instead.
 
-## Installation roots and shared ownership
+## Installation roots and ownership
 
 Each provider uses its native skill and configuration roots:
 
@@ -28,23 +28,19 @@ Each provider uses its native skill and configuration roots:
 | Pi (`pi`) | `.pi/skills/` | `~/.pi/agent/skills/` (or `$PI_CODING_AGENT_DIR/skills/`) | `.pi/settings.json`, `~/.pi/agent/settings.json` |
 | Antigravity (`antigravity`) | `.agents/skills/` | `~/.gemini/config/skills/` | `.agents/hooks.json`, `~/.gemini/config/hooks.json` |
 
-At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness tracks receipt ownership per provider: installing both providers shares the skill files without writing Codex-only `agents/openai.yaml` metadata for Antigravity, refuses to downgrade a shared file from a newer installed version, preserves user-modified starters and files, and removes a shared file only when its last owning provider is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`, and the [mid-prompt skills preview](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
+At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness manages shared files safely across providers, preserves user-modified starters and files, and removes a shared file only when the last provider using it is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `prefer-fewer-comments`, `enable-desktop-notification`, and [`mid-prompt-skills`](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
 
 ## Hosted Grill board
 
-[Grill me in cloud](tools/workflows/grill-me-in-cloud.md) connects to your own private deployment through its bundled CLI (`scripts/grill.py`). Set `HARNESS_GRILL_URL` to your deployment URL in the environment that launches the agent, and set `HARNESS_GRILL_CODE` to your deployment's four-digit access code. Aboard is not required. Never use another user's private deployment address.
+[Grill me in cloud](tools/workflows/grill-me-in-cloud.md) connects directly to your own private board deployment. Set `HARNESS_GRILL_URL` to your deployment URL in the environment that launches the agent, and set `HARNESS_GRILL_CODE` to your deployment's four-digit access code. Aboard is not required. Never use another user's private deployment address.
 
 Private project settings (`.harness/config.local.json`) take priority over shared project settings (`.harness/config.json`, URL only), personal settings (`~/.harness/config.json` or `$HARNESS_STATE_DIR/config.json`), and environment variables. The address and code can come from different settings. If the connection is unexpected, check for older private overrides. Shared project settings can supply the address, but not the private code.
 
 ## Agent launches
 
-[Agent launcher](tools/productivity/agent-launcher.md) shares one user-installed
-runtime across its provider and project receipts. Project installations lay down
-editable starters in `.harness/agent-launcher/`; user installations require a
-separate `--hns-init` per project. Antigravity's `agh` uses the same pinned runtime.
-It installs no Antigravity skill or native preferences.
+[Agent launcher](tools/productivity/agent-launcher.md) installs `cch`, `cxh`, and `agh` for your user. Project installations lay down editable starters in `.harness/agent-launcher/`; user installations require a separate `--hns-init` per project.
 
-[Subagents](tools/productivity/subagents.md) installs three skills and a pinned persistent runtime. The installer records its absolute uv executable path in each skill's `scripts/runtime.json` before computing ownership hashes or building the Pi package. Reinstall after moving your uv tool directory. The ephemeral installer is not the worker executable. Project and user installations register no communication hooks or Pi extensions. Upgrade all owners together after settling old sessions; [back up old work](tools/productivity/subagents.md#migration-and-recovery) first.
+[Subagents](tools/productivity/subagents.md) installs pairing and worker skills alongside a pinned background runtime with no communication hooks or Pi extensions. If you move your `uv` tool directory, reinstall `subagents` so the skills point to the new executable. Upgrade all installations sharing a runtime together after settling old sessions; [back up old work](tools/productivity/subagents.md#migration-and-recovery) first.
 
 [Aboard](tools/extensions/aboard.md) has separate VS Code settings for its panel and Auto Run.
 

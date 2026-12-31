@@ -10,7 +10,7 @@ Continue from your computer or phone. Answers save automatically, and submitting
 
 ## Personal deployment
 
-You need a Supabase project, a Vercel account, Node.js with npm, and access to this repository. Keep your deployment URL, access code, and server credentials private.
+You need a Supabase project, a Vercel account, and Node.js with npm. This repository is public, so you can import or clone it directly. Keep your deployment URL, access code, and server credentials private.
 
 ### Prepare Supabase
 
@@ -51,11 +51,11 @@ Replace both example values with your own deployment settings. No Aboard relay, 
 
 ## Keep your board up to date
 
-Follow this upgrade order when moving from older `2.x` relay-based releases to the portable `3.0.0` board and package:
+Follow this upgrade order when moving from older `2.x` relay-based releases to the portable `3.1.0` board and package:
 
-1. **Apply database migrations first:** from `apps/grill`, run `supabase db push` for your linked project. The forward migrations add immutable `grill_round_submissions`, backfill historical terminal-submitted deliveries, preserve existing rounds, assets, and legacy `provider:session` aliases, and retire the obsolete relay tables (`grill_deliveries`, `grill_aboard_presence`).
+1. **Apply database migrations first:** from `apps/grill`, run `supabase db push` for your linked project. The forward migrations create immutable submission records, backfill historical submitted answers, preserve existing rounds, assets, and legacy links, and retire the obsolete relay tables.
 2. **Deploy the board application second:** redeploy `apps/grill` through Vercel and reload open board tabs.
-3. **Upgrade the installed Harness package last:** run `harness upgrade` (or reinstall `grill-me-in-cloud` `3.0.0`) after finishing or recovering any in-flight `2.x` rounds.
+3. **Upgrade the installed Harness package last:** run `harness upgrade` (or reinstall `grill-me-in-cloud`) after finishing or recovering any in-flight `2.x` rounds.
 
 Check that you can open a round (including any older `provider:session` link), save answers, and submit a reviewed prompt for the CLI to retrieve.
 

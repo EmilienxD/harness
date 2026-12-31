@@ -15,7 +15,7 @@ If you prefer to keep the interview entirely in your conversation, use [grill-me
 
 You need your own private board, a Vercel account, and a Supabase project. Follow the [private deployment setup](https://github.com/EmilienxD/harness/tree/main/apps/grill#personal-deployment) before connecting the tool. There is no shared public instance. Keep your deployment address and access code private.
 
-Install for the supported Harness target you use. Run the matching command below, not all three. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
+Install for the supported Harness target you use. Run the matching command below, not all four. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
 
 ```bash
 harness install grill-me-in-cloud --platform claude
@@ -24,13 +24,13 @@ harness install grill-me-in-cloud --platform pi
 harness install grill-me-in-cloud --platform antigravity
 ```
 
-The package installs only the shared skill (`SKILL.md`, `scripts/grill.py`, and Codex discovery metadata for ChatGPT). It installs no hooks, no Pi extension, no background daemon, and requires neither Aboard nor Paseo. Restart Claude Code or ChatGPT after installation if needed; in Pi, restart or run `/reload`.
+The package installs only the shared skill and its helper CLI (plus provider discovery metadata for ChatGPT). It installs no hooks, no Pi extension, no background daemon, and requires neither Aboard nor Paseo. Restart Claude Code or ChatGPT after installation if needed; in Pi, restart or run `/reload`.
 
 ### Using the portable payload in other runtimes
 
 Harness officially installs and tracks receipts for Claude Code, ChatGPT, Pi, and Antigravity (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.gemini/config/skills/grill-me-in-cloud/` at user scope). Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory also works directly in other runtimes that support skills—without installing hooks or depending on Paseo:
 
-- **Other runtimes:** place `SKILL.md` and `scripts/grill.py` in the runtime's skill folder and configure `HARNESS_GRILL_URL` and `HARNESS_GRILL_CODE`.
+- **Other runtimes:** copy the installed `grill-me-in-cloud` skill directory into the runtime's skill folder and configure `HARNESS_GRILL_URL` and `HARNESS_GRILL_CODE`.
 
 ### Configure your private board
 
@@ -98,7 +98,7 @@ Older releases (`2.x`) used provider hooks, a Pi extension, and optional Aboard/
 
 1. **Database first:** run `supabase db push` in `apps/grill` so the forward migrations create immutable submissions, migrate historical terminal-submitted answers, and retire the old relay tables while keeping historical interviews, rounds, assets, and old `provider:session` links intact.
 2. **Board app second:** deploy the updated `apps/grill` build to Vercel and reload open board tabs.
-3. **Agent package last:** run `harness upgrade` (or `harness install grill-me-in-cloud --platform <target>`) to switch to `3.0.0`. Harness removes only its own legacy Grill hook fragments, scripts, and Pi extension while preserving unrelated hooks, shared dependencies needed by other packages (such as `pi-transport` for `subagents`), and your private board config.
+3. **Agent package last:** run `harness upgrade` (or `harness install grill-me-in-cloud --platform <target>`) to switch to `3.1.0`. Harness removes only its own legacy Grill hook fragments, scripts, and Pi extension while preserving unrelated hooks, shared dependencies needed by other packages, and your private board config.
 
 If an older `2.x` session had unfinished local drafts or outbox files staged before upgrading, Harness leaves them untouched outside the repository under your local state directory (`~/.local/state/harness/grill/` on Linux/macOS, `%LOCALAPPDATA%\harness\grill\` on Windows, or `$HARNESS_STATE_DIR/grill/`). Inspect `inboxes/` and `outbox/` there to recover any unpublished round JSON before clearing old directories manually.
 

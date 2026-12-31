@@ -1,7 +1,7 @@
 name = "tool-inspector"
 version = "1.0.4"
 description = "Show Pi's installed tools at startup and inspect their contracts with /tools"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#tool-inspector"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/tool-inspector.md"
 
 [platforms.claude]
 status = "unsupported"

@@ -12,7 +12,7 @@ Harness adds independently selectable tools to Claude Code, ChatGPT, Pi, and Ant
 
 ## Work with several agents
 
-- [Subagents](tools/productivity/subagents.md) delegates work to persistent conversations you can continue later.
+- [Subagents](tools/productivity/subagents.md) pairs local agent conversations and runs explicit cross-provider background workers.
 - [Aboard](tools/extensions/aboard.md) manages visible agent sessions and issue-driven Auto Run in VS Code.
 
 ## Find the right tool

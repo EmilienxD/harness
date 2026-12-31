@@ -2,28 +2,35 @@
 
 Platforms: **Pi**.
 
-Install with `harness install polished-code-blocks --platform pi`. See [installation and scope](../../getting-started.md).
+Display numbered code blocks in rounded frames with syntax highlighting, and copy any block cleanly with one command.
 
-`polished-code-blocks` replaces Pi's literal Markdown code fences with rounded frames, a language label with a block number (for example, `powershell #1`), and the active theme's syntax highlighting. Long lines wrap inside the frame. Nested blocks and streaming responses still use Pi's Markdown parser. No line numbers are added.
+## Install
 
-This changes all code blocks rendered by Pi's shared Markdown component, not raw tool output, stored messages, or model requests.
-
-```powershell
-harness install polished-code-blocks --platform pi --scope user
+```bash
+harness install polished-code-blocks --platform pi
 ```
 
-Restart Pi or run `/reload`, then run `/code-blocks` (or `/code-blocks demo`) for a local preview. Press any key to close it. The preview makes no model request and adds nothing to the conversation. Preview blocks are not assigned session numbers.
+Add `--scope user` to use it across projects. Restart Pi or run `/reload` after installing.
 
-Use `/copy-block 1` to copy block #1, or `/copy-block` with no argument to copy the latest assistant code block. Numbers start at 1 across assistant text on the active session branch, including nested blocks, and are rebuilt on resume, reload, and branch navigation. Copying preserves the original code's logical lines, indentation, and Unicode without fences, frames, padding, or terminal-width wrapping.
+See [Get started](../../getting-started.md) for installation options.
 
-It uses Pi's clipboard support, makes no model request, and also works with frames disabled. Only assistant text is numbered for copying, not thinking, tool output, or previews. At narrow widths the label may be truncated or the frame omitted. The copy number still works.
+## When to use it
 
-`/code-blocks off` restores the stock renderer.  `/code-blocks on` enables frames again. The extension starts enabled on each session start or reload. The toggle is not persisted. Very narrow layouts omit the frame.
+Use `polished-code-blocks` when you want code in assistant replies to stand out cleanly from prose and want exact, fence-free copying without manually selecting wrapped terminal lines.
 
-It does not replace Calm's tool or thinking renderers. To remove it:
+## How to use it
 
-```powershell
-uv run harness uninstall polished-code-blocks --platform pi --scope user
-```
+Frames are enabled automatically on each session start or reload.
 
-Run `/reload` after removal to restore native rendering.
+- **`/code-blocks`** (or **`/code-blocks demo`**): Opens a local preview of framed blocks with no model request. Press any key to close it. Preview blocks are not numbered.
+- **`/code-blocks off`** / **`/code-blocks on`**: Temporarily switch back to Pi's default code fences or re-enable frames. This toggle resets to enabled on the next session start or reload.
+- **`/copy-block [number]`**: Copy a numbered assistant code block (for example, `/copy-block 1`), or omit the number to copy the latest block. Copying works even when frames are turned off, preserves original indentation, lines, and Unicode (without frames, fences, or terminal wrapping), and makes no model request.
+
+## Notes and caveats
+
+- Block numbers start at `1` across assistant messages on the active session branch (including nested blocks) and update automatically on resume, reload, and branch navigation.
+- Only assistant text blocks are numbered for copying—not thinking output, tool output, or previews.
+- At very narrow terminal widths, the language label may truncate or the frame may be omitted, but block numbers still work with `/copy-block`.
+- Does not affect Calm's tool or thinking display, raw tool output, stored messages, or model requests.
+- To remove it, run `harness uninstall polished-code-blocks --platform pi` (adding `--scope user` if installed globally), then run `/reload`.
+

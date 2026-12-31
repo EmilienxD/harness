@@ -4,10 +4,32 @@ Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Install with `harness install flush-out-useless-tests`. See [installation and scope](../../getting-started.md).
 
-Runs scoped tests first and audits only passing tests for useless assertions, duplicates, and weak contracts. Inspects up to 35 test files unless you request more, with no per-test limit. Reports scope and recommendations for approval before cleanup, then verifies the remaining audited tests and gives a brief summary.
+## When to use
 
-Use `/flush-out-useless-tests [path or module]` in Claude Code or `$flush-out-useless-tests [path or module]` in ChatGPT.
+Use `flush-out-useless-tests` to prune low-value tests—tautologies, mock self-assertions, assertions that cannot fail, private-state checks, and duplicate happy-path clones—without weakening real behavioral coverage.
 
-## Pi usage
+This skill is developer-invoked only; agents do not trigger it automatically.
 
-Use `/skill:flush-out-useless-tests [path or module]`. Run scoped tests first, audit passing tests, obtain approval for cleanup, then rerun the audited tests.
+## Invocation
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/flush-out-useless-tests [path or module]` |
+| ChatGPT | `$flush-out-useless-tests [path or module]` |
+| Pi | `/skill:flush-out-useless-tests [path or module]` |
+| Antigravity | `/flush-out-useless-tests [path or module]` |
+
+## What happens
+
+1. **Establishes a passing baseline**: runs the scoped tests first and excludes failing, skipped, or unexecuted tests. Inspects up to **35 distinct test files** per invocation unless you explicitly ask for more.
+2. **Evaluates each passing test**: identifies the contract checked and recommends Delete, Rewrite, Keep, or Investigate with concrete evidence.
+3. **Waits for your approval**: reports findings and proposed deletions or rewrites directly in chat before touching any file.
+4. **Cleans up and verifies**: applies approved edits (leaving production code unchanged), reruns the remaining audited tests to catch regressions, and summarizes the results.
+
+## Prerequisites and limits
+
+Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs only the skill and uses your project's existing test runner.
+
+## Example
+
+`/flush-out-useless-tests src/billing` runs the billing tests, audits the passing ones, and proposes cleanup for approval.

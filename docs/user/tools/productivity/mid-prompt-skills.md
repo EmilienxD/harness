@@ -1,39 +1,51 @@
 # Mid-prompt skills
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity CLI**.
+Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity CLI**.
 
-Install with `harness install mid-prompt-skills`. See [installation and scope](../../getting-started.md).
+Expand invocable skills even when you mention them after other text in your prompt—for example, `Review this change /decisions` in Claude Code or Antigravity, or `Review this change $decisions` in ChatGPT. Leading invocations remain handled by each provider's native skill loader.
 
-## Use it
+## Install
 
-`mid-prompt-skills` uses Claude Code/ChatGPT hooks and a native Pi input extension. Once installed, it expands an invocable skill even when the mention appears after other text in your message.
+```bash
+harness install mid-prompt-skills
+```
 
-For example, `Review this change /decisions` works in Claude Code and `Review this change $decisions` works in ChatGPT. A leading invocation remains handled by the provider's native skill loader.
+Add `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform antigravity` as needed, and `--scope user` to install for your user profile. See [installation and scope](../../getting-started.md).
 
-## What happens
+`mid-prompt-skills` uses native hooks on Claude Code, ChatGPT, and Antigravity, and an input extension on Pi. No extra CLI, MCP server, or second model call is required.
 
-In Claude Code, arguments run from the skill mention to the end of its line or the next skill mention. The hook skips skills Claude already expanded, skills disabled in `skillOverrides`, and skills marked `user-invocable: false` or `context: fork`. It searches managed, personal, and project skills and `.claude/commands/`. Plugin skills and skills from `--add-dir` are outside its search.
+## How it works by provider
 
-It cannot reproduce shell injection in skill content or frontmatter controls such as `allowed-tools` and `model`. Place a skill at the beginning of the prompt when those features matter.
+### Claude Code
 
-In ChatGPT, the hook recognizes a bare `$skill-name` and the linked mention created by the skill picker. Bare names search `.agents/skills` from the working directory through the repository root, the user's `~/.agents/skills`, and local Codex skill roots. A linked mention loads its selected agent instructions, so plugin skills work when selected through the picker.
+Arguments run from the skill mention to the end of its line or the next skill mention. The hook ignores fenced code blocks, skills Claude already expanded, skills disabled in `skillOverrides`, and skills marked `user-invocable: false` or `context: fork`.
 
-ChatGPT skills receive the original prompt rather than Claude-style argument substitution. Both adapters ignore mentions inside fenced code blocks.
+It searches managed, personal, and project skills plus `.claude/commands/`. Plugin skills and skills from `--add-dir` are outside its search. Because it expands after the prompt is submitted, it cannot reproduce shell injection inside skill content or frontmatter controls such as `allowed-tools` and `model`—put a skill at the start of your prompt when you need those features.
 
-## Practical note
+### ChatGPT/Codex
 
-If a mid-message invocation stays plain text, confirm that the skill is stored in one of the searched locations or select it through ChatGPT's skill picker. Put examples containing `/skill-name` or `$skill-name` in fenced code blocks when you want them treated as examples rather than invocations.
+Recognizes bare `$skill-name` mentions and linked mentions created by the skill picker, ignoring fenced code blocks. Bare names search `.agents/skills` from the working directory through the repository root, `~/.agents/skills`, and local Codex skill roots. Linked mentions load the selected skill instructions directly, so plugin skills work when chosen through the picker.
 
-## Antigravity CLI
+ChatGPT skills receive the original prompt rather than Claude-style argument substitution.
 
-Install with `harness install mid-prompt-skills --platform antigravity`. To install for your user, add `--scope user`. Start a new Antigravity session and use its ordinary hook approval flow. No Paseo extension, MCP server, extra CLI, or second model is required by the hook.
+### Pi
 
-Use `Investigate this change, then /decisions`. The native loader keeps consecutive **leading** commands. For later names the adapter adds one user-level instruction step per distinct skill, in mention order, with the skill's source directory for relative references. It does not replace the message, run skill scripts, grant tool permissions, or terminate a turn.
+Uses a native input extension to expand later `/skill:name` mentions from Pi's resolved skills (including explicit-only and package skills). A leading invocation stays with Pi's native loader, and mentions inside fenced code blocks or inline code are skipped.
 
-- **Discovery:** One mounted workspace. For direct, unversioned folders whose names match their skill names, the selected order is CLI-specific personal skills (`~/.gemini/antigravity-cli/skills/`, `~/.gemini/skills/`), the mounted project's `.agents/skills/` when Antigravity actually dispatches that project's hook, `~/.gemini/config/skills/`, then `~/.agents/skills/`. Manual-only skills can be named explicitly. A slash-disabled winner is not loaded, including when a lower-priority copy exists. A collision between the two CLI-specific roots is skipped because their tie-break is not documented.
-- **Trust:** A personal hook does not treat the list of mounted workspaces as proof of approval. It reads personal skills only, skipping names shadowed by a local directory. To load repository skills, install and approve the project hook. Neither registration walks into parent repositories or follows skill symlinks. When both registrations exist, the personal hook defers to the project copy.
-- **Limits:** No plugin catalogue, renamed skills, version channels, symlinks, multi-root resolution or arbitrary paths. Personal manifest exclusions apply per skill, except for the two CLI-specific roots. Custom personal entries block personal fallback. Inherited manifests, project manifests and repository customization configurations prevent expansion. Use a native leading invocation instead. Put examples in fenced code blocks.
-- **Turn identity:** On the first `PreInvocation`, the adapter requires the final record in the bounded transcript tail to be a matching `USER_INPUT` with a step index. For `USER_EXPLICIT` records the hook checks the first `USER_REQUEST` and ignores the accompanying metadata. Missing or unfamiliar records produce no injection. A small database under `$HARNESS_STATE_DIR/mid-prompt-skills/` (default: `~/.harness/mid-prompt-skills/`) stores only a session hash and last handled input index. Identical submissions at new indices work; retries and background callbacks do not reuse a completed input.
-- **Verification boundary:** On Windows, installed project/user hook subprocesses were exercised with synthetic event sequences, racing retries, and disposable relative-file effects. Authenticated `agy` 1.6.6 ACP and Paseo 0.23.2 (separate local daemon, MCP disabled) ran project hooks with manual-only skills. Two ordered markers appeared on both identical submissions. A relative file read returned a fresh test value. A mixed leading/later turn injected one later skill on invocation zero and none after the tool call. Fenced examples did not advance the cursor.
+### Antigravity CLI
 
-Contracts: [PreInvocation hooks](https://antigravity.google/docs/hooks/), [ACP hook working directory](https://antigravity.google/docs/ide/extensions/acp/), [agent skills](https://antigravity.google/docs/skills/), [CLI discovery precedence](https://antigravity.google/docs/customization-discovery/?tab=cli).
+Start a new Antigravity session after installing and approve the hook when prompted.
+
+When you write something like `Investigate this change, then /decisions`, consecutive leading commands stay with Antigravity's native loader. For later mentions, the adapter adds one user-level instruction step per distinct skill in mention order, including the skill's source directory for relative references. It does not replace your message, run skill scripts, grant tool permissions, or terminate a turn.
+
+- **Discovery order:** Within a single mounted workspace, direct unversioned skill folders are searched in order: CLI-specific personal skills (`~/.gemini/antigravity-cli/skills/`, `~/.gemini/skills/`), the mounted project's `.agents/skills/` (when that project's hook is active), `~/.gemini/config/skills/`, and `~/.agents/skills/`. Manual-only skills can be invoked by name. Disabled skills and ambiguous collisions between the two CLI-specific personal roots are skipped.
+- **Trust boundary:** A user-scope hook reads personal skills only and does not load repository skills just because a workspace is mounted. To load project skills, install and approve the project-scope hook. When both exist, the personal hook defers to the project copy.
+- **Limits:** No plugin catalog, renamed skills, version channels, symlinks, multi-root resolution, or arbitrary paths. Custom personal manifest entries and inherited/project manifests can disable expansion for affected skills; use a leading native invocation instead.
+- **State:** Tracks only a session hash and the last handled input index under `$HARNESS_STATE_DIR/mid-prompt-skills/` (default `~/.harness/mid-prompt-skills/`), so identical prompts at new turns expand normally while retries do not re-trigger.
+
+See Google's documentation for [PreInvocation hooks](https://antigravity.google/docs/hooks/), [ACP hook working directory](https://antigravity.google/docs/ide/extensions/acp/), [agent skills](https://antigravity.google/docs/skills/), and [CLI discovery precedence](https://antigravity.google/docs/customization-discovery/?tab=cli).
+
+## Practical tips
+
+- If a mid-prompt mention stays plain text, confirm the skill is in one of the searched locations (or select it with ChatGPT's skill picker).
+- Wrap example mentions like `/skill-name` or `$skill-name` in fenced code blocks when you do not want them expanded.

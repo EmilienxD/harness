@@ -1,7 +1,7 @@
 name = "effort-alias"
 version = "1.0.0"
 description = "Alias Pi's /thinking command as /effort to set session reasoning effort"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#effort-alias"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/effort-alias.md"
 
 [platforms.claude]
 status = "unsupported"

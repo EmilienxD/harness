@@ -6,26 +6,29 @@ Install with `harness install setup-help`. See [installation and scope](../../ge
 
 ## When to use
 
-Use `setup-help` when you want to install, configure, or get something working with one verified action at a time.
+Use `setup-help` when you want to install, configure, or get something working with one clear, verified action at a time.
+
+This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Invocation
 
-Use `/setup-help [what to set up]` in Claude Code or `$setup-help [what to set up]` in ChatGPT. Give the target system and any current screen or setup state you can describe.
+Give the target system and any current screen or setup state you can describe.
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/setup-help [what to set up]` |
+| ChatGPT | `$setup-help [what to set up]` |
+| Pi | `/skill:setup-help [what to set up]` |
+| Antigravity | `/setup-help [what to set up]` |
 
 ## What happens
 
-The agent builds a complete checklist from your outline, project docs, the current screen, and prerequisites. Every reply gives one coherent current step with the values needed to complete it, followed by a divider and a short numbered “Still remaining” list. When you finish a step, the next moves into focus. New requirements are added to the checklist as they are discovered.
+The agent builds a complete checklist from your outline, project docs, the current screen, and prerequisites. Every reply gives one coherent current step with the values needed to complete it, followed by a divider and a short numbered **Still remaining** list (never more than eight headline items). When you finish a step, the next moves into focus. Newly discovered requirements are added to the checklist immediately.
 
-The visible remainder never exceeds eight headline items.
+## Prerequisites and limits
 
-## Files and prerequisites
-
-Claude Code, ChatGPT, and Pi are supported. The package installs a skill only. Actual commands, files, accounts, and prerequisites depend on the setup task. No fixed project configuration is added by this package.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs only the skill and adds no project configuration. Actual commands, files, accounts, and prerequisites depend on the setup task.
 
 ## Example
 
 `/setup-help Configure this project's development environment on Windows` starts with the first required action and shows what remains.
-
-## Pi usage
-
-Use `/skill:setup-help [setup task]`. The shared setup checklist keeps one current verified action visible with the remaining checklist.

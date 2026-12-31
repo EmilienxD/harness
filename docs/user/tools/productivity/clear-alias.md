@@ -2,12 +2,23 @@
 
 Platforms: **Pi**.
 
-Install with `harness install clear-alias --platform pi`. See [installation and scope](../../getting-started.md).
+Adds `/clear` as an alias for Pi's `/new` command to start a fresh session quickly.
 
-`clear-alias` is a Pi-only extension that adds `/clear` as an alias for `/new`. It starts a fresh session without a model request. It does not delete saved sessions.
+## Install
 
-```powershell
-harness install clear-alias --platform pi --scope user
+```bash
+harness install clear-alias --platform pi
 ```
 
-Restart Pi or run `/reload`, then use `/clear`.
+Add `--scope user` to use it across projects. Restart Pi or run `/reload` after installing.
+
+See [Get started](../../getting-started.md) for installation options.
+
+## When to use it
+
+Use `clear-alias` if you are used to typing `/clear` (from Claude Code or your terminal) to begin a new conversation.
+
+## How to use it
+
+Run **`/clear`** to start a fresh session immediately without sending a model request. Existing saved sessions are not deleted.
+

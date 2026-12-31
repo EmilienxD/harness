@@ -1,7 +1,7 @@
 name = "file-mentions"
 version = "1.2.1"
 description = "Automatically include @referenced text files and bounded folder listings in Pi prompts"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#file-mentions"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/file-mentions.md"
 
 [platforms.claude]
 status = "unsupported"

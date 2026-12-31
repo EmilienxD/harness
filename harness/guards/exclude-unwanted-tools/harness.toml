@@ -1,7 +1,7 @@
 name = "exclude-unwanted-tools"
 version = "1.0.1"
 description = "Exclude powershell, codemode, find, grep, and ls from Pi's tool registry"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#exclude-unwanted-tools"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/exclude-unwanted-tools.md"
 
 [platforms.claude]
 status = "unsupported"

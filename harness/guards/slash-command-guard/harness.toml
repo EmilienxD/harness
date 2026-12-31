@@ -1,7 +1,7 @@
 name = "slash-command-guard"
 version = "1.0.1"
 description = "Reject unknown leading slash commands in Pi before they reach the model"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#slash-command-guard"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/slash-command-guard.md"
 
 [platforms.claude]
 status = "unsupported"

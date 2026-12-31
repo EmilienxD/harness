@@ -1,7 +1,7 @@
 name = "clear-alias"
 version = "1.0.1"
 description = "Alias Pi's /new command as /clear to start a fresh session"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#clear-alias"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/clear-alias.md"
 
 [platforms.claude]
 status = "unsupported"

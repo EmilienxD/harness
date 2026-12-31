@@ -1,18 +1,45 @@
 # Chrome DevTools
 
-Platforms: **Claude Code, ChatGPT, Pi**.
+Platforms: **Claude Code, ChatGPT/Codex, Pi**.
 
-Install with `harness install chrome-devtools`. See [installation and scope](../../getting-started.md).
+Give your agent direct browser automation and debugging through Google's `chrome-devtools` CLI—for inspecting live pages, clicking and filling forms, reading console and network logs, taking screenshots, and running performance traces.
+
+This optional integration installs Google's `chrome-devtools-mcp` npm package (currently `1.11.0`) along with its matching `chrome-devtools-cli` skill. It uses shell commands and adds no MCP server configuration or native browser tools.
+
+## Prerequisites
+
+- **Node.js** `^20.19.0`, `^22.12.0`, or `>=23`
+- **npm**
+- **Google Chrome**
+
+The CLI is maintained by Google and marked experimental upstream.
+
+## Install
 
 ```powershell
 harness install chrome-devtools --platform pi
 # Also supports --platform claude or --platform chatgpt, and --scope user.
 ```
 
-This optional integration installs Google's `chrome-devtools-mcp` npm package at version `1.11.0`, exposing the `chrome-devtools` CLI, and the matching upstream `chrome-devtools-cli` skill. Node.js `^20.19.0`, `^22.12.0`, or `>=23`, npm, and Google Chrome are required. The CLI is experimental upstream. Harness forwards installation to npm.  Google maintains the browser implementation.
+See [installation and scope](../../getting-started.md) for general options. After installing, restart your agent (or run `/reload` in Pi) to discover the skill.
 
-Invoke `/chrome-devtools-cli` in Claude Code, `$chrome-devtools-cli` in ChatGPT/Codex, or `/skill:chrome-devtools-cli` in Pi. The agent can also select the skill for browser work. Restart the provider or run `/reload` in Pi to discover it. The skill uses shell commands. Installation adds no MCP server configuration or native browser tools.
+## Usage
 
-The first browser command starts the upstream daemon, which retains pages across commands. Use `chrome-devtools list_pages` to inspect it and `chrome-devtools stop` when finished. Browser profiles, daemon state, and upstream telemetry settings remain upstream-owned.
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/chrome-devtools-cli` |
+| ChatGPT/Codex | `$chrome-devtools-cli` |
+| Pi | `/skill:chrome-devtools-cli` |
 
-See the [upstream CLI documentation](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/a878bcad39584337e055778353246820deafa7c0/docs/cli.md) for connection and browser options.
+The agent can also select the skill automatically when you ask for browser work.
+
+## Managing the browser daemon
+
+The first browser command starts the upstream daemon automatically and keeps pages open across commands.
+
+```bash
+chrome-devtools list_pages   # Inspect open pages
+chrome-devtools stop         # Stop the daemon when finished
+```
+
+Browser profiles, daemon state, and telemetry settings are owned by the upstream package. See the [upstream CLI documentation](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/a878bcad39584337e055778353246820deafa7c0/docs/cli.md) for connection and browser options.

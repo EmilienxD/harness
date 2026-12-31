@@ -2,758 +2,108 @@
 
 # Harness
 
-Harness is a catalogue and installer for small, independently selectable agent skills, hooks, command-line tools, and the optional Aboard VS Code extension. It supports Claude Code and ChatGPT without making you adopt an all-or-nothing workflow.
+Harness is a catalogue and installer for small, independently selectable skills, hooks, CLI tools, and the optional Aboard VS Code extension for **Claude Code**, **ChatGPT**, **Pi**, and **Antigravity**.
 
-Pi and Antigravity are opt-in installation targets. Each [tool guide](docs/user/index.md) lists its supported platforms, configuration, implementation decisions and verification limits.
-
-The project is built around deliberate control. Most skills run only when you invoke them. Hooks act at narrow, visible lifecycle boundaries, with editable policies where configuration is needed. Aboard keeps delegated and automated work in visible terminals that you can inspect, stop, and resume.
+Pick only the tools you want. Most skills run only when you invoke them, hooks act at narrow lifecycle boundaries with editable TOML policies, and you can install per project or across all your projects.
 
 ## Installation
 
-Run the latest version of the ephemeral installer:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run the interactive catalogue from your project directory:
 
 ```bash
 uvx --from "git+https://github.com/EmilienxD/harness" harness
 ```
 
-The interactive catalogue asks for Claude Code, ChatGPT, Pi, and/or Antigravity, project or user scope, and the packages you want. Rerun it to add, upgrade, or remove selections. Existing selections start checked, dependencies are handled automatically, user-edited starter files are preserved, and the final plan is shown before anything changes. Removing a selection retains reusable dependencies as independent selections; dependencies declared as coupled components are removed when nothing else requires them. When a package would land on a file Harness does not own, the installer lists those files and asks whether to overwrite them or abandon the installation; approved files become Harness-owned and are removed again on uninstall. A machine-level product a package installs — a `uv` tool or a VS Code extension — gets the same treatment: if one is already present and no Harness receipt accounts for it, the installer names it and asks whether to take ownership, which replaces it with the pinned version and removes it again on uninstall.
+Choose your agents, scope (project or user), and tools, then review the plan before applying it. Restart your agent afterward (or run `/reload` in Pi). User-edited starter files are preserved on upgrades, and rerunning the catalogue lets you add, update, or remove tools at any time.
 
-When selected packages include skills for Claude Code, the catalogue asks whether to copy the skills or install them in `.agents/skills` and symlink each `.claude/skills/<name>` directory to its counterpart. Copy is the default for a new installation; later runs remember the chosen mode. In a clone or worktree without local receipts, Harness recognizes existing `.claude/skills/<name>` symlinks to the same checkout's `.agents/skills/<name>` and preserves that layout. These pre-existing links remain unowned and survive uninstall; unrelated links and symlinked parent directories are rejected. Differing unowned payload files still require overwrite approval. Non-interactive `install` and `upgrade` accept `--skill-mode copy|symlink` to choose or change it. Hooks and other platform-specific files still use their own provider directories.
-
-In a Git repository, symlink mode depends on Git and the operating system recreating directory symlinks when a clone or worktree is checked out. On Windows, set `git config --global core.symlinks true` and enable symlink creation before creating worktrees. If symlink checkout is disabled, Git writes each link target as a plain text file. Harness warns when project symlink mode is selected in a Git worktree. Use copy mode when the committed project files must work without symlink support.
-
-When rerunning the interactive catalogue, optional updates appear in a separate
-dot picker with nothing selected. Leave a package unselected there to keep its
-installed version. Updates required by a newly selected or updated package are
-explained before the final confirmation. Adding or removing selections preserves
-other installed packages and their dependencies. In scripts, `install` updates
-only explicitly named packages and any required dependencies; `uninstall`
-preserves the packages being kept. Use `upgrade` to update all installed selections.
-
-For scripts and agents, use the non-interactive commands:
+For scripts and automation, use the non-interactive commands:
 
 ```bash
-# Add packages without changing other selections
+# Install packages for Claude Code and ChatGPT (default platforms)
 uvx --from "git+https://github.com/EmilienxD/harness" harness install audit issue-writers
 
-# Preview a ChatGPT-only install
-uvx --from "git+https://github.com/EmilienxD/harness" harness install command-guard \
-  --platform chatgpt --dry-run --json
+# Target Pi or Antigravity explicitly, or preview with --dry-run
+uvx --from "git+https://github.com/EmilienxD/harness" harness install command-guard --platform antigravity --dry-run
 
-# Inspect, upgrade, or remove packages
+# Inspect, upgrade, or remove selections
 uvx --from "git+https://github.com/EmilienxD/harness" harness list
 uvx --from "git+https://github.com/EmilienxD/harness" harness info subagents
 uvx --from "git+https://github.com/EmilienxD/harness" harness upgrade
 uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall audit
 ```
 
-Commands default to project scope in the current directory and Claude Code plus ChatGPT. Select `--platform pi` or `--platform antigravity` explicitly for those providers. Use `--scope user`, `--root <path>`, or repeat `--platform` to narrow the target. Every mutating command supports `--dry-run`; every installer command supports `--json`. `install` and `upgrade` fail rather than replace files Harness does not own; rerun them with `--overwrite` to take those files over, and with `--adopt` to take over host products installed outside Harness. Run `harness --help` for the complete CLI.
+Invoke skills as `/skill-name` in Claude Code and Antigravity, `$skill-name` in ChatGPT, or `/skill:skill-name` in Pi. Use `--scope user` to install across all projects, `--root <path>` to target another directory, or `--json` for machine-readable output. See [Get started](docs/user/getting-started.md) and [Configuration](docs/user/configuration.md) for scopes, shared roots, and options.
 
-Antigravity (`agy`) supports 28 portable first-party skill packages plus native `command-guard`, `prefer-fewer-comments`, and `enable-desktop-notification` hooks via `--platform antigravity`: `audit`, `breakdown-help-wanted-issue`, `caveman`, `cleanup-git`, `command-guard`, `decisions`, `enable-desktop-notification`, `flush-out-useless-tests`, `grill-me`, `grill-me-in-cloud`, `handoff`, `handoff-grilling`, `issue-readers`, `issue-writers`, `next-decision`, `prefer-fewer-comments`, `prototype`, `read-all-adrs`, `resolving-merge-conflicts`, `setup-command-aliases`, `setup-git-worktree-maker`, `setup-help`, `setup-text-replacements`, `stop-overthinking`, `tdd`, `todo-hitl`, `web-toolkit`, `websearch`, `writing-adrs`, `writing-for-agents`, and `zoom-out`. Project skills install to `.agents/skills/` (shared safely with Codex through receipt-based co-ownership without installing Codex-only `agents/openai.yaml` metadata); personal skills install to `~/.gemini/config/skills/`. Native Antigravity hooks merge into `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) while sharing `.harness/guards/*.toml` policies. Invoke Antigravity skills with `/skill-name`.
+## Tools
 
-Pi-compatible shared packages are `tdd`, `resolving-merge-conflicts`,
-`setup-git-worktree-maker`, `audit`, `grill-me`, `grill-me-in-cloud`, `breakdown-help-wanted-issue`,
-`read-all-adrs`, `writing-adrs`, `writing-for-agents`, `zoom-out`, `prototype`,
-`lavish`, `handoff`, `handoff-grilling`, `todo-hitl`, `decisions`, `next-decision`,
-`stop-overthinking`, `setup-command-aliases`, and `setup-text-replacements`, plus
-`flush-out-useless-tests`. For example, run `uv run harness install tdd audit --platform pi`
-from this checkout, then invoke `/skill:tdd` or `/skill:audit` in Pi. `todo-hitl` installs
-`/skill:mark-as-todo-hitl` and `/skill:address-todo-hitl`.
-Project skills live in `.pi/skills`; user skills live in `~/.pi/agent/skills`, or the agent
-directory selected by `PI_CODING_AGENT_DIR`. Review project resources before granting Pi trust.
-Pi extensions use native package identities: a trusted project's enabled copy replaces the
-same tool at user scope, while other user extensions remain available. Removing the project
-copy restores the user copy on the next launch or `/reload`. Explicit project package filters
-also take precedence. Harness builds complete local npm packages and calls `pi install` and
-`pi remove`; Pi manages their files and npm metadata. The cached `.tgz` is the installation
-source and contains the extension, skills and required helpers. No registry publication is needed.
-This layout assumes fresh Pi installations.
-Audit runs in the current session or delegates when provider delegation tools (such as `subagents`) are available, and saves independent findings under Git-ignored `.harness/audits/` by default. UI prototypes
-require available browser tools, Lavish requires `npx` and external browser review, GitHub
-lookup requires authenticated `gh`, and text replacements remain Windows-only.
+All 54 selectable tools in the active catalogue are listed below. Click a tool name for its full guide (platforms, configuration, and usage).
 
-Install Pi issue workflows with `uv run harness install issue-readers issue-writers --platform pi`,
-then run `/reload`. Both packages install standalone skills with no hooks, settings fragments, or
-Pi extensions. `issue-readers` installs `/skill:address-this` and `/skill:review-this` with a bundled
-`scripts/issue_context.py` script that fetches complete paginated issue context (comments, labels,
-relationships, blockers, mentioning PRs) at `HARNESS_ISSUE_CONTEXT_DEPTH` (default 1) and pins local
-review targets explicitly. `issue-writers` installs `/skill:to-spec` and `/skill:draft-issues`, each with a bundled `scripts/issue_drafts.py` CLI (`start`, `list`,
-`publish --dry`, `publish`) that stores portable Markdown batches in
-`.harness/issue-drafts/<name>-<id>/` and ignores them via `.git/info/exclude` when writable (never modifying tracked
-`.gitignore`), resumes across fresh conversations and providers without expiry, and creates verified
-native GitHub sub-issue and blocking links. Both packages support project and user installation;
-issue-reader starter bodies remain user-editable.
-
-`harness install prefer-fewer-comments --platform pi` adds advisory comment budgets to local
-native `write` and `edit`, including nested calls. Its default budgets are active immediately.
-It compares immutable contents captured inside Pi's mutation queue, excludes unchanged comment
-bodies, and appends feedback after successful writes. Cooldown follows native session ancestry
-through reload/resume/tree navigation. Shell writes and competing remote tool replacements require
-separate integration. See the [policy and Pi coverage](docs/user/tools/guards/prefer-fewer-comments.md#pi).
-
-## Reference
-
-Claude Code invokes a skill as `/skill-name`; ChatGPT uses `$skill-name`; Pi uses `/skill:skill-name`; Antigravity uses `/skill-name` for its supported skills. Deterministic commands such as `/enable-desktop-notification` are consumed by hooks or native Pi commands before a model call.
-
-For Codex, deterministic command failures reject the prompt rather than falling back to a model call. Guard errors deny the proposed action. A post-tool failure is surfaced as tool feedback; it cannot undo an action that has already run. Optional notifications and reminders remain best effort.
-
-**User-invoked** skills run only when you explicitly ask for them. **Model-invoked** skills may also be selected automatically when their description fits the work. Harness strongly favors the first group: you decide when a workflow starts, when a draft is published, and when another agent is launched.
-
-### User-invoked skills
-
-- **`cleanup-git`**: Manually invoked skill (`/cleanup-git` in Claude Code, `$cleanup-git` in ChatGPT, `/skill:cleanup-git` in Pi) with a bundled read-only `scripts/inventory.py` script beside `SKILL.md`. As its first step, the agent runs the script from the target checkout to collect a titled **Git cleanup inventory** in compact TOON tables with bounded file previews and explicit omitted counts. Checks merge ancestry, protected branches, local and ignored files, locks, submodules, ongoing Git operations, and snapshot consistency; includes GitHub facts when `gh` is available without assuming missing `gh` means merged. Proposes named linked-worktree removals and branch deletions separately for explicit approval, rechecks live state before each mutation, and installs with no hooks, settings fragments, or Pi extension.
-
-- **`resolving-merge-conflicts`**: Resolves an in-progress Git merge or rebase by tracing the intent behind each side, preserving both where possible, running the repository's checks, and finishing the operation. It never aborts the merge or invents unrelated behavior.
-
-- **`setup-git-worktree-maker`**: Creates or updates a repository-native command for making fully initialized Git worktrees. It derives the script, copied local files, setup sequence, command alias, and optional VS Code task from the project, validates the generated command without creating a worktree, and leaves execution to you.
-
-- **`audit`**: Conversational read-only codebase audit supporting bare invocation (`/audit`, `$audit`, `/skill:audit`) or natural-language scope, focus (general, security, architecture, quality, performance, reliability, testing, dependencies, privacy, or custom), delegation preferences, and no-save requests. Saves self-contained findings with stable IDs, checkboxes, evidence, impact, recommendations, and validation steps under locally Git-ignored `.harness/audits/` without modifying tracked `.gitignore` or source files.
-
-- **`flush-out-useless-tests`**: Runs scoped tests first and audits only passing tests for useless assertions, duplicates, and weak contracts. Inspects up to 35 test files unless you request more, with no per-test limit. Reports scope and recommendations for approval before cleanup, then verifies the remaining audited tests and gives a brief summary. Use `/flush-out-useless-tests [path or module]` in Claude Code or `$flush-out-useless-tests [path or module]` in ChatGPT.
-
-- **`breakdown-help-wanted-issue`**: Explores a request against the codebase and helps you agree on what to build, with questions and concrete recommendations. With no argument, it fetches the oldest open `[AI]-help-wanted` GitHub issue.
-
-- **`grill-me-in-cloud`**: Stress-tests a plan through branching rounds on a persistent hosted board using a portable skill and bundled Python CLI (`start`, `publish`, `wait`, `list`, `history`). Requires no hooks, daemon, Aboard relay, or Pi extension; supports Claude Code, ChatGPT, Pi (`/skill:grill-me-in-cloud`), and Antigravity (`/grill-me-in-cloud` via `--platform antigravity`). Publishes local explanation images and video previews from outside the checkout, returns the round number, question count, and board link before waiting, and retrieves immutable reviewed submissions and pinned edited diagram PNGs. Drafts survive refreshes and stay private until you choose **Submit answers** (available even when the agent is offline) or **Copy**. Historical `provider:session` links remain readable.
-
-- **`prototype`**: Builds a throwaway logic or UI prototype to answer one explicit design question. It follows user or project instructions; otherwise it requires a clean working tree, creates and switches to a new `proto/<prototype-name>` branch. It exercises only the decisive paths and reports what the result supports and where its evidence stops.
-
-- **`read-all-adrs`**: Reads every Markdown ADR under `docs/adr/` from start to finish so the current work is informed by the project's recorded architectural decisions.
-
-- **`websearch`**: Researches a question using relevant web and documentation sources, then returns a concise, cited synthesis. It maintains a user-editable index of trusted sources while leaving the rest of the workspace unchanged. Supports Claude Code, ChatGPT, and Pi; invoke `/skill:websearch <question>` on Pi. It uses Context7 for library documentation and the agent's default web search and page-fetching tools. Missing web tools are reported as a coverage gap. All providers share `.harness/websearch/INDEX.md` for project installs and `~/.harness/websearch/INDEX.md` for user installs. Research uses the project index when present, otherwise the home index.
-
-- **`issue-writers`**: Two developer-invoked skills on Claude Code, ChatGPT, Pi and Antigravity. `to-spec` answers in chat unless asked to save; `draft-issues` writes editable Markdown batches or resumes an existing one. Continue in conversation to edit, preview offline or explicitly publish. Both skills bundle the same publisher, which checks the reviewed digest and verifies native GitHub parent and blocker links. [Workflow and recovery](docs/user/tools/workflows/issue-writers.md).
-
-- **`issue-readers`**: Installs standalone developer-invoked `address-this` and `review-this` skills, each bundled with its own `scripts/issue_context.py` CLI and zero hooks, settings fragments, or Pi extensions. Each skill runs the script explicitly first to capture Git checkout facts, pin the review target (commit, range, PR, diff file, caller-pinned range, dirty worktree, or `HEAD` vs parent including root commits), and fetch complete paginated GitHub issue graphs across Claude Code, ChatGPT, and Pi. Their user-editable starter bodies emphasize autonomous obstacle resolution, interactive dirty-worktree and closed-issue judgment, and strict validation without assuming commit policy; callers such as Aboard add the completion contract for each turn and can invoke strict automated admission directly.
-
-- **`enable-desktop-notification`**: `/enable-desktop-notification` enables desktop notifications for the current Claude Code, Codex, Pi, or Antigravity session without a model call. Each completed turn displays the beginning of the session title (Claude's `aiTitle`, Codex's saved thread name, Pi's native session name, or Antigravity's workspace name with the conversation ID as fallback) and a preview of the final response. The setting survives session resume; other, new, forked, and child sessions stay off. Add `--disable` to turn it off. Codex also accepts `$enable-desktop-notification`. Uses native Windows PowerShell toasts, macOS `osascript`, or Linux `notify-send` (install it if missing); a local desktop notification service and enabled OS notifications are required. Claude, Codex, and Antigravity state live under separate subdirectories of `~/.harness/desktop-notification/` (or `$HARNESS_STATE_DIR/desktop-notification/`). Pi stores its preference in the native session, across tree navigation and reload, and starts new/forked sessions disabled. Pi and Antigravity notify once at final top-level settlement (`fullyIdle` on Antigravity), after automatic continuations; errors and aborts get explicit status text. Delivery failures leave the turn complete and remain non-blocking. Install with `--platform pi` or `--platform antigravity`.
-
-- **`todo-hitl`**: `mark-as-todo-hitl` leaves a focused `TODO(HITL)` for work that needs a human decision; `address-todo-hitl` investigates the highest-priority marker, agrees on a resolution with you, and then implements it.
-
-- **`setup-command-aliases`**: Adds or updates shell aliases in PowerShell, Bash, or Zsh while preserving existing configuration.
-
-- **`setup-text-replacements`**: Adds or updates system-wide AutoHotkey text replacements and reloads the startup script. Windows only.
-
-- **`agent-launcher`**: Installs `cch`, `cxh` and `agh` for your user. All three require a project configuration and work in nested directories up to the nearest Git root. Use project scope or run `cch --hns-init` / `cxh --hns-init` to create editable starters. The [launcher guide](docs/user/tools/productivity/agent-launcher.md) covers Antigravity configuration and ACP forwarding. The `extend-claude-system-prompt` skill is Claude-only. This package is not required for Pi.
-
-- **`decisions`**: Reviews decisions already made during the current conversation and reports only important choices that remain low-confidence, together with the strongest alternative. If no meaningful uncertainty remains, it says so.
-
-- **`next-decision`**: Works through a plan's unresolved choices one at a time. Each round presents the most important ready decision, four viable options, and a recommendation, then waits for your choice before updating the plan and continuing.
-
-- **`stop-overthinking`**: Cuts a stalled discussion down to a practical go/no-go answer, calling out only serious issues and giving concise next steps.
-
-- **`setup-help`**: Guides any installation or configuration one verified step at a time. Every response gives the current action and a short view of what remains, keeping the complete setup checklist synchronized as new prerequisites appear.
-
-- **`subagents`**: Pair independently opened Claude Code, Codex, Pi or Antigravity conversations on one machine. Use `subagents-toolkit` to prepare an invitation, `connect-agent` in the other conversation, and `reply-to-agent` to send only the answer you choose. Ask explicitly for a background worker to launch and resume a native agent instead. No communication hooks, editor or MCP required. [Examples, permissions and recovery](docs/user/tools/productivity/subagents.md).
-
-**Upgrading from 3.1?** Settle active work and [back up old state](docs/user/tools/productivity/subagents.md#migration-and-recovery) first. Upgrade all installations sharing a runtime. Old terminals and pending requests are not converted or replayed.
-
-The `subagents` package also installs persistent session commands. These are separate from the ephemeral installer commands above:
-
-```bash
-harness run --provider claude|chatgpt|pi [initial prompt]
-harness ask <session-id>
-harness reply
-harness resume <session-id|agent-i> [next message...]
-harness watch [session-id|agent-i] [--once]
-harness inbox cleanup [--dry-run | --apply] [--grace-hours 168] [--offline]
-```
-
-<details>
-<summary>Historical 3.1 workflow for older installations only</summary>
-
-The following describes the pre-upgrade inbox protocol. It requires the old skills and hooks, which 3.4 no longer installs. For new work use the [pairing and worker commands](docs/user/tools/productivity/subagents.md).
-
-Delegation requests can be written with any file-writing tool. The runtime checks the conversation's
-assigned inbox after tool completions, before stopping, and on resume. Publish complete `.md`
-requests; for multi-step writes, write a temporary file and rename it to `.md` when ready.
-
-`run` opens an independent visible terminal. The toolkit explicitly enables one persistent inbox for the saved conversation through its bundled `scripts/enable_inbox.py` and receives its path. Natural-language requests such as "run a Claude subagent" can use the toolkit without an explicit launcher skill invocation. Session start and compaction leave inbox activation to that script. Request files and execution logs live under `~/.harness/runtime/` (`HARNESS_STATE_DIR` overrides `~/.harness`), never in the project. Automatic children run headlessly with native provider permissions; interactive children open visible sessions. `harness watch` follows structured Claude or Codex progress for the one active background session in the current directory; pass a child session ID to select a particular agent from another terminal, or use `agent-i` inside its parent. `--once` prints the progress recorded so far. The `ask` command prints each launched child's watch command. Progress reports observed searches, tool activity, messages, errors, elapsed time, and provider-reported usage; it does not judge research quality. Children receive stable `agent-i` identifiers scoped to the parent. After an Aboard-launched interactive child sends its reply, its hook shows a VS Code link that returns to the exact parent terminal without switching focus automatically. Use the toolkit's `resume: agent-i` request or `harness resume agent-i "next message"` inside the parent to continue a child, preserving its provider, mode, directory, and conversation. A child whose session is still live, such as an idle terminal, normally continues in a fork of its transcript that keeps the same `agent-i` identifier and leaves the original session open. Aboard's `aboard.sessions.interactiveResumeMode` setting can instead use `reuse-terminal` to send the next message into a matching live interactive terminal; the default remains `fork`. Results survive parent shutdown and replay after interrupted delivery. A child that fails to start or exits early reports the provider's last diagnostic line, such as Codex refusing to run outside a Git repository; an unconfirmed interactive start names the provider and directory whose subagents installation or trust prompt to check. The `subagents-toolkit` skill supplies both launch and continuation instructions. Resume retains an explicitly enabled inbox assignment without injecting inbox instructions.
-
-Empty inbox directories are pruned best-effort when their session ends, provided no active or uncertain executions, outstanding requests, or active loop work remain in the session or its descendants. The directory's persistent assignment and all request history are retained; resume, reconciliation, and request processing recreate the same path when needed. Nonempty directories, symlinks, and Windows junctions are never removed.
-
-`harness inbox cleanup` previews a sweep; add `--apply` to remove eligible empty directories. By default, the sweep requires an observed session end and at least one week (168 hours) since the last observed activity (`--grace-hours` changes this). Old inboxes created before lifecycle tracking, crashed sessions without an end event, and unreferenced directories are skipped because inactivity cannot be established safely from folder age. **Only after closing all provider sessions using the state directory**, use `harness inbox cleanup --offline --dry-run`, then `harness inbox cleanup --offline --apply`. `--offline` is your explicit assertion that those sessions are stopped; it bypasses lifecycle and age checks but still skips outstanding work recorded in the database. Cleanup does not reconcile or cancel stale execution/request records, and never deletes inbox contents or database assignments.
-
-When the user explicitly requests a particular model for a subagent, its launch request can include `model: <model-id>`. The hardcoded provider-specific model list lives in `subagents-toolkit` and is updated as models are released. Omit `model` otherwise to retain the general delegation profile and native provider defaults. An explicit model overrides only the profile's model and is preserved when the child resumes, including through Aboard. Requests also accept an independent `effort: none|minimal|low|medium|high|xhigh|max|ultra` override. The runtime silently selects the closest supported effort for the selected model (preferring the lower level on a tie), or omits the flag for models without effort support. The requested effort is preserved on resume, including through Aboard.
-
-When the user explicitly assigns a subagent to another directory or worktree, its launch request can include `root: <directory-path>`. Relative roots resolve from the parent's saved directory; the directory must already exist. Omit `root` to inherit the parent's directory. Resuming the child preserves its root.
-
-When a parent conversation resumes, Harness checks unfinished child executions and reports any whose processes are verifiably dead. The parent can then explicitly continue an interrupted child with the toolkit's `resume: agent-i` request or `harness resume agent-i "next message"`; reopening the parent alone does not restart its children. Continuation requires a recorded provider conversation ID and its saved transcript. If the ID is missing, Harness refuses the continuation.
-
-Launch settings come from `.harness/config.json`, then the user-level file, then built-in defaults. A file containing only `{ "version": 1 }` is valid; add provider sections only for project-specific overrides. Manual launches use `providers.<provider>.delegations.general` and otherwise inherit native provider settings. `autoRun.provider` defaults to Claude and does not limit explicit `harness run --provider ...` launches. The optional provider-neutral `session.stopWaitHours` controls how long a parent Stop hook waits for an outstanding reply.
-
-On Pi, the `harness-subagents` extension takes the place of the hooks and calls the installed `harness-subagents-hook` runtime. The toolkit explicitly enables the inbox through its bundled `scripts/enable_inbox.py`; startup adds no inbox section to the system prompt. Native tool completions, including shell commands, launch requests written to that inbox. Results arrive as session messages. A terminal-UI or RPC parent keeps working while children run: an idle parent starts a turn for the result, and a busy one receives it before its next model call. A JSON or print parent waits before settling, as the Stop hook does. A result is acknowledged once it is saved in the parent session and replays after reload or restart. Pi children get a Harness-assigned `--session-id`, resume that exact session, and continue a live session through `--fork`. Automatic children run `pi --mode json` and succeed only when the run settles with a final answer; error, aborted, and output-limit responses are reported as failures. `model` resolves like Pi's `/model` picker, using Pi's own matching rules over authenticated models only, and launches as the qualified `provider/model`; an unavailable or ambiguous model fails the launch instead of reaching an unconfigured provider. `effort` becomes `--thinking` (`none` is `off`, `ultra` is `max`, and Pi clamps the rest per model). The default command is `pi`; `providers.pi.command` overrides it. `/ship` loop implementers are not available on Pi. When Aboard is running for the project, Pi launches go to Aboard and need an Aboard release that accepts the `pi` provider. Headless Pi children load project extensions only in trusted projects (`/trust`, `defaultProjectTrust`, or an `--approve` command override), so nested delegation from automatic Pi children needs a trusted project or a user-scope installation.
-
-#### Explicit child skills
-
-Invoke `subagents-toolkit` with a work description and name a skill only when you want the child to use it: "Run a background agent using the websearch skill to find primary sources." The parent writes `mode: auto` and `skill: websearch`; Harness checks the child provider's conventional skill directories and adds its native invocation. A missing requested skill fails before launch. With no requested skill, Harness passes the work description without adding a skill invocation or skill-use instruction; the child follows its provider and project rules.
-
-Install child skills separately. Named tasks, specialized launchers, and built-in/custom task registries have been removed. Existing user registries are ignored and left untouched; installed skill metadata remains necessary. See the [subagents guide](docs/user/tools/productivity/subagents.md) for request examples and discovery limits.
-
-</details>
-
-### Model-invoked skills
-
-- **`web-toolkit`**: Skill for Claude Code, ChatGPT, and Pi providing local web search and page fetching through the CLI. Free, keyless, and safe for many concurrent agents. Described below.
-- **`web-toolkit-native`**: Independently selectable native Pi `web_search` and `web_fetch` tools using the same CLI. Install with `harness install web-toolkit-native --platform pi`; the skill uses `harness install web-toolkit --platform pi`.
-
-- **`chrome-devtools`**: Installs the upstream Chrome DevTools CLI and its model-invoked `chrome-devtools-cli` skill for browser interaction, screenshots, network inspection, and performance debugging. Supports Claude Code, ChatGPT, and Pi. Described below.
-
-- **`tdd`**: Applies behavior-focused test-driven development in vertical red-green slices. It tests critical paths and complex logic through public interfaces, rejects implementation-coupled or tautological tests, and adds only enough implementation to satisfy one failing test at a time.
-
-- **`writing-for-agents`**: Guides the creation of predictable skills and agent instruction files. It treats invocation pointers, information hierarchy, completion criteria, progressive disclosure, leading words, and pruning as concrete controls over agent behavior and document load.
-
-- **`writing-adrs`**: Creates architectural decision records and updates existing records in place when agreed decisions change. It records settled decisions, binding values, terse rules, accepted trade-offs, and ADR cross-references in a refactor-resistant format.
-
-### Hooks
-
-Hooks do not need a skill invocation. Select them in the catalogue and restart the target product so it reloads its configuration.
-
-| Package | Platforms | What it does |
+| Tool | What it's used for | GitHub |
 | --- | --- | --- |
-| `command-guard` | Claude Code, ChatGPT, Pi | Denies shell commands matching an editable dangerous-command policy. It is a guardrail, not a security sandbox. Pi evaluates native `bash`/`powershell` calls against the same policy. |
-| `slash-command-guard` | Pi | Rejects unknown leading slash commands without sending them to the model. |
-| `exclude-unwanted-tools` | Pi | Removes `powershell`, `codemode`, `find`, `grep`, and `ls` from the session tool registry. |
-| `no-new-documents` | Claude Code, ChatGPT, Pi | Stops agents from creating files in configured documentation directories and has them write a draft for your approval instead. Edits to existing files are allowed. |
-| `prefer-fewer-comments` | Claude Code, ChatGPT, Pi | Flags newly written comments or docstrings that exceed an editable budget. Pi wraps native writes/edits with exact mutation snapshots. |
-| `mid-prompt-skills` | Claude Code, ChatGPT, Pi; [Antigravity CLI](docs/user/tools/productivity/mid-prompt-skills.md) | Loads skills typed after other prompt text when the provider otherwise leaves them as plain text. |
-| `file-mentions` | Pi | Includes `@file` contents and bounded `@directory` listings directly in the prompt. |
-| `redirect-subagents` | Claude Code | Redirects built-in Agent tool work to configured alternate providers and returns the result to the parent session. |
-| `usage-limit-wait` | Claude Code, ChatGPT | Pauses at an exhausted subscription window and resumes after reset; usage-reader failures always fail open. |
-
-`mid-prompt-skills` covers the case where a provider recognizes a skill at the start of a message but leaves a later mention as plain text. On Claude Code, `/skill-name` gets Claude's argument substitutions and searches managed, personal, and project skills plus `.claude/commands/`; already expanded, disabled, non-invocable, and forked skills are skipped. On ChatGPT, later `$skill-name` mentions and the linked form produced by its skill picker load the selected `SKILL.md`; a leading mention stays with the native loader. Bare names search project and user `.agents/skills` plus Codex's local skill roots, while linked selections can reach plugin skills. Mentions inside fenced code blocks are ignored. On Pi, later `/skill:name` mentions load from Pi's resolved skill resources, including explicit-only and configured/package skills; the leading invocation stays with Pi's native loader. Repeated or already expanded skills and inline code spans are skipped, images and request text are preserved, and an unreadable discovered skill stops the prompt without inference. Pi skill bodies are loaded once per input, not executed as sequential commands; no `/name` aliases are added. Claude plugin and `--add-dir` skills remain outside the hook, and the Claude adapter cannot reproduce shell injection or frontmatter controls such as `allowed-tools` and `model`.
-
-When `no-new-documents` blocks a new file such as `docs/arch/plan.md`, it tells the agent to write it to the mirrored draft path `.harness/doc-drafts/docs/arch/plan.md` instead. That folder is git-ignored, and the agent cannot move or copy drafts into place itself. Review the draft, then run `/approve-doc-draft docs/arch/plan.md` to move it into place or `/reject-doc-draft docs/arch/plan.md` to delete it (`$approve-doc-draft` and `$reject-doc-draft` in ChatGPT). Both commands take files or whole directories, list the pending drafts when run without a path, and run without a model call. Approval never overwrites a file that already exists at the target path. On your next message, the agent learns which drafts were approved or rejected and which are still pending. To request changes, just reply with feedback and the agent revises the draft.
-
-On Pi, install with `harness install no-new-documents --platform pi`, then restart or reload Pi.
-The same slash commands and their `/skill:` forms run without inference. The extension guards native
-`write` and recognized literal shell creations, including nested tool calls. Arbitrary scripts,
-third-party mutators, and filesystem access inside other extensions remain outside this guardrail.
-Native writes use Pi's path expansion (`@`, `~`, file URLs, Unicode spaces and Windows shell paths).
-Protection follows both logical and resolved paths; linked draft directories are rejected.
-Project policies use `.harness/guards/no-new-documents.toml`; Pi user policies start at
-`<PI_CODING_AGENT_DIR>/harness/no-new-documents.toml` (default `~/.pi/agent/harness/`). Home and project
-policies also apply. Command outcomes follow the active session branch; pending drafts follow the
-current filesystem. Quote paths containing spaces.
-
-#### File mentions
-
-`file-mentions` gives Pi Claude-style automatic file context. After installing, restart Pi or run
-`/reload`, then write prompts such as:
-
-```text
-Explain @src/main.ts using @"docs/design notes.md" and show how it fits into @src/components/.
-```
-
-```powershell
-uv run harness install file-mentions --platform pi --scope user
-```
-
-The extension keeps your original text and images, appending an HTML-style `<file-mentions>`
-container with `<file path="…">` and `<directory path="…">` blocks in model context. Absolute paths
-identify each resource; HTML escaping keeps file contents and unusual filenames inside their
-containers. In Pi's interactive transcript, the user message block shows only your original text.
-A separate grey info notification below it lists relative-path statuses such as `src/main.ts loaded.`
-Unavailable references show `path not loaded.` and bounded folder listings identify truncation.
-Content hiding also applies to older snapshots after reload/resume; info notifications are emitted
-only for live messages, not when rendering history. Full contents remain in the stored message and provider
-context (and thus raw JSON/session exports); this is display filtering, not secret redaction.
-Relative paths resolve from Pi's working directory; absolute paths, `~/…`, Windows paths and quoted paths with
-spaces are supported. Repeated references to the same resolved path load once per message;
-later messages read fresh content. Fenced/inline code examples and expanded skill/context blocks
-are ignored, and loaded contents are never recursively scanned for more mentions.
-
-Limits are 20 distinct reference spellings per message, 256 KiB per UTF-8 text file and 1 MiB of
-raw content across files/listings. Oversized, binary, missing, unreadable or non-UTF-8 files produce
-an explicit `<unavailable>` block rather than partial file contents. Other references still load.
-References beyond the count limit are reported in an `<omitted>` block. Images/PDFs are not
-attached through this extension; use Pi's image attachment support or a suitable file tool.
-
-Folders include immediate names only, including dotfiles, with `/` for directories and `@` for
-symlinks. Names are JSON-quoted to keep control characters on one line. Each listing samples at
-most 100 entries, sorts that sample, and caps output at 16 KiB; `truncated="true"` signals omitted
-entries. It neither recurses nor loads file contents from a folder mention.
-
-This mirrors Claude's file/listing convenience, not all of its policies: there is no Claude token
-counter, MCP-resource expansion or automatic ancestor `CLAUDE.md` loading. See
-[Claude's documented behavior](https://code.claude.com/docs/en/common-workflows#reference-files-and-directories).
-Pi's own instruction discovery is unchanged. Reading happens inside the extension, not through
-a model tool call, so tool-call guards do not observe these reads. Explicit mentions can read outside the project
-and follow symlinks; only reference files you intend to send to the model.
-
-#### Guard configuration
-
-Editable Guard policies are provider-neutral TOML files in `.harness/guards/`. Every file starts with `version = 1`. User-level rules from `~/.harness/guards/` load first and project rules append afterward; `.claude/` and `.codex/` contain only native hook registration and executables.
-
-`no-new-documents.toml` uses gitignore-style path patterns (`*`, `?`, and `**`):
-
-```toml
-version = 1
-protected = ["**/docs/**", "project-notes/**"]
-```
-
-In `command-guard.toml`, each rule explicitly groups a reason with regular expressions. TOML literal strings are convenient for expressions containing backslashes:
-
-```toml
-version = 1
-
-[[rules]]
-reason = "network content piped directly into a shell"
-patterns = ['''(curl|wget).*\|\s*(ba|z)?sh''']
-```
-
-`prefer-fewer-comments.toml` keeps numeric settings under `[limits]` and uses ordered `[[rules]]` with `exempt = true` or `false` for path exemptions. The installed starter files contain editable examples for every field.
-
-## Issue delivery with `/ship`
-
-`ship` is temporarily unavailable while its unfinished implementation is revised in `harness/in-progress/ship/`.
-
-## Environment context
-
-`environment-context` is a Pi-only extension that adds runtime metadata to model context:
-
-- `<environment>` contains OS name/version/architecture, the original session-start timestamp,
-  and the local timezone. The timestamp is explicitly labeled as a session-start snapshot,
-  not the current time; resume and reload retain the original timestamp.
-- `<git_snapshot>` refreshes before each agent run. It includes full counts of changed,
-  modified, tracked-added, deleted, renamed, copied, untracked/new, and conflicted files,
-  plus staged/unstaged counts. Categories can overlap; conflicted files are counted separately.
-  Individual untracked files are counted, including inside new directories.
-- The displayed Git file list is limited to 12 files and 1,200 characters, with a truncation
-  marker. Counts still cover the full status. Git inspection has a two-second deadline per
-  command; failures report unavailable status and unknown counts rather than partial totals.
-- Outside a Git working tree it reports “No Git exists in the cwd.” A GitHub remote is not
-  required. Pi's existing cwd section is left unchanged.
-
-```powershell
-uv run harness install environment-context --platform pi --scope user
-```
-
-Restart Pi or run `/reload`. Use `--scope project` for a project-only installation.
-The extension uses local OS/session metadata and read-only Git commands; it makes no model
-requests of its own. Git state is a snapshot and should be rechecked before destructive actions.
-
-## Turn timer
-
-`turn-timer` adds elapsed time beside Pi's working label: `Working · 25m 10s`.
-The timer resets on user input and updates once per second. When the run fully settles,
-a frozen `Worked · 25m 10s` line stays above the editor without a spinner until the next input.
-It preserves Pi's spinner while working, leaves the editor unchanged, and makes no model requests.
-
-```powershell
-uv run harness install turn-timer --platform pi --scope user
-```
-
-Restart Pi or run `/reload`. See the [turn-timer guide](docs/user/tools/productivity/turn-timer.md)
-for timing semantics and verification limits.
-
-## Statusline
-
-`statusline` replaces Pi's footer with one line when space allows:
-
-```text
-harness (main)  openai gpt-6.1-sol medium  125k/200k/256k
-```
-
-The project is the current directory's name; the branch comes from Pi's Git watcher.
-The provider, model ID, thinking level, and context token counts update with Pi's UI.
-`125k/200k/256k` means 125,000 tokens are used, auto-compaction's threshold is
-200,000 tokens, and the total context window is 256,000 tokens. Counts of 1,000,000 or more
-use an `M` suffix rounded to two decimal places, with trailing zeros omitted (for example, `1.25M`).
-Counts from 1,000 to below 1,000,000 are rounded to the nearest thousand with a `k` suffix;
-smaller counts are shown directly.
-The threshold is calculated from Pi's effective reserved-token setting and the
-current context window, including per-model overrides.
-Pi can also compact on overflow, so this is the normal trigger threshold, not a guarantee.
-Disabled auto-compaction displays `off` instead of the threshold; unavailable values use `?`.
-
-`main` is red; other branches use Pi's theme accent. The model uses Pi's theme heading
-color (the secondary gold highlight in the dark theme). Project, provider, and thinking
-level remain uncolored. Within the context counters, only the used-token value is colored;
-the separators, compaction threshold, and total remain uncolored. Usage progresses from green
-(below 50% of the compaction threshold), to blue (50–75%), yellow (75–90%), and red
-(90% and above). With auto-compaction disabled or its threshold unknown, colors use
-the full context window instead. Unknown usage remains uncolored.
-Outside Git, the branch parentheses are omitted. When the footer no longer fits on one
-line, provider, model, and thinking level move together onto a second line while the
-project/branch stays on the first. Context counters go on whichever row has more space
-available (the first row on a tie). If two lines still cannot fit, fields are removed
-in this order: provider, thinking level, model, context. Only then is the project/branch truncated.
-No costs, paths, or extension status rows are added.
-
-```powershell
-uv run harness install statusline --platform pi --scope user
-```
-
-Restart Pi or run `/reload`. Use `--scope project` for a project-only installation.
-This is a Pi-only presentation extension; it does not change model settings or request
-inference. Install only one custom-footer extension at a time, since Pi has one footer
-slot. Verified against Pi 1.2.0's extension loader and footer component API.
-
-## Copy all
-
-`copy-all` adds Pi's `/copy-all` command. It waits for the agent to become idle, then
-copies user and assistant messages from the current session branch to the clipboard.
-Messages are labeled by role, images appear as `[image]`, and tool messages are excluded.
-
-```powershell
-uv run harness install copy-all --platform pi --scope user
-```
-
-Restart Pi or run `/reload`, then use `/copy-all`.
-No npm installation or build is needed to load it in Pi.
-
-## Slash command guard
-
-`slash-command-guard` reserves a leading `/` for Pi commands. An unknown command such as
-`/typo hello` shows `Command /typo not found.` without adding a user message or making a
-model request. Native commands, extension commands (including `/clear`), resolved
-`/skill:name` invocations, and prompt templates keep their normal behavior. Skills and
-prompt templates can still invoke the model as usual. Slashes later in a normal message
-are unaffected; prefix a slash-leading path with ordinary text when you want to discuss it.
-
-```powershell
-uv run harness install slash-command-guard --platform pi --scope user
-```
-
-Restart Pi or run `/reload` to activate it.
-
-## Exclude unwanted tools
-
-`exclude-unwanted-tools` is a Pi-only extension that persistently excludes `powershell`,
-`codemode`, `find`, `grep`, and `ls` from the session tool registry, including tools
-registered by other extensions. Other tools remain subject to Pi's normal selection rules.
-The exclusion list is fixed in the package payload; it does not edit `settings.json`.
-
-```powershell
-uv run harness install exclude-unwanted-tools --platform pi --scope user
-```
-
-Restart Pi or run `/reload` to activate it.
-
-**Compatibility:** verified against Pi 1.2.0. This adapter patches the private
-`AgentSession._isAllowedTool` method because changing active tools alone does not remove
-them from the registry. If that method is missing, loading reports an error; the fallback
-is to launch Pi with `--exclude-tools powershell,codemode,find,grep,ls`. This is a tool
-preference, not a security boundary. The patch is process-wide, and `/reload` does not
-undo it: after uninstalling or changing the exclusion list, restart Pi.
-
-## Clear alias
-
-`clear-alias` is a Pi-only extension that adds `/clear` as an alias for `/new`.
-It starts a fresh session without a model request; it does not delete saved sessions.
-
-```powershell
-uv run harness install clear-alias --platform pi --scope user
-```
-
-Restart Pi or run `/reload`, then use `/clear`.
-
-## Effort alias
-
-`effort-alias` is a Pi-only extension that adds `/effort [level]` for session thinking
-control. Use `/effort high` to set a level or `/effort` to choose from the current
-model's supported levels, without a model request. Startup defaults stay unchanged;
-use native `/thinking` for its save-default shortcut.
-
-```powershell
-uv run harness install effort-alias --platform pi --scope user
-```
-
-Restart Pi or run `/reload` to activate it.
-
-## Calm
-
-`calm` is a Pi-only extension that hides every tool's transcript output and file diffs,
-including built-in, extension, SDK, and MCP tools. Web summaries show the search query or fetched URL.
-Each tool call appears independently in a compact chat block. Its tool name sits on the
-top border beside the left corner, with the command, path, or query inside the block.
-Parallel and nested calls can display multiple blocks at once.
-Commands preserve line breaks and wrap to fit the terminal. Summaries are capped at 350
-characters, including a trailing `…` when truncated.
-An animated Braille spinner sits to the left of the tool name while the tool runs. Completion replaces it
-with a green `•` on success or a red `•` on failure. Each call stays visible while
-running and disappears independently three seconds after it completes, even if other calls
-are still running or the agent has already finished. No calls are coalesced or queued for display.
-Agent execution keeps running at full speed. Reloading or switching sessions clears the display;
-disabling Calm immediately restores native tool rows.
-Pi's normal running indicator stays in the input bar.
-Install it globally with:
-
-```powershell
-uv run harness install calm --platform pi --scope user
-```
-
-Restart Pi and run `/calm` to toggle the display; it confirms `calm mode: enabled` or
-`calm mode: disabled`. The preference is saved in the effective
-Pi agent directory's `calm` file and survives restart. A fresh installation starts disabled.
-Use `/calm` again to restore tool details; Ctrl+T still controls reasoning visibility.
-Calm removes the empty label for reasoning you have already collapsed. Images and assistant
-responses remain visible. Since Calm 1.8.0, all tool rows use the same compact presentation,
-including tools with custom renderers and Background Shell's shell overrides; no tool opt-in
-or companion-package update is needed. Disabling Calm restores each tool's original rendering.
-Separate extension widgets and notifications are unchanged.
-Session data and tool execution
-are preserved. Pi 1.2.0 is the verified host version; the display adapters use internal
-component fields and may need updates after Pi upgrades.
-
-This is a local fork of [Kun Chen's Calm extension](https://github.com/kunchenguid/dotfiles/tree/9a4a6387d0dd6f4bf9b8a5a732b406916bbbf95d/home/.pi/agent/extensions/calm),
-under its MIT license, with Pi 1.2 renderer compatibility, native PowerShell coverage, and
-the boat animation removed. Remove the earlier standalone `extensions/calm` copy before
-installing this package to avoid loading both versions.
-
-## Polished code blocks
-
-`polished-code-blocks` replaces Pi's literal Markdown code fences with rounded frames,
-a language label with a block number (for example, `powershell #1`), and the active
-theme's syntax highlighting. Long lines wrap inside
-the frame; nested blocks and streaming responses still use Pi's Markdown parser.
-No line numbers are added. This changes all code blocks rendered by Pi's shared
-Markdown component, not raw tool output, stored messages, or model requests.
-
-```powershell
-uv run harness install polished-code-blocks --platform pi --scope user
-```
-
-Restart Pi or run `/reload`, then run `/code-blocks` (or `/code-blocks demo`) for a
-local preview; press any key to close it. The preview makes no model request and
-adds nothing to the conversation. Preview blocks are not assigned session numbers.
-
-Use `/copy-block 1` to copy block #1, or `/copy-block` with no argument to copy the
-latest assistant code block. Numbers start at 1 across assistant text on the active
-session branch, including nested blocks, and are rebuilt on resume, reload, and
-branch navigation. Copying preserves the original code's logical lines, indentation,
-and Unicode without fences, frames, padding, or terminal-width wrapping. It uses
-Pi's clipboard support, makes no model request, and also works with frames disabled.
-Only assistant text is numbered for copying, not thinking, tool output, or previews.
-At narrow widths the label may be truncated or the frame omitted; the copy number
-still works.
-
-`/code-blocks off` restores the stock renderer;
-`/code-blocks on` enables frames again. The extension starts enabled on each session
-start or reload; the toggle is not persisted. Very narrow layouts omit the frame.
-
-Verified with the real Pi 1.2.0 extension loader, assistant-message component and
-Markdown renderer, including wrapping, themes, nested blocks, numbered copying,
-branch navigation and reload. Clipboard payload checks stub the clipboard transport;
-OS clipboard integration uses Pi's exported helper. Pi has
-no public standard-code-block renderer hook, so this uses an internal Markdown
-adapter that may need updating after Pi upgrades. It does not replace Calm's tool
-or thinking renderers. To remove it:
-
-```powershell
-uv run harness uninstall polished-code-blocks --platform pi --scope user
-```
-
-Run `/reload` after removal to restore native rendering.
-
-## Tool inspector
-
-`tool-inspector` is a Pi-only extension that adds `[Tools]` directly below `[Context]`
-in the startup resources listing. It includes built-in and extension tools and follows
-Ctrl+O expansion to show descriptions. Tools available indirectly through active
-`tool_search` or codemode are labelled `(differed)`; ordinary inactive tools remain
-`(not active)`, and hidden tools are labelled `(hidden)`.
-
-```powershell
-uv run harness install tool-inspector --platform pi --scope user
-```
-
-Restart Pi or run `/reload`. Use `/tools` to print every configured tool's description,
-source, exposure, readable parameter reference, and output contract. Use `/tools read`
-(or another tool name, with completion) to inspect one tool. Declared output schemas
-are converted into indented field summaries with types, required/optional markers,
-descriptions, defaults, constraints, and nested fields; no raw JSON is printed.
-Reports use the current Pi theme to color headings, field names, types, and
-required/optional markers. Inline backtick text uses the theme's code color.
-Tools without an exposed output schema are explicitly labelled
-rather than assigned an invented return type. Reports never execute tools, request
-inference, or enter the model's context. Reports use display-only session entries;
-Pi persists them once the session contains a conversation.
-
-The exact startup placement uses Pi 1.2.0's internal resource-list layout and may need
-an update after a Pi upgrade. Quiet startup settings remain respected. The extension
-works independently of Calm and does not change tool execution or active-tool settings.
-
-## Background shell
-
-`background-shell` is a Pi-only tool that extends the existing `bash` and Windows
-`powershell` tools with `run_in_background`. Install it into another project from this checkout:
-
-```powershell
-uv run harness install background-shell --platform pi --root C:\Projects\YourProject
-```
-
-For all your projects, use `--scope user` instead of `--root`. Restart Pi or run `/reload`.
-The installer places one extension in the selected Pi configuration; it leaves agent instructions
-and settings unchanged. No npm package, tmux, WSL, or PowerShell 7 installation is required.
-Bash uses Pi's configured Bash executable and command prefix. PowerShell uses Pi's native
-Windows shell resolver, including Windows PowerShell when PowerShell 7 is unavailable.
-
-Ask Pi: "Run the test suite in the background, continue the review, and inspect the result
-when it finishes." The shell tool itself exposes the option and its usage guidance.
-Commands start in the foreground unless `run_in_background: true` requests an immediate job
-receipt. If a foreground command runs longer than the foreground limit (120 seconds by default), the same process
-continues in the background without restarting. Its result includes the job ID, temporary log
-path, and recent output. Completion delivers the actual exit status, elapsed time, and recent
-output to the agent. Version 3.0.1 uses steering: completion reaches an ongoing task at the next
-agent-loop boundary, or wakes the agent if idle. It does not interrupt an executing foreground
-tool batch. When only background work remains, the agent should end its response and wait for
-notification rather than run foreground sleeps or poll. The TUI shows only
-``Background command `<title or command>` exited with status <status-code>.``, even when expanded;
-command output remains available through `/ps` or `get_background_shell_status` with
-`show_output: true`. If cancellation or a hard deadline prevents an exit code from being reported,
-the status is `unknown`. Quiet commands keep running.
-
-The agent-visible `timeout` parameter is a hard limit in seconds, measured from launch, that
-terminates the command and its process tree whether it runs in the foreground or background.
-It has no default. The foreground-to-background handoff is a user setting, not an agent
-parameter: set `backgroundShell.foregroundTimeout` (seconds, default 120) in Pi's `settings.json`.
-A command whose `timeout` is at or below that limit is cancelled in the foreground and never
-moves to the background; a longer `timeout` keeps counting after handoff and cancels the job.
-Cancellation before handoff stops the command; after handoff, use `cancel_background_shell` to cancel it.
-Version 2.2.0 removes `execution_timeout`.
-The optional Windows `powershell` tool follows your existing tool selection; installing this
-package does not switch Bash commands to PowerShell syntax.
-
-Version 3.0.0 replaces `shell_job` with two tools, both requiring the command `id`:
-`get_background_shell_status` always returns status and includes recent output when its optional
-`show_output` boolean is true (default false); `cancel_background_shell` stops the command and
-its process tree and returns the final status. IDs are six hexadecimal characters, checked for
-uniqueness within the live session. After each user message, the agent receives a small reminder
-when background commands are still running, containing only their count; there is no agent listing tool.
-The optional `title` parameter gives commands a short label. In Pi's terminal UI, `/ps` opens
-a command selector beneath a single separator, replacing the input bar until the menu closes.
-Use arrows and Enter to inspect a job, Page Up/Down or the mouse wheel over the shell to scroll,
-and `x` to stop it and return to the selector. Escape returns to the list or closes the menu.
-Cancelled and completed jobs stay visible until the menu closes, then disappear from the next selection.
-The panel grows to fit its content up to 20 rows or 45% of the terminal height; command text
-wraps across up to three rows. Press `l` to load the retained log or `f` to follow recent output.
-Closing the menu restores the previous input editor and draft. Mouse scrolling requires Pi's
-fullscreen mode. Completion messages show status and recent output. A final status read or
-cancellation suppresses notifications still owned by the extension, but cannot retract a message
-already queued in Pi. `notification_state` distinguishes `not_ready`, `pending`, `submitted`,
-`delivered` (observed through Pi's finalized-message event, not proof the model acted on it),
-and `consumed`. Synchronous
-submission rejections are retried with capped backoff. Pi's fire-and-forget API cannot report
-per-message asynchronous failures: submitted notifications without a session receipt are not
-blindly resent. Status and output remain retrievable by ID.
-
-It retains the last 8 KiB of decoded output and the first 16 MiB in a private temporary log,
-with truncation reported explicitly. At most eight shell commands run concurrently (including
-commands waiting in the foreground), and 64 background job receipts
-are retained. Running jobs and their logs belong to the live Pi session: reload, session changes,
-tree navigation, and graceful shutdown cancel them and clear the logs. They do not survive a
-Pi restart. Keep Pi open to receive completion notifications.
-
-The existing command guard still checks `bash` and `powershell` before launch, including nested
-calls. A background launch result is a job receipt; hooks that infer completed filesystem work
-from a shell tool's immediate result cannot use that receipt as evidence of a finished mutation.
-Use native edit/write tools for work requiring those outcome-based guards or attribution.
-Install one owner of each shell tool; other extensions that replace Bash or PowerShell can conflict.
-
-## Chrome DevTools
-
-```powershell
-uv run harness install chrome-devtools --platform pi
-# Also supports --platform claude or --platform chatgpt, and --scope user.
-```
-
-This optional integration installs Google's `chrome-devtools-mcp` npm package at version
-`1.11.0`, exposing the `chrome-devtools` CLI, and the matching upstream
-`chrome-devtools-cli` skill. Node.js `^20.19.0`, `^22.12.0`, or `>=23`, npm, and Google Chrome
-are required. The CLI is experimental upstream. Harness forwards installation to npm; Google
-maintains the browser implementation. The skill, Apache-2.0 license, and source provenance
-are bundled; its manual installation reference is pinned to the same release.
-
-Invoke `/chrome-devtools-cli` in Claude Code, `$chrome-devtools-cli` in ChatGPT/Codex, or
-`/skill:chrome-devtools-cli` in Pi; the agent can also select the skill for browser work.
-Restart the provider or run `/reload` in Pi to discover it. The skill uses shell commands;
-installation adds no MCP server configuration or native browser tools.
-
-The first browser command starts the upstream daemon, which retains pages across commands.
-Use `chrome-devtools list_pages` to inspect it and `chrome-devtools stop` when finished.
-Browser profiles, daemon state, and upstream telemetry settings remain upstream-owned.
-See the [upstream CLI documentation](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/a878bcad39584337e055778353246820deafa7c0/docs/cli.md)
-for connection and browser options.
-
-The CLI installs globally through npm even for project-scope skills. A pre-existing npm
-installation is protected by Harness's host-product ownership check; use the menu's adoption
-choice or add `--adopt` to the install command to explicitly transfer it to Harness. Adoption installs the
-pinned version and makes Harness responsible for removal. Installs across providers and projects
-share the host product; the last owning receipt removes it. `harness upgrade` follows the
-catalogue pin rather than npm's `latest`. Stop the daemon before upgrading or uninstalling;
-Harness leaves running browser sessions alone.
-
-## Web toolkit
-
-`web-toolkit search "<query>"` prints up to 10 result titles, URLs, and snippets; `site:` and `-site:` operators in the query are enforced as domain filters. `web-toolkit fetch <url>` prints a page as Markdown, a PDF as per-page text, and other text formats unchanged. Pages over 10,000 characters print their beginning and an outline of later headings with line numbers, and save the full text under `~/.harness/web-toolkit/pages/` for the agent to read or grep; saved pages are removed after a day. Neither command takes options.
-
-Fetch tries plain HTTP with a browser-like fingerprint first. Bot challenges, blocked responses, pages with little text or an empty application root, and every search use one shared headless Chrome: the first command that needs it starts it with a dedicated profile, concurrent commands each work in their own tab, and it closes after 10 idle minutes. Search reads public engine result pages, trying DuckDuckGo, Startpage, Bing, and Google in that order and answering from the first engine whose results match the query. An installed Google Chrome or Microsoft Edge is required (or Chromium; set `WEB_TOOLKIT_BROWSER` to choose an executable). The browser state lives in `~/.harness/web-toolkit/` (or `$HARNESS_STATE_DIR/web-toolkit/`). Chrome runs without its own process sandbox, which cannot start inside agent sandboxes.
-
-Installation adds provider resources only. Commands run the pinned CLI on demand through `uvx --from <source> web-toolkit`; uv and Git are required, and the first call downloads dependencies into uv's cache. `web-toolkit` installs a skill for Claude Code, ChatGPT, or Pi that directs agents to use the CLI for web searches and source reading. The separate Pi-only `web-toolkit-native` package installs native `web_search` and `web_fetch` tools; restart Pi or reload extensions after installation. `web_search` takes one required string, `query`; `web_fetch` takes one required string, `url`. Both return `{ output: string, exitCode: integer }`, where `output` is the CLI text followed by any stderr. Nonzero exits are tool errors and preserve HTTP error pages. Calls have a 120-second deadline, a 256 KiB output limit, and support cancellation. The extension invokes uvx with literal arguments and uses the current Pi working directory. It requires `uvx` on Pi's PATH and works at project or user scope. The deadline includes package acquisition; cancellation, deadline and output-limit failures terminate the call's process tree while preserving the shared browser.
-
-Pi's `web_search` also accepts optional `allowed_domains` and `blocked_domains` arrays, for example `{ "query": "asyncio TaskGroup", "allowed_domains": ["docs.python.org"], "blocked_domains": ["legacy.docs.python.org"] }`. Use bare domain names rather than URLs. Allowed domains match as alternatives, both filters include subdomains, and exclusions win. Empty arrays apply no restriction. Put website filters in these parameters when using them; combining them with inline `site:` operators is rejected to avoid conflicting restrictions. The CLI continues to accept its existing `site:` query syntax.
-
-The native descriptions explain when to search, fetching sources before relying on excerpts, current-date queries, Markdown source citations, and treating retrieved content as untrusted data. Fetch returns document text for the calling agent to analyze, follows redirects, and supports explicit HTTP and private-network URLs. It uses a dedicated browser profile rather than the user's normal browser login; prefer an authenticated service tool or CLI for content requiring sign-in. Long-page files are saved extracted text, not a fetch-response cache.
-
-A missing uvx executable reports the uv and Git prerequisites. Package acquisition failures return uvx diagnostics as tool errors; tools never request a permanent CLI installation.
-
-Provider configuration remains user-owned. For ChatGPT sandboxed commands, configure network access and writable roots for uv's cache and Python directories and the browser state if needed. Search engines throttle bursts of automated queries; a throttled engine is skipped for that search.
-
-## Aboard
-
-Aboard is the optional VS Code extension for visible Claude Code, ChatGPT, and Pi sessions, fleet tracking, and user-controlled Auto Run workflows. Select `aboard` in Harness to install its verified VSIX and required worker assets.
-
-See the [Aboard README](apps/aboard/README.md) for its visual workflow guide, configuration, and development commands.
-
-## Hosted Grill-Me board
-
-- Deploy your own private Grill-Me board with Vercel and Supabase.
-- See the [Grill me in cloud guide](docs/user/tools/workflows/grill-me-in-cloud.md) for installation and everyday use.
-- Configure the hosted server with:
-
-- `HARNESS_GRILL_URL`: your own deployment's HTTPS origin, without a trailing slash.
-- `HARNESS_GRILL_CODE`: the shared four-digit browser and machine-client code.
-- `HARNESS_GRILL_SESSION_SECRET`: a long random value used to sign browser-session cookies.
-- `CRON_SECRET`: a separate bearer secret used by the scheduled cleanup route.
-- `SUPABASE_URL` and `SUPABASE_SECRET_KEY`: server-only Supabase credentials.
-
-- Configure both your private deployment URL and its four-digit access code for the skill CLI.
-- Do not use another person's private instance.
-- Connection settings resolve each field from the first source that sets it:
-
-| Source | Committed | Fields |
-| :-- | :-- | :-- |
-| `.harness/config.local.json` | No; a project install adds it to `.harness/.gitignore`, and uninstall keeps the entry while the file exists | `url`, `code` |
-| `.harness/config.json` | Yes | `url` only; a `code` here is ignored |
-| `~/.harness/config.json` (or `$HARNESS_STATE_DIR/config.json`) | No | `url`, `code` |
-| `HARNESS_GRILL_URL`, `HARNESS_GRILL_CODE` | No | `url`, `code` |
-
-```json
-{ "version": 1, "grill": { "url": "https://your-board.example", "code": "1234" } }
-```
-
-Every file needs `"version": 1`. The included Vercel cron calls the cleanup route daily and authenticates with `CRON_SECRET`. The application tables have RLS enabled with no `anon` or `authenticated` grants, and the `grill-assets` bucket is private.
-
-The access cookie is marked `Secure` whenever the request arrives over HTTPS, so local HTTP development needs no override. From `apps/grill/`, run `npm ci`, `npm run dev`, or `npm run build`.
+| [**aboard**](docs/user/tools/extensions/aboard.md) | VS Code extension for managing interactive and background agent sessions plus issue-driven Auto Run (includes `/auto`). | [harness/vscode/aboard](https://github.com/EmilienxD/harness/tree/main/harness/vscode/aboard) |
+| [**agent-launcher**](docs/user/tools/productivity/agent-launcher.md) | Project-configurable launcher (`cch`, `cxh`, `agh`) for Claude Code, Codex, and Antigravity. | [harness/productivity/agent-launcher](https://github.com/EmilienxD/harness/tree/main/harness/productivity/agent-launcher) |
+| [**audit**](docs/user/tools/workflows/audit.md) | Conversational read-only codebase audit that saves evidence-backed findings as Git-ignored Markdown. | [harness/planning/audit](https://github.com/EmilienxD/harness/tree/main/harness/planning/audit) |
+| [**background-shell**](docs/user/tools/productivity/background-shell.md) | Run background shell jobs in Pi with automatic completion notifications, output browsing, and cancellation. | [harness/productivity/background-shell](https://github.com/EmilienxD/harness/tree/main/harness/productivity/background-shell) |
+| [**breakdown-help-wanted-issue**](docs/user/tools/workflows/breakdown-help-wanted-issue.md) | Explore a feature request or `[AI]-help-wanted` issue against the codebase and agree on what to build. | [harness/planning/breakdown-help-wanted-issue](https://github.com/EmilienxD/harness/tree/main/harness/planning/breakdown-help-wanted-issue) |
+| [**calm**](docs/user/tools/productivity/calm.md) | Keep Pi output quiet while showing each tool call in its own transient chat block. | [harness/productivity/calm](https://github.com/EmilienxD/harness/tree/main/harness/productivity/calm) |
+| [**caveman**](docs/user/tools/productivity/caveman.md) | Ultra-compressed communication mode that cuts response token usage by ~75%. | [harness/productivity/caveman](https://github.com/EmilienxD/harness/tree/main/harness/productivity/caveman) |
+| [**chrome-devtools**](docs/user/tools/productivity/chrome-devtools.md) | Chrome DevTools CLI and skill for browser interaction, screenshots, network inspection, and debugging. | [harness/productivity/chrome-devtools](https://github.com/EmilienxD/harness/tree/main/harness/productivity/chrome-devtools) |
+| [**cleanup-git**](docs/user/tools/productivity/cleanup-git.md) | Inspect every local branch and worktree in a read-only inventory before confirming cleanup. | [harness/productivity/cleanup-git](https://github.com/EmilienxD/harness/tree/main/harness/productivity/cleanup-git) |
+| [**clear-alias**](docs/user/tools/productivity/clear-alias.md) | Alias Pi's `/new` command as `/clear` to start a fresh session. | [harness/productivity/clear-alias](https://github.com/EmilienxD/harness/tree/main/harness/productivity/clear-alias) |
+| [**command-guard**](docs/user/tools/guards/command-guard.md) | Pre-tool hook that blocks dangerous Bash and PowerShell commands using an editable TOML policy. | [harness/guards/command-guard](https://github.com/EmilienxD/harness/tree/main/harness/guards/command-guard) |
+| [**copy-all**](docs/user/tools/productivity/copy-all.md) | Copy the current Pi conversation's user and assistant messages to the clipboard. | [harness/productivity/copy-all](https://github.com/EmilienxD/harness/tree/main/harness/productivity/copy-all) |
+| [**decisions**](docs/user/tools/productivity/decisions.md) | Review choices made in the current conversation and highlight important low-confidence decisions. | [harness/productivity/decisions](https://github.com/EmilienxD/harness/tree/main/harness/productivity/decisions) |
+| [**effort-alias**](docs/user/tools/productivity/effort-alias.md) | Alias Pi's `/thinking` command as `/effort` to set session reasoning effort. | [harness/productivity/effort-alias](https://github.com/EmilienxD/harness/tree/main/harness/productivity/effort-alias) |
+| [**enable-desktop-notification**](docs/user/tools/productivity/enable-desktop-notification.md) | Toggle desktop notifications for completed turns in the current session without a model call. | [harness/productivity/enable-desktop-notification](https://github.com/EmilienxD/harness/tree/main/harness/productivity/enable-desktop-notification) |
+| [**environment-context**](docs/user/tools/productivity/environment-context.md) | Inject OS info, session-start timestamp, and a compact Git status snapshot into Pi context. | [harness/productivity/environment-context](https://github.com/EmilienxD/harness/tree/main/harness/productivity/environment-context) |
+| [**exclude-unwanted-tools**](docs/user/tools/guards/exclude-unwanted-tools.md) | Remove `powershell`, `codemode`, `find`, `grep`, and `ls` from Pi's tool registry. | [harness/guards/exclude-unwanted-tools](https://github.com/EmilienxD/harness/tree/main/harness/guards/exclude-unwanted-tools) |
+| [**file-mentions**](docs/user/tools/productivity/file-mentions.md) | Automatically attach `@file` contents and bounded `@directory` listings to Pi prompts. | [harness/productivity/file-mentions](https://github.com/EmilienxD/harness/tree/main/harness/productivity/file-mentions) |
+| [**flush-out-useless-tests**](docs/user/tools/workflows/flush-out-useless-tests.md) | Audit passing tests in up to 35 files for weak or duplicate checks and propose cleanup for approval. | [harness/building/flush-out-useless-tests](https://github.com/EmilienxD/harness/tree/main/harness/building/flush-out-useless-tests) |
+| [**grill-me**](docs/user/tools/workflows/grill-me.md) | Interview you directly in chat to stress-test a plan or design. | [harness/planning/grill-me](https://github.com/EmilienxD/harness/tree/main/harness/planning/grill-me) |
+| [**grill-me-in-cloud**](docs/user/tools/workflows/grill-me-in-cloud.md) | Portable skill and CLI that publishes branching visual design interviews to your private hosted board. | [harness/planning/grill-me-in-cloud](https://github.com/EmilienxD/harness/tree/main/harness/planning/grill-me-in-cloud) |
+| [**handoff**](docs/user/tools/productivity/handoff.md) | Compact the current conversation into a handoff document for another agent. | [harness/productivity/handoff](https://github.com/EmilienxD/harness/tree/main/harness/productivity/handoff) |
+| [**handoff-grilling**](docs/user/tools/productivity/handoff-grilling.md) | Preserve a `grill-me` conversation in a detailed handoff document. | [harness/productivity/handoff-grilling](https://github.com/EmilienxD/harness/tree/main/harness/productivity/handoff-grilling) |
+| [**issue-readers**](docs/user/tools/workflows/issue-readers.md) | Standalone `address-this` and `review-this` skills that fetch full GitHub issue graphs and pin commit context. | [harness/building/issue-readers](https://github.com/EmilienxD/harness/tree/main/harness/building/issue-readers) |
+| [**issue-writers**](docs/user/tools/workflows/issue-writers.md) | `to-spec` and `draft-issues` skills for drafting portable Markdown issue batches and publishing to GitHub safely. | [harness/building/issue-writers](https://github.com/EmilienxD/harness/tree/main/harness/building/issue-writers) |
+| [**lavish**](docs/user/tools/workflows/lavish.md) | Create reviewable HTML artifacts with the Lavish Editor. | [harness/planning/lavish](https://github.com/EmilienxD/harness/tree/main/harness/planning/lavish) |
+| [**mid-prompt-skills**](docs/user/tools/productivity/mid-prompt-skills.md) | Expand skills mentioned after other prompt text when the agent leaves them as plain text. | [harness/productivity/mid-prompt-skills](https://github.com/EmilienxD/harness/tree/main/harness/productivity/mid-prompt-skills) |
+| [**next-decision**](docs/user/tools/productivity/next-decision.md) | Walk through a plan's unresolved decisions one at a time with four options and a recommendation. | [harness/productivity/next-decision](https://github.com/EmilienxD/harness/tree/main/harness/productivity/next-decision) |
+| [**no-new-documents**](docs/user/tools/guards/no-new-documents.md) | Route new files in configured documentation folders through user-approved drafts before placement. | [harness/guards/no-new-documents](https://github.com/EmilienxD/harness/tree/main/harness/guards/no-new-documents) |
+| [**polished-code-blocks**](docs/user/tools/productivity/polished-code-blocks.md) | Render numbered Pi code blocks with rounded frames, syntax highlighting, and exact-content copying. | [harness/productivity/polished-code-blocks](https://github.com/EmilienxD/harness/tree/main/harness/productivity/polished-code-blocks) |
+| [**prefer-fewer-comments**](docs/user/tools/guards/prefer-fewer-comments.md) | Enforce advisory comment and docstring budgets on newly written code commentary. | [harness/guards/prefer-fewer-comments](https://github.com/EmilienxD/harness/tree/main/harness/guards/prefer-fewer-comments) |
+| [**prototype**](docs/user/tools/workflows/prototype.md) | Build a throwaway logic or UI prototype on a dedicated branch to answer one design question. | [harness/planning/prototype](https://github.com/EmilienxD/harness/tree/main/harness/planning/prototype) |
+| [**read-all-adrs**](docs/user/tools/workflows/read-all-adrs.md) | Read every Markdown ADR under `docs/adr/` for full architectural context. | [harness/planning/read-all-adrs](https://github.com/EmilienxD/harness/tree/main/harness/planning/read-all-adrs) |
+| [**redirect-subagents**](docs/user/tools/guards/redirect-subagents.md) | Redirect Claude Code's built-in Agent tool subagents to alternate providers. | [harness/guards/redirect-subagents](https://github.com/EmilienxD/harness/tree/main/harness/guards/redirect-subagents) |
+| [**resolving-merge-conflicts**](docs/user/tools/workflows/resolving-merge-conflicts.md) | Resolve in-progress Git merge and rebase conflicts while preserving intent on both sides. | [harness/engineering/resolving-merge-conflicts](https://github.com/EmilienxD/harness/tree/main/harness/engineering/resolving-merge-conflicts) |
+| [**setup-command-aliases**](docs/user/tools/productivity/setup-command-aliases.md) | Add or update shell command aliases in PowerShell, Bash, or Zsh. | [harness/productivity/setup-command-aliases](https://github.com/EmilienxD/harness/tree/main/harness/productivity/setup-command-aliases) |
+| [**setup-git-worktree-maker**](docs/user/tools/workflows/setup-git-worktree-maker.md) | Create a project-native command for generating fully initialized Git worktrees. | [harness/engineering/setup-git-worktree-maker](https://github.com/EmilienxD/harness/tree/main/harness/engineering/setup-git-worktree-maker) |
+| [**setup-help**](docs/user/tools/workflows/setup-help.md) | Guide users through installation or configuration one verified step at a time. | [harness/shipping/setup-help](https://github.com/EmilienxD/harness/tree/main/harness/shipping/setup-help) |
+| [**setup-text-replacements**](docs/user/tools/productivity/setup-text-replacements.md) | Add or update system-wide AutoHotkey text replacements (Windows only). | [harness/productivity/setup-text-replacements](https://github.com/EmilienxD/harness/tree/main/harness/productivity/setup-text-replacements) |
+| [**slash-command-guard**](docs/user/tools/guards/slash-command-guard.md) | Reject unknown leading slash commands in Pi before sending them to the model. | [harness/guards/slash-command-guard](https://github.com/EmilienxD/harness/tree/main/harness/guards/slash-command-guard) |
+| [**statusline**](docs/user/tools/productivity/statusline.md) | Minimal Pi footer showing project, branch, provider, model, thinking level, and context usage. | [harness/productivity/statusline](https://github.com/EmilienxD/harness/tree/main/harness/productivity/statusline) |
+| [**stop-overthinking**](docs/user/tools/productivity/stop-overthinking.md) | Cut a stalled discussion down to a practical go/no-go decision and concrete next steps. | [harness/productivity/stop-overthinking](https://github.com/EmilienxD/harness/tree/main/harness/productivity/stop-overthinking) |
+| [**subagents**](docs/user/tools/productivity/subagents.md) | Pair independent local agent conversations and supervise explicit cross-provider background workers. | [harness/productivity/subagents](https://github.com/EmilienxD/harness/tree/main/harness/productivity/subagents) |
+| [**tdd**](docs/user/tools/workflows/tdd.md) | Behavior-focused test-driven development in red-green vertical slices. | [harness/building/tdd](https://github.com/EmilienxD/harness/tree/main/harness/building/tdd) |
+| [**todo-hitl**](docs/user/tools/productivity/todo-hitl.md) | Mark deferred code work with `TODO(HITL)` for human review and address it deliberately. | [harness/productivity/todo-hitl](https://github.com/EmilienxD/harness/tree/main/harness/productivity/todo-hitl) |
+| [**tool-inspector**](docs/user/tools/productivity/tool-inspector.md) | List Pi's installed tools at startup and inspect their contracts with `/tools`. | [harness/productivity/tool-inspector](https://github.com/EmilienxD/harness/tree/main/harness/productivity/tool-inspector) |
+| [**turn-timer**](docs/user/tools/productivity/turn-timer.md) | Display elapsed time since the latest user input beside Pi's Working label. | [harness/productivity/turn-timer](https://github.com/EmilienxD/harness/tree/main/harness/productivity/turn-timer) |
+| [**usage-limit-wait**](docs/user/tools/guards/usage-limit-wait.md) | Pause when a Claude or ChatGPT subscription usage window is exhausted and resume after reset. | [harness/guards/usage-limit-wait](https://github.com/EmilienxD/harness/tree/main/harness/guards/usage-limit-wait) |
+| [**web-toolkit**](docs/user/tools/productivity/web-toolkit.md) | Skill for keyless local web search and page fetching through the Web Toolkit CLI. | [harness/productivity/web-toolkit](https://github.com/EmilienxD/harness/tree/main/harness/productivity/web-toolkit) |
+| [**web-toolkit-native**](docs/user/tools/productivity/web-toolkit.md) | Native Pi `web_search` and `web_fetch` tools backed by the Web Toolkit CLI. | [harness/productivity/web-toolkit-native](https://github.com/EmilienxD/harness/tree/main/harness/productivity/web-toolkit-native) |
+| [**websearch**](docs/user/tools/workflows/websearch.md) | Research a question using web and documentation sources and maintain a cited Markdown source index. | [harness/planning/websearch](https://github.com/EmilienxD/harness/tree/main/harness/planning/websearch) |
+| [**writing-adrs**](docs/user/tools/workflows/writing-adrs.md) | Write and update architectural decision records as durable, refactor-resistant contracts. | [harness/planning/writing-adrs](https://github.com/EmilienxD/harness/tree/main/harness/planning/writing-adrs) |
+| [**writing-for-agents**](docs/user/tools/productivity/writing-for-agents.md) | Guidance for writing predictable skills and instruction files consumed by agents. | [harness/productivity/writing-for-agents](https://github.com/EmilienxD/harness/tree/main/harness/productivity/writing-for-agents) |
+| [**zoom-out**](docs/user/tools/productivity/zoom-out.md) | Produce a higher-level map of a codebase area. | [harness/productivity/zoom-out](https://github.com/EmilienxD/harness/tree/main/harness/productivity/zoom-out) |
+
+## Documentation and apps
+
+- [User documentation](docs/user/index.md) — guides organized by [workflows](docs/user/tools/workflows.md), [productivity](docs/user/tools/productivity.md), and [guards and extensions](docs/user/tools/guards-and-extensions.md).
+- [Aboard](apps/aboard/README.md) — optional VS Code extension for visible agent sessions and Auto Run (also installs the coupled [`auto`](docs/user/tools/extensions/auto.md) command skill).
+- [Grill Me in Cloud](apps/grill/README.md) — self-hosted web board used by `grill-me-in-cloud`.
 
 ## Development
 
-### Tool documentation and upstream references
-
-Maintain usage, provider support, implementation decisions and acceptance limits in the relevant [tool guide](docs/user/index.md). Shared installation roots, receipt ownership and dependency packaging belong in [Configuration](docs/user/configuration.md#installation-roots-and-ownership). A proposed port remains identified as proposed in its tool guide.
-
-[Pi's official reference mirror](docs/PI-REFERENCES/README.md), alongside the Claude Code and ChatGPT mirrors, supplies upstream API evidence. The mirrors track upstream and are refreshed by the manual documentation workflow; a refresh does not certify another runtime version. Tool guides retain their own tested baseline and verification boundary. See [CI usage and releases](docs/user/ci-usage.md) for the on-demand checks and free-account budget.
-
-Refresh all provider reference sets locally:
-
-```bash
-uv run python scripts/update_references.py docs/CLAUDE-REFERENCES docs/CHATGPT-REFERENCES docs/PI-REFERENCES
-```
-
-### Installer and catalogue
-
-For the Python installer and catalogue:
+For local work on the installer and catalogue:
 
 ```bash
 uv sync
@@ -761,41 +111,10 @@ uv run pytest
 uv run harness --help
 ```
 
-To try an unpushed checkout against another project, use `--local` before the
-installer subcommand (or omit the subcommand for the interactive menu):
-
-```powershell
-$checkout = (Get-Location).Path # Run from the Harness checkout.
-$project = "C:\path\to\your-project"
-uvx --no-cache --from "$checkout" harness --local "$checkout" --root "$project"
-# Non-interactive installation:
-uvx --no-cache --from "$checkout" harness --local "$checkout" install audit subagents --root "$project"
-```
-
-`--local` reads the checkout's catalogue and installs its Python runtime tools
-from local directories, including uncommitted changes. Without it, runtime tools
-use the GitHub commits pinned in the manifests. `--no-cache` rebuilds the installer
-from the current checkout; local runtime installations also bypass the build cache.
-Host tools are installed for your user even when the selected scope is Project.
-Aboard builds from `apps/aboard` with `--local`; see its README for extension development.
-The `subagents` 3.4.0 catalogue pins runtime 3.4.0 at immutable revision
-`5527af8ed5f860e4755a529f8c0dced309a611e2`. Aboard's published VSIX remains separate.
-
-The shared deterministic E2E core uses the real Claude Code, ChatGPT, and Pi CLIs and replaces only model inference with an authenticated loopback endpoint. Tool journeys live under `tests/e2e/`; Aboard-specific journeys stay under `apps/aboard/test/e2e/`.
-
-Pi's headless E2E environment is ready for tool implementation. It runs the installed Pi CLI in
-JSON and RPC modes against the shared fake OpenAI Responses endpoint, with isolated agent
-configuration and project settings. From `tests/e2e/`, run `npm run e2e:pi` for the smoke journeys
-or `npm run test:pi` for the Pi acceptance checks. See the [E2E implementation guide](tests/e2e/README.md)
-for staging real tool payloads, session control, diagnostics, and cleanup. Shared-skill journeys
-use the real catalogue installation of `flush-out-useless-tests`.
-Persistent subagent journeys cover automatic and interactive delegation, durable replies, and
-continuation; the [subagents guide](docs/user/tools/productivity/subagents.md#implementation-and-verification)
-distinguishes local inference fixtures, live ACP checks and migration evidence.
+To test an unpushed checkout against another repository, pass `--local <checkout-path>` before the subcommand:
 
 ```bash
-cd tests/e2e
-npm install
-npm run check
-npm test
+uvx --no-cache --from . harness --local . install audit subagents --root /path/to/project
 ```
+
+End-to-end tests live under `tests/e2e/` (`npm install`, `npm run check`, `npm test`).

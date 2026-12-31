@@ -6,7 +6,9 @@ Encourage concise comments and docstrings in newly written code.
 
 ## When to use it
 
-Use it when agent-generated explanations are cluttering otherwise readable code.
+Use Prefer Fewer Comments when agent-generated explanations are cluttering otherwise readable code. The guard provides feedback only—it never blocks edits. Keep comments that explain non-obvious constraints or important reasoning.
+
+This is a guardrail for supported agent tool calls, not a security sandbox.
 
 ## Install
 
@@ -14,16 +16,38 @@ Use it when agent-generated explanations are cluttering otherwise readable code.
 harness install prefer-fewer-comments
 ```
 
-Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent (or start a new Antigravity session; in Pi run `/reload` and approve project resources when prompted).
+Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted).
 
-## Use it
+## Configure the policy
 
-Review the installed comment-budget policy and adjust limits for your project. The tool reports commentary that exceeds the configured budget. Treat the feedback as guidance. It does not block the edit. Keep comments that explain non-obvious constraints or important reasoning. Shell writes and unsupported custom tools may not receive the same feedback.
+The starter policy at `.harness/guards/prefer-fewer-comments.toml` (or `~/.harness/guards/prefer-fewer-comments.toml` for user scope; Pi user scope keeps its editable starter in its support directory) ships commented out so built-in defaults apply until you customize it:
+
+```toml
+version = 1
+
+# [limits]
+# max_comment_lines = 2
+# max_comment_chars = 240
+# max_doc_lines = 5
+# max_doc_chars = 600
+# max_comment_ratio = 0.30
+# min_lines_for_ratio = 20
+
+# [[rules]]
+# patterns = ["docs/**", "**/*.md", "examples/**", "vendor/**"]
+# exempt = true
+
+# Later rules win, so this puts a maintained fork back under the budget.
+# [[rules]]
+# patterns = ["vendor/our-fork/**"]
+# exempt = false
+```
+
+When newly added commentary exceeds the configured budget, the guard reports advice back to the agent after the edit. See [Configuration](../../configuration.md#guard-policies) for scope precedence.
 
 ## Limits
 
-This is a guardrail for supported agent tool calls, not a security sandbox. Start the session in the project whose policies you want to use.
-
-On Antigravity (`agy`), the hook tracks native `write_file` and `edit_file` calls via `PreToolUse` before-snapshots correlated by `(conversationId, toolCall.id)` and `PostToolUse` diff checks, appending non-blocking advice via `overwriteResult` while preserving the original tool output. Shell writes through `run_command`, MCP tools, and other unsupported tools are outside native Antigravity coverage.
-
-See [Configuration](../../configuration.md#guard-policies) for scope and customization.
+- Feedback is advisory and does not revert or block edits.
+- Shell writes and unsupported custom tools may not receive feedback.
+- On Antigravity, the guard tracks native `write_file` and `edit_file` calls using before-and-after file snapshots and appends advice to the tool result. Shell writes through `run_command`, MCP tools, and other unsupported tools are outside native Antigravity coverage.
+- Start your session in the project whose policy you want to use.

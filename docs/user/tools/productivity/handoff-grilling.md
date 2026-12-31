@@ -2,20 +2,41 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install handoff-grilling`. See [installation and scope](../../getting-started.md).
+Write a detailed, self-contained handoff document that preserves the decisions, rationale, rejected alternatives, and evidence from a `grill-me` design session.
 
-## Use it
+## Install
 
-Use `/handoff-grilling` in Claude Code or `$handoff-grilling` in ChatGPT when a `grill-me` discussion will continue in another session. You can append the next session's focus.
+```bash
+harness install handoff-grilling
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The skill writes a detailed document in the operating system's temporary directory. It preserves the initial request, decisions and their rationale, rejected alternatives, open questions, evidence, and next steps. It references existing artifacts by path or URL. Secrets are redacted, including in the quoted initial request when necessary. Pass the document to the next agent.
+## When to use it
 
-## Practical note
+Use `handoff-grilling` when a deep design interview (`grill-me`) needs to continue in another session without losing *why* choices were made.
 
-The handoff distinguishes confirmed facts, user choices, accepted recommendations, and unverified inferences. Its initial-request quote stays verbatim except for any secret value that must be redacted. Use the regular `handoff` skill when a compact continuation summary is enough.
+- Use **`handoff-grilling`** when completeness and the full reasoning trail matter.
+- Use [`handoff`](./handoff.md) when a compact continuation summary is enough.
 
-## Pi usage
+## How to use it
 
-Use `/skill:handoff-grilling`. The shared design-conversation handoff keeps temporary-file and secret-redaction rules.
+`handoff-grilling` is developer-invoked only.
+
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/handoff-grilling [next-session focus]` |
+| Antigravity | `/handoff-grilling [next-session focus]` |
+| ChatGPT | `$handoff-grilling [next-session focus]` |
+| Pi | `/skill:handoff-grilling [next-session focus]` |
+
+Add an optional focus to highlight what the next session should tackle first without omitting the rest of the record.
+
+## What to expect
+
+- Saved to your operating system's temporary directory, not your repository.
+- Includes the initial request verbatim, every decision reached (with rationale, tradeoffs, rejected alternatives, and who chose it), open questions, supporting evidence, referenced paths/URLs, scope boundaries, and exact next steps.
+- Clearly separates confirmed facts, developer decisions, accepted recommendations, and unverified inferences.
+- Preserves existing artifacts by path or URL instead of pasting their full contents.
+- Redacts secrets and credentials. If a secret appeared in the initial request itself, only that value is replaced with a redaction marker and noted explicitly.
+

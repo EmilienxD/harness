@@ -2,22 +2,37 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install caveman`. See [installation and scope](../../getting-started.md).
+Switch the agent to an ultra-compressed communication style that cuts filler words while keeping technical details, code, and exact error messages intact.
 
-## Use it
+## Install
 
-Use `caveman` when you want terse answers while keeping technical details, exact error text, and code intact. Invoke `/caveman` in Claude Code or `$caveman` in ChatGPT, optionally followed by a request.
+```bash
+harness install caveman
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The style persists across subsequent replies. Say “stop caveman” or “normal mode” to turn it off. The agent temporarily uses fuller wording for safety warnings, irreversible actions, or instructions that would be unclear as fragments.
+## When to use it
 
-## Practical note
+Use `caveman` when you want shorter, faster-to-scan replies—and fewer output tokens—during debugging, code review, or rapid iteration.
 
-The skill shortens filler, articles, and pleasantries, and may use fragments, abbreviations, and arrows. It does not alter code blocks or quoted errors.
+## How to use it
 
-If a terse explanation is hard to follow, ask for clarification. The skill permits a clearer answer before returning to the compressed style.
+`caveman` is developer-invoked only; the agent will not turn it on automatically.
 
-## Pi usage
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/caveman [request]` |
+| Antigravity | `/caveman [request]` |
+| ChatGPT | `$caveman [request]` |
+| Pi | `/skill:caveman [request]` |
 
-Use `/skill:caveman`. The shared response-style skill is installed at project and user scope.
+Once active, the terse style persists across every reply in the conversation. Say **"stop caveman"** or **"normal mode"** to switch back.
+
+## What to expect
+
+- Filler, articles, pleasantries, and hedging are dropped. Fragments, short synonyms, abbreviations (`DB`, `auth`, `config`), and arrows (`X -> Y`) are used instead.
+- Technical terms, code blocks, and quoted error messages are never altered.
+- The agent automatically switches back to full, clear wording for security warnings, irreversible action confirmations, or multi-step instructions where fragments could be misread, then resumes terse mode afterward.
+- If a reply is too compressed to follow, ask for clarification to get a fuller explanation.
+

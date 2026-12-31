@@ -4,7 +4,7 @@ Harness lets you choose the tools you want for Claude Code, ChatGPT, Pi, and Ant
 
 ## Before you start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install and sign in to the agent you want to use. The source repository is currently private, so you also need repository access.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then install and sign in to the agent you want to use.
 
 ## Choose your tools
 
@@ -57,7 +57,7 @@ Some tools provide shorter commands or work automatically. Follow their individu
 
 - [Grill me in cloud](tools/workflows/grill-me-in-cloud.md) for visual design interviews on your private board.
 - [Grill me](tools/workflows/grill-me.md) for a design interview entirely in the conversation.
-- [Subagents](tools/productivity/subagents.md) for delegating work to persistent agent conversations.
+- [Subagents](tools/productivity/subagents.md) for pairing independent conversations and running cross-provider background workers.
 - [Aboard](tools/extensions/aboard.md) for managing agent sessions in VS Code.
 
 ## Manage your selection

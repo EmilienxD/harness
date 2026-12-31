@@ -2,20 +2,36 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install writing-for-agents`. See [installation and scope](../../getting-started.md).
+Write or revise documents that instruct AI agents—such as skills, `AGENTS.md`, `CLAUDE.md`, and agent-facing reference docs—so agents follow them reliably.
 
-## Use it
+## Install
 
-Invoke `/writing-for-agents` in Claude Code or `$writing-for-agents` in ChatGPT to write or revise an agent-facing document, such as agent instructions, agent instructions, or agent instructions. Specify the document and intended behavior, for example `$writing-for-agents revise the review skill to cover database changes`.
+```bash
+harness install writing-for-agents
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The skill guides invocation wording, information hierarchy, completion criteria, progressive disclosure, and pruning. For a skill file, it also consults its companion agent instructions for frontmatter and invocation design. Its aim is a document that reliably leads the agent through the intended process without carrying stale or repeated instructions.
+## When to use it
 
-## Practical note
+Use `writing-for-agents` when creating, auditing, or trimming instructions that an agent reads, especially when an agent skips steps, triggers a skill inconsistently, or gets bogged down by bloated docs.
 
-Give the agent the task that should trigger the document and what completion looks like. The skill treats a skill description or an agent instructions reference as the pointer that determines when deeper instructions are read. It encourages one clear source for each rule and placing branch-specific detail behind a reference when appropriate.
+## How to use it
 
-## Pi usage
+Unlike most skills in this pack, `writing-for-agents` can also be activated automatically by the agent when a task matches its description, or invoked explicitly:
 
-Use `/skill:writing-for-agents [document or request]`. Pi uses `disable-model-invocation` for explicit-only skills. Claude-specific frontmatter is not a universal execution contract.
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/writing-for-agents [document or request]` |
+| Antigravity | `/writing-for-agents [document or request]` |
+| ChatGPT | `$writing-for-agents [document or request]` |
+| Pi | `/skill:writing-for-agents [document or request]` |
+
+Example: `/writing-for-agents revise the review skill to cover database changes`.
+
+## What to expect
+
+- Guides context pointers (trigger wording), information hierarchy, progressive disclosure, co-location, completion criteria, leading words, and pruning stale or redundant instructions.
+- When working on a skill, it also loads its companion reference (`SKILL-MECHANICS.md`) for frontmatter, invocation choices, and router skills.
+- Give the agent the task that should trigger the document and what "done" looks like so it can sharpen the trigger and completion criteria accurately.
+

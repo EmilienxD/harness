@@ -1,7 +1,7 @@
 name = "grill-me-in-cloud"
 version = "3.1.0"
 description = "Publishes visual design interviews to a persistent hosted board"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/grill-me-in-cloud.md"
 requires = []
 workspace_gitignore = [".harness/config.local.json"]
 

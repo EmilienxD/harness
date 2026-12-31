@@ -2,20 +2,38 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install stop-overthinking`. See [installation and scope](../../getting-started.md).
+Cut through analysis paralysis with a short, practical go/no-go call and clear next steps.
 
-## Use it
+## Install
 
-Invoke `/stop-overthinking` in Claude Code or `$stop-overthinking` in ChatGPT when a discussion needs a short practical call. Add the decision if it is not clear from the conversation, for example `$stop-overthinking ship this release?`.
+```bash
+harness install stop-overthinking
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The agent identifies any critical or serious issue, otherwise says whether to proceed, then gives concise next steps. This is useful when further analysis is no longer changing the decision.
+## When to use it
 
-## Practical note
+Use `stop-overthinking` after the main options and risks are already in the conversation, when further analysis is no longer changing the decision.
 
-Use it after the relevant risks and options are already in the conversation. The skill is deliberately brief: it surfaces serious blockers and the next action rather than reopening every tradeoff.
+- Use **`stop-overthinking`** for a quick, pragmatic call and next action.
+- Use [`decisions`](./decisions.md) to review choices already made and surface low-confidence ones.
+- Use [`next-decision`](./next-decision.md) to work through unresolved plan choices one at a time.
 
-## Pi usage
+## How to use it
 
-Use `/skill:stop-overthinking`. The same concise practical-decision skill applies. It needs no native extension.
+`stop-overthinking` is developer-invoked only.
+
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/stop-overthinking [decision or question]` |
+| Antigravity | `/stop-overthinking [decision or question]` |
+| ChatGPT | `$stop-overthinking [decision or question]` |
+| Pi | `/skill:stop-overthinking [decision or question]` |
+
+Add the decision if it is not obvious from the conversation (for example, `ship this release?`).
+
+## What to expect
+
+The agent flags any critical or serious blocker. Otherwise, it says you are good to proceed and gives concise next steps in plain English without reopening every tradeoff.
+

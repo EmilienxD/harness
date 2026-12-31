@@ -1,7 +1,7 @@
 name = "command-guard"
 version = "2.3.0"
 description = "Cross-platform PreToolUse guard that denies configured dangerous Bash and PowerShell commands"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#hooks"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/command-guard.md"
 
 dependencies = [{ name = "pi-transport", version = ">=1.0.0,<2.0.0", lifecycle = "coupled", platforms = ["pi"] }]
 

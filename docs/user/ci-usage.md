@@ -1,6 +1,6 @@
 # Install tools in scripts
 
-Use the command-line installer when you want a repeatable setup without the interactive catalogue. Run it from the target project or supply `--root <path>`. The private source repository requires authenticated repository access.
+Use the command-line installer when you want a repeatable setup without the interactive catalogue. Run it from the target project or supply `--root <path>`.
 
 ## Preview and install
 

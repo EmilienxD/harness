@@ -2,22 +2,49 @@
 
 Platforms: **Claude Code, ChatGPT, Pi**.
 
-Install with `harness install aboard`. See [Get started](../../getting-started.md) for provider and scope options.
+VS Code extension for managing interactive coding agent sessions, background delegations, and issue-driven Auto Run queues.
 
 ## When to use it
 
-Manage agent conversations from VS Code. Inspect visible terminals and return to earlier work. Process a queue of labeled GitHub issues with Auto Run.
+Use Aboard when you want to:
+
+- Launch Claude Code, ChatGPT, or Pi sessions in visible VS Code terminals and arranged pane layouts
+- Track live work in **Agent Fleet** and revisit or reopen past conversations in **Recent Activity**
+- Watch background delegations without leaving your editor
+- Process a queue of labeled GitHub issues with Auto Run
+
+## Install
+
+```bash
+harness install aboard
+```
+
+See [Get started](../../getting-started.md) for provider and scope options. Installing Aboard also installs the [`auto`](auto.md) command bridge and the issue-reader skills it needs. Reload VS Code after installation.
 
 ## Start a session
 
-Install Aboard and reload VS Code. Open your project and initialize it in the Aboard panel. Choose **Run Agent**, **Run Claude Code**, or **Run Codex**. Use **Agent Fleet** to inspect active work and **Recent Activity** for completed work. Select a background agent or run **Aboard: Watch Background Agent** to read its progress.
+Open your project in VS Code and initialize it in the Aboard panel.
+
+- Use **Run Agent**, **Run Claude Code**, **Run Codex**, or **Run Pi** to start a single interactive terminal session.
+- Use **Launch layout** to open a multi-pane preset grid.
+- Inspect active work in **Agent Fleet** and completed work in **Recent Activity**.
+- Select a background agent or run **Aboard: Watch Background Agent** from the Command Palette to follow its progress.
 
 ## Use Auto Run
 
-Review the issue forecast in the panel before starting. Use `/auto --dry` in an Aboard-launched Claude Code session or `$auto --dry` in ChatGPT to preview the queue. Start from the panel or use `/auto` or `$auto`. AFK mode accepts a successful worker result with one clean commit. HITL mode waits for you to accept work by creating one nonempty commit with a clean working tree.
+Auto Run works through labeled GitHub issues using visible worker terminals and recoverable queue state.
 
-Review the final pull request before merging unless you have deliberately enabled automatic merging. Interrupted runs retain recovery state.
+1. Review the issue forecast in the Aboard panel, or run `/auto --dry` (Claude Code, Pi) or `$auto --dry` (ChatGPT) inside an Aboard-launched session.
+2. Start the queue from the panel or with `/auto` / `$auto`.
+3. Choose the mode that fits the task:
+   - **AFK mode** accepts a successful worker result with one clean commit.
+   - **HITL mode** waits for you to accept the work by creating one nonempty commit with a clean working tree.
+4. Review the final pull request before merging unless you have explicitly enabled automatic merging.
+
+Interrupted runs keep recovery state so you can stop and resume safely. For full workflow diagrams and configuration details, see the [Aboard README](https://github.com/EmilienxD/harness/blob/main/apps/aboard/README.md).
 
 ## Practical limits
 
-Install and authenticate the providers you want to launch. Use [Configuration](../../configuration.md#agent-launches) for provider and launch defaults. A working directory and tool restrictions do not provide operating-system isolation.
+- Install and authenticate each provider CLI you plan to launch.
+- Use [Configuration](../../configuration.md#agent-launches) for provider and launch defaults.
+- Working directories, Git worktrees, and tool restrictions do not provide operating-system isolation.

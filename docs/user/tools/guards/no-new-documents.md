@@ -2,11 +2,13 @@
 
 Platforms: **Claude Code, ChatGPT, Pi**.
 
-Route new documents through a draft review before adding them to your project.
+Route new documents in protected directories through a draft review before adding them to your project.
 
 ## When to use it
 
-Use it when agents should ask before expanding your documentation.
+Use No New Documents when you want agents to edit existing documentation freely while asking before creating new documentation files.
+
+This is a guardrail for supported agent tool calls, not a security sandbox.
 
 ## Install
 
@@ -14,16 +16,36 @@ Use it when agents should ask before expanding your documentation.
 harness install no-new-documents
 ```
 
-Add `--platform pi` for Pi or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent or run `/reload` in Pi. Approve Pi project resources when prompted.
+Add `--platform pi` for Pi, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted).
 
-## Use it
+## Configure the policy
 
-Choose protected documentation paths in the installed policy. The starter protects the root documentation directory. Use recursive patterns if you want deeper directories covered too. Existing documents remain editable. New protected documents are saved as drafts. Review a draft and ask the agent to revise it if needed. Use `/approve-doc-draft <path>` or `/reject-doc-draft <path>` in Claude Code or Pi.
+Edit the starter policy at `.harness/guards/no-new-documents.toml` (project scope) or `~/.harness/guards/no-new-documents.toml` (user scope; Pi user scope keeps its editable starter in its support directory):
 
-ChatGPT uses `$approve-doc-draft <path>` or `$reject-doc-draft <path>`. Omit the path to list pending drafts. Quote paths containing spaces. Approval refuses to overwrite an existing target. Rejection deletes the draft. Exclusions override protection, including protection from another scope. Invalid policies can leave paths unprotected. Review policy changes carefully.
+```toml
+version = 1
+
+# Gitignore-style patterns where existing files may be edited but new files
+# are routed to drafts. The starter matches the root docs directory.
+protected = ["docs/**"]
+
+# Exclusions override protected paths from every scope.
+unprotected = []
+```
+
+Existing files in protected paths remain editable. Use recursive patterns if you want deeper directories covered. Exclusions in `unprotected` override `protected` rules from any scope. See [Configuration](../../configuration.md#guard-policies) for scope precedence.
+
+## Review drafts
+
+When an agent tries to create a new file in a protected path, the file is saved as a draft under `.harness/doc-drafts/`. Review the draft, ask the agent to revise it if needed, and then approve or reject it:
+
+- **Claude Code and Pi:** `/approve-doc-draft <path>` or `/reject-doc-draft <path>`
+- **ChatGPT:** `$approve-doc-draft <path>` or `$reject-doc-draft <path>`
+
+Omit `<path>` to list pending drafts. Quote paths containing spaces. Approval refuses to overwrite an existing target file, and rejection deletes the draft.
 
 ## Limits
 
-This is a guardrail for supported agent tool calls, not a security sandbox. Start the session in the project whose policies you want to use.
-
-See [Configuration](../../configuration.md#guard-policies) for scope and customization.
+- Start your session in the project whose policy you want to use.
+- Invalid policies can leave paths unprotected. Review policy edits carefully.
+- Covers supported agent tool calls only; it is not a security sandbox.

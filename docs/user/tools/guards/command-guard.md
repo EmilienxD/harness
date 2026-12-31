@@ -2,11 +2,13 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Stop known dangerous shell commands before they run.
+Stop known dangerous Bash and PowerShell commands before they run.
 
 ## When to use it
 
-Use it when agent work involves Git, package managers, or shell scripts and you want a check against common destructive mistakes.
+Use Command Guard when agent work involves Git, package managers, GitHub CLI, credentials, or shell scripts and you want a check against common destructive mistakes.
+
+This is a guardrail for supported agent tool calls, not a security sandbox.
 
 ## Install
 
@@ -14,18 +16,39 @@ Use it when agent work involves Git, package managers, or shell scripts and you 
 harness install command-guard
 ```
 
-Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent (or start a new Antigravity session; in Pi run `/reload` and approve project resources when prompted).
+Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or select another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted).
 
-## Use it
+## Configure the policy
 
-Restart your agent after installation. Review the installed starter policy and adjust its command patterns and reasons for your repository. A matching command is denied and the agent receives the reason. The starter covers destructive operations, force pushes, credential access, and network content piped into a shell.
+Review the starter policy installed at `.harness/guards/command-guard.toml` (project scope, shared across providers) or `~/.harness/guards/command-guard.toml` (user scope; Pi user scope keeps its editable starter in its support directory).
 
-Rules inspect command text. Commands hidden inside scripts or unsupported tools can escape this check.
+The starter covers:
+
+- Destructive file deletion on Unix and Windows (root, home directory, or whole Users tree)
+- Raw-disk writes, formatting, and erasure
+- `sudo rm` and shell fork bombs
+- Network content piped directly into a shell or PowerShell evaluation (`iex`)
+- Force pushes, remote branch/tag deletion, and destructive reflog/GC pruning
+- Irreversible GitHub CLI operations and `gh auth token`
+- System-wide permission, ownership, or ACL changes
+- Password managers, keychains, and secret vaults
+
+Rules use case-insensitive regular expressions (`[:space:]` is supported). When a command matches, it is denied and the agent receives the rule's `reason`:
+
+```toml
+version = 1
+
+[[rules]]
+reason = "forced remote Git history rewrite"
+patterns = [
+  "(^|[;&|[:space:]])git[[:space:]]+push[^;&|]*[[:space:]](-f([[:space:]]|$)|--force([=[:space:]]|$))",
+]
+```
+
+If the policy file is missing or malformed, Command Guard denies commands until the policy is repaired. See [Configuration](../../configuration.md#guard-policies) for scope precedence and customization.
 
 ## Limits
 
-This is a guardrail for supported agent tool calls, not a security sandbox. Start the session in the project whose policies you want to use.
-
-On Antigravity (`agy`), the hook intercepts native `run_command` (`CommandLine`) `PreToolUse` calls via `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) and returns an explicit native `{"decision": "deny", "reason": "..."}` with exit code `0` for configured denials and evaluable policy/payload errors. Remaining Antigravity bypass limits still apply: user/workspace hooks fail open if the Python executable is missing or crashes before running, if the hook times out, if workspace trust restricts `.agents/hooks.json`, or if a command runs through an unsupported tool or hidden inside an embedded script.
-
-See [Configuration](../../configuration.md#guard-policies) for scope and customization.
+- Rules inspect command text only. Commands hidden inside scripts or run through unsupported tools can bypass this check.
+- Start your session in the project whose policy you want to use.
+- On Antigravity, Command Guard intercepts native `run_command` calls via `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) and returns explicit denials for policy matches and evaluable policy errors. Antigravity hooks still fail open if Python is missing or crashes before running, if the hook times out, or if workspace trust restricts `.agents/hooks.json`.

@@ -1,17 +1,34 @@
-# Exclude unwanted tools
+# Exclude Unwanted Tools
 
 Platforms: **Pi**.
 
-Install with `harness install exclude-unwanted-tools --platform pi`. See [installation and scope](../../getting-started.md).
+Remove `powershell`, `codemode`, `find`, `grep`, and `ls` from Pi's session tool registry, including tools registered by other extensions.
 
-`exclude-unwanted-tools` is a Pi-only extension that persistently excludes `powershell`, `codemode`, `find`, `grep`, and `ls` from the session tool registry, including tools registered by other extensions. Other tools remain subject to Pi's normal selection rules. The exclusion list is fixed in the package payload. It does not edit `settings.json`.
+## When to use it
 
-```powershell
+Use this when you want a smaller, consistent tool set in Pi—for example, to keep agents on a preferred shell or search workflow. Other tools continue to follow Pi's normal selection rules.
+
+This is a tool preference, not a security boundary.
+
+## Install
+
+```bash
+harness install exclude-unwanted-tools --platform pi
+```
+
+To install across all projects:
+
+```bash
 harness install exclude-unwanted-tools --platform pi --scope user
 ```
 
-Restart Pi or run `/reload` to activate it.
+See [Get started](../../getting-started.md) for scope options. Restart Pi or run `/reload` to activate it.
 
-**Compatibility:** verified against Pi 1.2.0 and 1.4.0. This adapter patches the private `AgentSession._isAllowedTool` method because changing active tools alone does not remove them from the registry.
+## How it works
 
-If that method is missing, loading reports an error. The fallback is to launch Pi with `--exclude-tools powershell,codemode,find,grep,ls`. This is a tool preference, not a security boundary. The patch is process-wide, and `/reload` does not undo it: after uninstalling or changing the exclusion list, restart Pi.
+The excluded tool list is fixed (`powershell`, `codemode`, `find`, `grep`, and `ls`). It does not edit Pi's `settings.json`.
+
+## Limits
+
+- This extension relies on Pi's internal tool-filtering behavior, which may change in future Pi releases. If loading reports an error after upgrading Pi, launch Pi with `--exclude-tools powershell,codemode,find,grep,ls` as a fallback.
+- Exclusions stay active for the lifetime of the Pi process, and `/reload` does not undo them. Restart Pi after uninstalling.

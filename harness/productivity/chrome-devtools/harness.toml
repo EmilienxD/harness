@@ -1,7 +1,7 @@
 name = "chrome-devtools"
 version = "1.0.0"
 description = "Upstream Chrome DevTools browser automation CLI and skill"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#chrome-devtools"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/chrome-devtools.md"
 requires = ["node", "npm"]
 
 [platforms.claude]

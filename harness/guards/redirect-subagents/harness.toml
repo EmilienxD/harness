@@ -2,7 +2,7 @@ name = "redirect-subagents"
 version = "1.3.2"
 description = "Redirect Claude Code's built-in Agent tool subagents to alternate providers, avoiding Claude subscription usage"
 requires = []
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#hooks"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/redirect-subagents.md"
 
 [platforms.claude]
 status = "supported"

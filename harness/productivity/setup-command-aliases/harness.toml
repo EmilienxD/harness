@@ -1,7 +1,7 @@
 name = "setup-command-aliases"
 version = "1.2.0"
 description = "Add or modify cross-platform shell command aliases (PowerShell, Bash, Zsh)"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/setup-command-aliases.md"
 
 [platforms.claude]
 status = "supported"

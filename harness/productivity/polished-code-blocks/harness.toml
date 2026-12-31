@@ -1,7 +1,7 @@
 name = "polished-code-blocks"
 version = "1.1.1"
 description = "Render numbered Pi code blocks with rounded frames, syntax highlighting and exact-content copying"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#polished-code-blocks"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/polished-code-blocks.md"
 
 [platforms.claude]
 status = "unsupported"

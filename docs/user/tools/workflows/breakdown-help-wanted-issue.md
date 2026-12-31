@@ -6,26 +6,29 @@ Install with `harness install breakdown-help-wanted-issue`. See [installation an
 
 ## When to use
 
-Use this skill when a request is unclear and you want to agree on the actual solution before drafting issues or writing code.
+Use `breakdown-help-wanted-issue` when a request or issue is unclear and you want to agree on the actual solution before drafting issues or writing code.
+
+This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Invocation
 
-Use `/breakdown-help-wanted-issue [request]` in Claude Code or `$breakdown-help-wanted-issue` in ChatGPT. Supply a description, spec path, issue number, or URL. With no argument, it looks up the oldest open GitHub issue labeled `[AI]-help-wanted`.
+Pass a description, spec path, issue number, or GitHub URL. With no argument, it looks up the oldest open GitHub issue labeled `[AI]-help-wanted`.
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/breakdown-help-wanted-issue [request]` |
+| ChatGPT | `$breakdown-help-wanted-issue [request]` |
+| Pi | `/skill:breakdown-help-wanted-issue [request]` |
+| Antigravity | `/breakdown-help-wanted-issue [request]` |
 
 ## What happens
 
-The agent reads the request and relevant references, checks project context, explains the underlying problem and current behavior, and recommends a concrete scope and success criteria. It asks you about unresolved choices and waits until you confirm shared understanding. The output is a short agreed summary. The skill does not implement or publish it.
+The agent reads the request and relevant references, checks project context, explains the underlying problem and current behavior, and recommends a concrete scope and success criteria. It asks about unresolved choices and waits until you confirm shared understanding. The output is a short agreed summary—it does not implement changes or publish issues.
 
-## Files and prerequisites
+## Prerequisites and limits
 
-Claude Code, ChatGPT, and Pi are supported. `git` and `gh` are required. The default lookup needs access to the repository's issues. The package installs no project output file or configuration.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. `git` and authenticated `gh` are required for the default `[AI]-help-wanted` issue lookup and reading GitHub issues. If no issue is found or the lookup fails, provide the request directly. The package installs no project files or configuration.
 
 ## Example
 
-`/breakdown-help-wanted-issue #42` explores that issue with you.
-
-If the default lookup finds no issue, provide the request directly.
-
-## Pi usage
-
-Use `/skill:breakdown-help-wanted-issue [request]`. The shared clarification workflow is unchanged. Looking up the oldest help-wanted issue requires authenticated `gh`. Pi itself supplies no GitHub authentication.
+`/breakdown-help-wanted-issue #42` explores that issue with you and stops once you agree on the solution.

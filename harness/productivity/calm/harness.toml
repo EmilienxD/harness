@@ -1,7 +1,7 @@
 name = "calm"
 version = "1.9.4"
 description = "Keep Pi quiet while showing each tool call in its own transient chat block"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#calm"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/calm.md"
 
 [platforms.claude]
 status = "unsupported"

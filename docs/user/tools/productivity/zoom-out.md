@@ -2,20 +2,34 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install zoom-out`. See [installation and scope](../../getting-started.md).
+Step up a layer of abstraction to get a concise map of an unfamiliar area of the codebase and how it connects to the rest of the system.
 
-## Use it
+## Install
 
-Invoke `/zoom-out` in Claude Code or `$zoom-out` in ChatGPT with the code area you want to understand, for example `$zoom-out authentication middleware`.
+```bash
+harness install zoom-out
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The agent moves up a level of abstraction and maps relevant modules and callers using the project's domain vocabulary. Use it when you need to see how an unfamiliar area fits into the rest of the codebase before examining individual functions.
+## When to use it
 
-## Practical note
+Use `zoom-out` before diving into individual functions when you are unfamiliar with a package, module, or feature and want to see its role and callers first.
 
-Name a package, module, or feature that exists in the current project. The output is a map of its place in the system and the callers around it, which you can use to choose what to inspect next.
+## How to use it
 
-## Pi usage
+`zoom-out` is developer-invoked only.
 
-Use `/skill:zoom-out [scope]`. The shared codebase abstraction-map workflow applies unchanged.
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/zoom-out [code area]` |
+| Antigravity | `/zoom-out [code area]` |
+| ChatGPT | `$zoom-out [code area]` |
+| Pi | `/skill:zoom-out [code area]` |
+
+Example: `/zoom-out authentication middleware`.
+
+## What to expect
+
+The agent maps the relevant modules and their callers using the project's domain vocabulary so you can quickly decide which files or symbols to inspect next.
+

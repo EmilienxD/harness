@@ -1,7 +1,7 @@
 name = "enable-desktop-notification"
 version = "1.2.1"
 description = "Enable desktop notifications for final responses in the current session without a model call"
-docs = "https://github.com/EmilienxD/harness/blob/main/README.md#user-invoked-skills"
+docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/enable-desktop-notification.md"
 
 [platforms.claude]
 status = "supported"

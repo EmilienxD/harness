@@ -2,24 +2,44 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install setup-command-aliases`. See [installation and scope](../../getting-started.md).
+Add or modify persistent shell command aliases across PowerShell, Bash, and Zsh.
 
-## Use it
+## Install
 
-Ask the agent to add a shell shortcut with `/setup-command-aliases` in Claude Code or `$setup-command-aliases` in ChatGPT, for example `$setup-command-aliases add gs for git status`.
+```bash
+harness install setup-command-aliases
+```
 
-## Configuration and requirements
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-On Windows, the skill edits the PowerShell profile and, for a cross-platform request, Git Bash's `~/.bashrc`. On macOS or Linux it uses Bash's `~/.bash_aliases` or `~/.bashrc`, and Zsh's `~/.zshrc` when applicable. It checks existing definitions and asks before replacing an alias.
+## When to use it
 
-It preserves other profile content, forwards arguments through PowerShell functions, and reports how to activate the change, usually by sourcing the profile or restarting the terminal. CMD aliases are outside its scope.
+Use `setup-command-aliases` when you want a quick shell shortcut (for example, `gs` for `git status` or `ll` for `ls -la`) added safely without overwriting existing config or clobbering an existing alias.
 
-## What happens
+## How to use it
 
-The agent reads the existing shell file, checks for conflicts, and verifies that the target executable is installed and supports the requested options before appending the definition. It reports the alias, the exact command it runs, and how to activate it. For `gs` mapped to `git status`, PowerShell gets `function gs { git status $args }`. Bash and Zsh get `alias gs='git status'`.
+`setup-command-aliases` is developer-invoked only.
 
-Source the updated profile or open a new terminal before trying the alias.
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/setup-command-aliases [alias request]` |
+| Antigravity | `/setup-command-aliases [alias request]` |
+| ChatGPT | `$setup-command-aliases [alias request]` |
+| Pi | `/skill:setup-command-aliases [alias request]` |
 
-## Pi usage
+Example: `/setup-command-aliases add gs for git status`.
 
-Use `/skill:setup-command-aliases [alias request]`. Preserve the existing PowerShell, Bash or Zsh configuration. A requested Pi wrapper is a shell alias, not a new provider installer action.
+## Supported shells and files
+
+- **Windows:** PowerShell (`$PROFILE`) and, for cross-platform requests, Git Bash (`~/.bashrc`). CMD is not supported.
+- **macOS / Linux:** Bash (`~/.bash_aliases` preferred if both exist, otherwise `~/.bashrc`) and Zsh (`~/.zshrc`).
+
+For `gs` mapped to `git status`:
+
+- **PowerShell:** `function gs { git status $args }` (forwards arguments)
+- **Bash / Zsh:** `alias gs='git status'` (single-quoted to avoid premature expansion)
+
+## What to expect
+
+The agent reads your existing config file, checks for duplicates (asking before replacing an existing alias), verifies the target command is installed and supports the requested options, and appends the new definition while keeping existing content intact. Reload your profile (`. $PROFILE`, `source ~/.bashrc`, or `source ~/.zshrc`) or open a new terminal to use the alias.
+

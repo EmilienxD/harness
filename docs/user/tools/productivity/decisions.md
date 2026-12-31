@@ -2,22 +2,40 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Install with `harness install decisions`. See [installation and scope](../../getting-started.md).
+Review choices already made in the current conversation and surface only the important ones where confidence remains low.
 
-## Use it
+## Install
 
-Invoke `/decisions` in Claude Code or `$decisions` in ChatGPT after work or a design discussion. You can add a focus, such as `$decisions database migration`.
+```bash
+harness install decisions
+```
 
-## What happens
+See [Get started](../../getting-started.md) for installation scope and platform options.
 
-The agent reviews choices already made in the current conversation and reports consequential ones that remain uncertain, with the strongest alternative and why it may be better.
+## When to use it
 
-If no meaningful uncertainty remains, it says so. For unresolved choices in a plan that you want to work through one at a time, use `next-decision`.
+Run `decisions` after an implementation task or design discussion to catch shaky assumptions before moving on.
 
-## Practical note
+- Use **`decisions`** to look *back* at choices already made.
+- Use [`next-decision`](./next-decision.md) to work *forward* through unresolved choices in a plan, one at a time.
+- Use [`stop-overthinking`](./stop-overthinking.md) when analysis has stalled and you want a short, practical call on what to do next.
 
-This skill uses the work visible in the current conversation. Give the agent a missing plan, decision record, or discussion transcript if the choices you want reviewed were made elsewhere. The output is a short review of uncertainty, not a list of every decision.
+## How to use it
 
-## Pi usage
+`decisions` is developer-invoked only.
 
-Use `/skill:decisions`. The retrospective confidence review uses the conversation available to the current session. It does not recover missing history.
+| Platform | Invocation |
+| --- | --- |
+| Claude Code | `/decisions [focus]` |
+| Antigravity | `/decisions [focus]` |
+| ChatGPT | `$decisions [focus]` |
+| Pi | `/skill:decisions [focus]` |
+
+Add an optional focus (for example, `database migration`) to narrow the review.
+
+## What to expect
+
+- For each low-confidence decision where a materially better option may exist, the agent states the decision, why it is uncertain, and the strongest alternative.
+- Clear, settled choices are omitted. If no meaningful uncertainty remains, the agent says so.
+- The review only covers what is visible in the current conversation. Provide a plan, decision record, or transcript if the choices you want reviewed happened elsewhere.
+

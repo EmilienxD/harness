@@ -6,24 +6,29 @@ Install with `harness install read-all-adrs`. See [installation and scope](../..
 
 ## When to use
 
-Use `read-all-adrs` when the current task needs every recorded architectural decision, not just a search result or summary of one ADR.
+Use `read-all-adrs` when the current task needs every recorded architectural decision, not just a search result or a summary of one ADR.
+
+This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Invocation
 
-Use `/read-all-adrs [focus]` in Claude Code or `$read-all-adrs [focus]` in ChatGPT. The focus gives context for the later discussion. It does not narrow which ADR files are read.
+The optional focus gives context for the later discussion—it does not narrow which ADR files are read.
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/read-all-adrs [focus]` |
+| ChatGPT | `$read-all-adrs [focus]` |
+| Pi | `/skill:read-all-adrs [focus]` |
+| Antigravity | `/read-all-adrs [focus]` |
 
 ## What happens
 
-The agent reads every Markdown ADR in the project's `docs/adr/` directory from start to finish. It then has the full recorded decision context for subsequent work in the conversation.
+The agent reads every Markdown ADR in the project's `docs/adr/` directory from start to finish so the full decision context informs subsequent work in the conversation.
 
-## Files and prerequisites
+## Prerequisites and limits
 
-Claude Code, ChatGPT, and Pi are supported. The project needs its ADRs under `docs/adr/`. This is a reading workflow: it does not create or revise records. Use `writing-adrs` for authoring.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. The project needs its ADRs under `docs/adr/`. Large ADR inventories still require enough model context; any coverage limit is reported rather than claiming an exhaustive read. This is a reading workflow only—use [writing-adrs](writing-adrs.md) to create or update ADRs.
 
 ## Example
 
 `/read-all-adrs payment rules` loads all ADRs before discussing a payment-related change.
-
-## Pi usage
-
-Use `/skill:read-all-adrs`. Read every Markdown ADR completely. Large inventories still require enough model context. Report any coverage limit rather than claiming an exhaustive read.

@@ -6,26 +6,31 @@ Install with `harness install writing-adrs`. See [installation and scope](../../
 
 ## When to use
 
-Use `writing-adrs` when a task creates an architectural decision record or changes a recorded decision. It is model-invoked for ADR authoring and can also be requested explicitly after the decision is settled.
+Use `writing-adrs` when a task creates an architectural decision record (ADR) or updates a recorded decision. Agents may invoke it automatically for ADR authoring, or you can invoke it explicitly once a decision is settled.
+
+To read every existing ADR before starting work, use [read-all-adrs](read-all-adrs.md).
 
 ## Invocation
 
-Use `/writing-adrs [decision or ADR path]` in Claude Code or `$writing-adrs` in ChatGPT. Provide the agreed behavior, values, limits, and trade-offs. The skill does not make unsettled product decisions on its own.
+Provide the agreed behavior, values, limits, and trade-offs. The skill does not make unsettled product decisions on its own.
+
+| Agent | Invocation |
+| --- | --- |
+| Claude Code | `/writing-adrs [decision or ADR path]` |
+| ChatGPT | `$writing-adrs [decision or ADR path]` |
+| Pi | `/skill:writing-adrs [decision or ADR path]` |
+| Antigravity | `/writing-adrs [decision or ADR path]` |
 
 ## What happens
 
-The agent writes a concise decision contract: the decision first, exact values and rules, accepted trade-offs, and references to related ADRs. It avoids implementation identifiers, file paths within the ADR body, and verification claims.
+The agent writes a concise decision contract: the decision first, exact values and rules, accepted trade-offs, and references to related ADRs. It avoids implementation identifiers, file paths inside the ADR body, and verification claims.
 
-When an agreed decision changes or reverses, the agent updates its existing ADR in place, removes outdated rules, and updates affected related ADRs and index entries. A distinct new decision gets a new numbered ADR.
+When an agreed decision changes or reverses, the agent updates the existing ADR in place, removes outdated rules, and updates affected related ADRs and index entries. A distinct new decision gets a new numbered ADR.
 
-## Files and prerequisites
+## Prerequisites and limits
 
-Claude Code, ChatGPT, and Pi are supported. ADRs go in `docs/adr/NNNN-kebab-case-title.md`. The agent adds an index row for each new ADR and updates the existing row when an ADR changes. The package installs the authoring skill, not an ADR template in the target project.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. ADRs live under `docs/adr/NNNN-kebab-case-title.md` with an index table in `docs/adr/README.md`. The package installs the authoring skill, not a template in the target project.
 
 ## Example
 
 Ask the agent to “use writing-adrs to record our agreed cache expiry policy” once the expiry values and failure behavior are decided.
-
-## Pi usage
-
-Use `/skill:writing-adrs [decision]`. The shared durable decision-document rules apply unchanged. Update an existing decision record in place when appropriate.
