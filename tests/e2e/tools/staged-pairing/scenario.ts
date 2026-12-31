@@ -51,6 +51,43 @@ export function claudeRoute(turns: Map<string, Turn>, request: AnthropicMessages
   return {...base, checkpoint: name + "-done", messageId: base.messageId + "_done", stopReason: "end_turn", content: [{type: "text", text: turn.answer}]};
 }
 
+export function codexRoute(turns: Map<string, Turn>, project: string, request: OpenAiResponsesRequest): OpenAiScenarioResponse {
+  const pos = request.input.map(m => m.role === "user" && !!marker(m.content)).lastIndexOf(true);
+  const name = marker(request.input[pos]?.content), turn = name && turns.get(name);
+  if (!name || !turn || request.model !== "codex-e2e") throw new OpenAiProtocolError("$.input", "unknown Codex pairing turn");
+  const suffix = request.input.slice(pos + 1), step = turn.step?.(undefined);
+  const calls = suffix.filter(i => ["function_call", "custom_tool_call"].includes(String(i.type)));
+  const results = suffix.filter(i => ["function_call_output", "custom_tool_call_output"].includes(String(i.type)));
+  if (calls.length !== results.length || calls.length > (step ? 1 : 0)) throw new OpenAiProtocolError("$.input", "unexpected Codex pairing tools");
+  const id = "call_pair_" + name;
+  if (step) {
+    const input = JSON.stringify({cmd:step.command, workdir:project, login:false, yield_time_ms:10_000, max_output_tokens:2000});
+    const tool = request.codeMode ? "exec" : "exec_command";
+    const source = `const r = await tools.exec_command(${input}); text(r.output);`;
+    if (!calls.length) {
+      if (!request.codeMode && !request.tools.some(t => t.name === tool)) throw new OpenAiProtocolError("$.tools", "Codex shell unavailable");
+      return {scenario:"codex-pairing", checkpoint:name, output:request.codeMode
+        ? {type:"custom_tool_call", id:"ctc_"+id, call_id:id, name:tool, status:"completed", input:source}
+        : {type:"function_call", id:"fc_"+id, call_id:id, name:tool, status:"completed", arguments:input}};
+    }
+    const call = calls[0]!;
+    if (call.call_id !== id || results[0]!.call_id !== id || call.name !== tool ||
+        (request.codeMode ? call.input !== source : JSON.stringify(JSON.parse(String(call.arguments))) !== input))
+      throw new OpenAiProtocolError("$.input", "mismatched Codex pairing operation");
+    let json:Endpoint;
+    try { json = endpoint(results[0]!.output); }
+    catch {
+      const out = fields(results[0]!.output).join(" ").toLowerCase();
+      const reason = out.includes("rejected") || out.includes("denied") ? "rejected" : "no successful helper result";
+      throw new OpenAiProtocolError("$.input", "Codex native shell: " + reason);
+
+    }
+    step.observe(json);
+  }
+  return {scenario:"codex-pairing", checkpoint:name+"-done", output:{type:"message", id:"msg_pair_"+name, role:"assistant",
+    status:"completed",content:[{type:"output_text",text:turn.answer,annotations:[]}]}};
+}
+
 export function piRoute(turns: Map<string, Turn>, shell: string, request: OpenAiResponsesRequest): OpenAiScenarioResponse {
   const pos = request.input.map(m => m.role === "user" && !!marker(m.content)).lastIndexOf(true);
   const name = marker(request.input[pos]?.content), turn = name && turns.get(name);

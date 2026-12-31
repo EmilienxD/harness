@@ -14,3 +14,9 @@ test("reject unexpected tool history without disclosing it", () => {
 test("independently opened Claude and Pi conversations exchange selective, persistent messages", {timeout:300_000}, async()=>{
   assert.deepEqual(await runStagedPairing(), {parentRequests:9, childRequests:15, messages:6});
 });
+
+for (const scope of ["project", "user"] as const) {
+  test(`wheel-backed ${scope} install: Claude and Pi discover three skills and exchange ordered messages`, {timeout:300_000}, async()=>{
+    assert.deepEqual(await runStagedPairing(scope), {parentRequests:9, childRequests:15, messages:6});
+  });
+}

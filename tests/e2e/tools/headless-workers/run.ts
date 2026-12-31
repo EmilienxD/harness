@@ -122,7 +122,7 @@ export async function runHeadlessWorkers() {
     // output is interpreted by the worker protocol.
     const src=join(checkout,"harness/productivity/subagents/staged"),py=process.platform==="win32"?"python":"python3";
     const skillRoot=join(pi.workspace.agentDir,"skills");
-    await exec(py,[join(src,"stage.py"),"--runtime",binary,"--skills-root",skillRoot,"--provider","pi"],{env});
+    await exec(py,[join(src,"stage.py"),"--runtime",binary,"--skills-root",skillRoot,"--provider","pi"],{env,cwd:project});
     const grandchild=join(project,"grandchild.txt");
     await writeFile(grandchild,"Check the color fixture.");
     await writeFile(join(project,"nested.py"),[

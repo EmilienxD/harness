@@ -4,7 +4,98 @@ Platforms: **Claude Code, ChatGPT, Pi**.
 
 Install with `harness install subagents`. See [Get started](../../getting-started.md) for provider and scope options.
 
-## When to use it
+**Choose the matching workflow.** The ordinary catalogue still installs **3.1.14** and
+its pinned **3.1.10** runtime. Its hooks and visible-child workflow are described below.
+The **3.4.0 installed candidate** has three different skills, no communication hooks,
+and no published runtime pin.
+
+## Installed candidate: discussion or background worker
+
+**Discussion (default).** Ask the toolkit to prepare a brief, then give updates even
+before anyone connects. Paste the one line the toolkit gives you into an independently
+opened child, for example `/connect-agent INVITATION` in Claude,
+`$connect-agent INVITATION` in Codex or `/skill:connect-agent INVITATION` in Pi.
+The invitation is private and can be claimed only once. The receiver gets the brief and
+all earlier updates in order. Discuss privately, then say, for example,
+"Send the second option and its rationale to the parent." Nothing else is forwarded.
+For an exact earlier answer, manually copy and paste it. Ask either side to read later
+or recover its endpoint after restart. Waiting is optional; interrupting a wait does not
+stop work, close the discussion or acknowledge a message. An idle agent may need a nudge.
+
+**Background work (explicit).** For example: "Use Pi in the background on this project.
+Check the two designs and report back." The parent need not use Pi. Use the same
+receipt for status, follow-ups, cancellation or same-session continuation; see the
+headless worker commands below. Do not retry an uncertain provider action until you
+have checked its effects. Keep each provider's normal permissions and auth. No editor
+or MCP server is needed. Both sides need the same OS account, local state and file
+access, not the same project or provider.
+
+## Migration rehearsal and legacy recovery
+
+To reproduce installation **without touching your settings**, run
+`uv run python scripts/rehearse_subagents_upgrade.py` from this checkout. It builds
+the old installer, fetches the real immutable legacy runtime, builds the candidate
+installer and runtime wheels, and uses temporary provider homes, uv tools, projects and
+receipts. It needs Git, uv, npm, Pi, Codex and access to public package sources. It never prompts
+a provider. The generated local catalogue installs only the three skills and support
+files, including Codex-only metadata and a skills-only Pi npm package. Existing
+`pi-transport` consumers keep their dependency. Other tools inherit the ordinary
+catalogue and existing pins. Keep this rehearsal separate from your working install.
+
+Before any future cutover, settle or stop old activities and keep backups outside your
+repositories. Do **not** run `ask`, inbox cleanup, or a bulk resume as a migration step.
+From a separately installed 3.4.0 persistent runtime with the intended state root:
+
+```text
+harness legacy inspect
+harness legacy export --output /private/existing-directory/new-backup.sqlite3
+```
+
+The first command reports counts only. The second takes a consistent SQLite snapshot
+at a **new filename in an existing private directory outside Git**. It contains original
+replies, request records, provider conversation identifiers and potentially sensitive
+text. Do not post it or sync it to a shared drive. Protect the directory with OS
+permissions. Read the snapshot with a read-only SQLite viewer: inspect `requests` for
+pending work and ready replies, then `sessions.provider_session_id` for the provider's
+original conversation. No inspection or export processes a request, acknowledges a
+reply or contacts a provider. The copy does **not** include inbox files, provider
+transcripts, launch defaults, installer receipts or newly paired channels.
+
+Leave those originals in place. Separately back up the old state directory, project
+configuration, and the relevant provider's saved conversations while they are quiescent.
+Do not export credentials or settings to a collaborator. If still running, continue in
+the original terminal. Otherwise check the provider's history and project effects before
+deciding whether to resume the known conversation. Manually paste a selected old reply
+into a new pairing if desired. Neither a live terminal nor a pending action is automatically
+converted. On a conflict, preserve the edited file separately before deciding which
+version to use; never solve it by blanket overwrite.
+
+**Rollback:** in the isolated rehearsal, remove the preview-only Antigravity owner
+first, remove remaining candidate owners, reinstall the original catalogue with its
+immutable runtime pin, then verify the original IDs, replies, inbox and defaults
+before any manual continuation. The fixture rolls forward a second time without
+replaying work. Keep both versions' state/receipts and provider sessions if you
+need to restore a real machine. No unattended in-place rollout is authorized here.
+
+## Installed acceptance on Windows: verified boundaries
+
+| Provider | Hook-free installation | Native evidence (no external inference) |
+| --- | --- | --- |
+| Claude Code 2.1.346 | Project and disposable user homes | Independently opened sessions discovered all three installed skills at both scopes; ordered discussion with Pi, selective forwarding and restart. Print worker completed and resumed its exact conversation. |
+| Codex 0.180.0 | Project/user files; shared project ownership with Antigravity; Codex-only metadata | Project skill metadata discovery; native exec worker completed and resumed its thread. An installed Codex parent attempted to invite an independent Pi conversation; its native shell rejected the helper before an invitation was created. No full independent Codex pairing or native user-scope discovery certification. |
+| Pi 1.10.0 | Project and user npm package, three declared skills, no extensions | Project and user RPC discovery and actual installed helpers; Claude/Pi exchange; native RPC worker, busy follow-ups and exact saved-session continuation. |
+| Antigravity (`agy`) | Shared project/private user roots and helper execution only | Isolated native ACP initialized; unauthenticated `session/new` returned `-32000` before any prompt. No authenticated pairing, successful worker, resume or parent/child direction is certified. |
+
+The migration fixture demonstrates conflict/retry, recovery with no replay, both removal
+orders for shared skills, user configuration retention, last-owner runtime cleanup,
+and rollback to the immutable old runtime. Native workers use three simultaneous
+providers and a Pi-to-Codex nested case. The real CLI journeys use deterministic
+authenticated **loopback inference only**. Manual developer judgment, real model
+authentication, a complete four-provider interactive/automatic matrix and non-Windows
+certification remain open. No published candidate runtime pin exists. **Do not cut
+over or retire the legacy package** until all of these release gates are reviewed.
+
+## Ordinary release: when to use it
 
 Delegate a focused task without losing the conversation when the first answer arrives. Use a visible child session when you want to participate. Use automatic mode for background work. Continue an earlier child conversation rather than explaining the task again.
 

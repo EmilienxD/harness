@@ -10,13 +10,14 @@ commands and ask/reply state.
 
 `uvx --from <pinned source> harness` opens the interactive catalogue menu by default and also exposes the
 non-interactive installer commands `install`, `uninstall`, `upgrade`, `list`, and `info`. Keep installer
-operations distinct from the persistent-session commands `run`, `ask`, `reply`, `resume`, and `watch`.
+operations distinct from the candidate runtime (channel, worker and legacy recovery) and the shipped persistent-session commands `run`, `ask`, `reply`, `resume`, and `watch`.
 
 ## Repository Layout
 
 - `src/harness_cli/`: Ephemeral Python installer, catalogue, platform adapters, receipts, settings
   merging, and TUI.
-- `harness/productivity/subagents/`: Complete ask/reply bundle with internal provider hooks and an independently
+- For Subagents packaging, migration or retirement, consult `docs/user/tools/productivity/subagents.md`. The shipped catalogue pin and the local wheel candidate are separate; keep recovery and standalone callers until the release gates pass.
+- `harness/productivity/subagents/`: Shipped ask/reply bundle with internal provider hooks and an independently
   packaged persistent Python runtime.
 - `harness/<category>/<tool>/`: installable packages. User-facing usage, platform support,
   implementation decisions and verification limits live in `docs/user/tools/` by tool;

@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-SOURCE = Path(__file__).resolve().parent
+SOURCE = Path(__file__).resolve().parents[1] / "runtime/src/subagents_runtime/resources/paired"
 SKILLS = ("subagents-toolkit", "connect-agent", "reply-to-agent")
 
 
@@ -20,7 +20,7 @@ def stage(skills, runtime, provider):
     skills.mkdir(parents=True, exist_ok=True)
     for name in SKILLS:
         dest = skills / name
-        shutil.copytree(SOURCE / "shared", dest)
+        shutil.copytree(SOURCE / "operations", dest)
         shutil.copyfile(SOURCE / name / "SKILL.md", dest / "SKILL.md")
         if provider == "chatgpt":
             (dest / "agents").mkdir()

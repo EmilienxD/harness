@@ -61,7 +61,7 @@ export async function preparePiWorkspace(root: string, baseUrl: string, token: s
   });
   // Allowlist OS/runtime variables so even unknown inherited service credentials cannot leak.
   const env: NodeJS.ProcessEnv = {};
-  const allowed = new Set(["path", "pathext", "systemroot", "windir", "comspec", "temp", "tmp", "tmpdir", "programfiles", "programfiles(x86)", "programw6432", "lang", "lc_all", "term"]);
+  const allowed = new Set(["path", "pathext", "systemroot", "systemdrive", "windir", "comspec", "temp", "tmp", "tmpdir", "programfiles", "programfiles(x86)", "programw6432", "lang", "lc_all", "term"]);
   for (const [key, value] of Object.entries(process.env)) if (allowed.has(key.toLowerCase()) && value !== undefined) env[key] = value;
   Object.assign(env, {
     HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData", "Roaming"), LOCALAPPDATA: join(home, "AppData", "Local"),

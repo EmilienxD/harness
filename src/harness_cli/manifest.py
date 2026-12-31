@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import tomllib
 from dataclasses import dataclass, field, replace
@@ -91,6 +92,7 @@ class Tool:
     root: Path
     files: tuple[FileSpec, ...]
     selectable: bool = True
+    pi_package: bool = False
     requires: tuple[str, ...] = ()
     gitignore: tuple[str, ...] = ()
     workspace_gitignore: tuple[str, ...] = ()
@@ -233,7 +235,7 @@ def _parse_dependencies(data: dict, manifest_path: Path) -> tuple[PackageDepende
     return tuple(result)
 
 
-def _parse_actions(data: dict, manifest_path: Path) -> tuple[HostAction, ...]:
+def _parse_actions(data: dict, manifest_path: Path, *, local: bool = False) -> tuple[HostAction, ...]:
     raw = data.get("actions", [])
     if not isinstance(raw, list):
         raise ManifestError(f"{manifest_path}: 'actions' must be an array of tables")
@@ -253,6 +255,27 @@ def _parse_actions(data: dict, manifest_path: Path) -> tuple[HostAction, ...]:
                 r"[a-z0-9]+(?:-[a-z0-9]+)*", entry["skill"]
             ):
                 raise ManifestError(f"{manifest_path}: upstream-skill requires a skill name")
+        elif kind == "uv-tool" and "local_wheel" in entry:
+            # Offline candidate catalogues can bind a built artifact, never a fallback
+            # to an older release. Keep this transport unavailable to ordinary installs.
+            if not local or "source" in entry or not isinstance(entry.get("package"), str):
+                raise ManifestError(f"{manifest_path}: local_wheel requires an explicit --local catalogue")
+            if "bound_tool_dir" in entry:
+                expected = entry["bound_tool_dir"]
+                actual = os.environ.get("UV_TOOL_DIR")
+                if (not isinstance(expected, str) or not Path(expected).is_absolute() or
+                    not actual or Path(actual).resolve() != Path(expected).resolve() or
+                    any(not Path(os.environ.get(key, "")).is_absolute() for key in ("UV_TOOL_BIN_DIR", "HARNESS_STATE_DIR"))):
+                    raise ManifestError("local preview requires its bound UV_TOOL_DIR and explicit bin/state directories")
+            name = entry["local_wheel"]
+            if not isinstance(name, str) or Path(name).name != name or not name.endswith(".whl"):
+                raise ManifestError(f"{manifest_path}: invalid local wheel filename")
+            path = (manifest_path.parent / name).resolve()
+            if path.parent != manifest_path.parent.resolve() or not path.is_file():
+                raise ManifestError(f"{manifest_path}: local wheel missing or outside its package")
+            if not re.fullmatch(r"[a-f0-9]{64}", str(entry.get("sha256", ""))):
+                raise ManifestError(f"{manifest_path}: local wheel requires SHA-256")
+            entry = {"type": kind, "package": entry["package"], "source": str(path), "sha256": entry["sha256"]}
         elif kind == "uv-tool":
             if not all(isinstance(entry.get(key), str) and entry[key] for key in ("source", "package")):
                 raise ManifestError(f"{manifest_path}: uv-tool action requires source and package")
@@ -418,6 +441,10 @@ def load_tool(directory: Path, *, local: bool = False) -> Tool:
     if not isinstance(selectable, bool):
         raise ManifestError(f"{manifest_path}: 'selectable' must be a boolean")
 
+    pi_package = data.get("pi_package", False)
+    if not isinstance(pi_package, bool):
+        raise ManifestError(f"{manifest_path}: pi_package must be a boolean")
+
     return Tool(
         name=data["name"],
         version=str(data["version"]),
@@ -425,6 +452,7 @@ def load_tool(directory: Path, *, local: bool = False) -> Tool:
         root=directory,
         files=tuple(files),
         selectable=selectable,
+        pi_package=pi_package,
         requires=tuple(data.get("requires", [])),
         gitignore=ignores,
         workspace_gitignore=workspace_ignores,
@@ -432,7 +460,7 @@ def load_tool(directory: Path, *, local: bool = False) -> Tool:
         platform_fragments=fragments,
         docs=data.get("docs"),
         dependencies=_parse_dependencies(data, manifest_path),
-        actions=_parse_actions(data, manifest_path),
+        actions=_parse_actions(data, manifest_path, local=local),
     )
 
 
@@ -489,4 +517,9 @@ def discover(root: Path | None = None, *, local: Path | None = None) -> dict[str
                 f"duplicate catalogue package '{tool.name}' in {first} and {directory}"
             )
         found[tool.name] = tool
+    if checkout is not None and (checkout / ".harness-catalogue-overlay").is_file():
+        # Only an explicitly selected local overlay inherits ordinary tools and pins.
+        if (checkout / ".harness-catalogue-overlay").read_text(encoding="utf-8").strip() != "bundled-v1":
+            raise ManifestError("unsupported local catalogue overlay version")
+        found = {**discover(), **found}
     return dict(sorted(found.items()))

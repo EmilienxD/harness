@@ -416,6 +416,26 @@ Run `npm run e2e:pi-web-toolkit` for the executable journeys. Chrome, Edge or Ch
 required. These Windows headless checks cover native integration; public engine availability,
 POSIX and interactive Pi rendering remain separate acceptance boundaries.
 
+## Subagents: installed wheel and migration gate
+
+From the checkout run `uv run python scripts/rehearse_subagents_upgrade.py`. This
+uses an actual 0.7.7 installer from the last pre-channel revision, downloads its immutable
+runtime, and builds the candidate installer and runtime. It needs Git, uv, npm, Pi,
+and Codex on PATH. It creates private temporary state and never submits a provider
+turn. Use the same checkout for `uv run pytest` and both `npm run check` commands
+(this directory and `apps/docs`).
+
+From this directory run `npm run test:staged-pairing` and `npm run test:headless-workers`.
+The pairing test also exercises a **real catalogue installation** in distinct Claude and
+Pi projects, with both project- and user-scope installations. It checks native discovery, private/restarted turns, actual selected bytes,
+six retained messages and request counts (Claude 9, Pi 15, no unexpected requests).
+For the worker test, set `HARNESS_CHANNEL_TEST_BINARY` to an absolute, privately installed
+candidate wheel's persistent CLI to verify that artifact instead of installing checkout
+source. The [tool guide](../../docs/user/tools/productivity/subagents.md#installed-acceptance-on-windows-verified-boundaries)
+records the support and release gates. Run `npm run e2e:codex-pairing-gate` explicitly to
+attempt the real Codex-parent/Pi-child gate. It fails on refusal, without weakening
+permissions, and is not included in the certified matrix.
+
 ## Pi persistent subagents
 
 Checkout-runtime regressions publish BOM-prefixed requests through native shell tools in JSON auto

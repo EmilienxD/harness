@@ -144,6 +144,12 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`setup-help`**: Guides any installation or configuration one verified step at a time. Every response gives the current action and a short view of what remains, keeping the complete setup checklist synchronized as new prerequisites appear.
 
+**Subagents release boundary.** The entry below is the ordinary pinned catalogue (3.1.14).
+A separate local 3.4.0 candidate pairs independently opened agents or launches explicit
+background workers. See the [workflow, installation rehearsal and recovery instructions](docs/user/tools/productivity/subagents.md#installed-candidate-discussion-or-background-worker).
+Four-provider packaging is not four-provider authenticated acceptance. Do not remove
+legacy sessions or hooks from a working installation on the strength of the preview.
+
 - **`subagents`**: Launches separate Claude Code, ChatGPT, or Pi conversations, using background processes for automatic work and visible terminals for interactive work through `subagents-toolkit`. An optional `skill` names a user-requested child workflow; missing skills fail before launch. Both execution modes accept any skill. `reply-to-agent` explicitly returns an interactive child's result. `reply-to-agent-with-previous-message` sends its previous assistant response unchanged without another model turn. Invoke `/reply-to-agent-with-previous-message` in Claude or Pi, or `$reply-to-agent-with-previous-message` in Codex. Pi uses a native command; Claude and Codex use a hook that blocks the skill invocation. Each shows a delivery status to the user and reports an error if no previous message or pending parent request exists. The package includes its persistent runtime and hooks; those internal pieces are not separate catalogue choices.
 
 The delegation behavior below describes the checkout runtime; the [subagents guide](docs/user/tools/productivity/subagents.md#implementation-and-verification) records the separate acceptance limits of the published runtime pin.

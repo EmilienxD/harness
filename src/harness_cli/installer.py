@@ -546,7 +546,9 @@ class CatalogueInstaller:
     def _payloads(self, tool: Tool) -> list[ExpandedFile]:
         scope = "user" if self.target.is_user else "project"
         files = tool.expand(self.target.platform, scope)
-        if self.target.platform is Platform.PI and any(file.root in {"extensions", "support"} for file in files):
+        if self.target.platform is Platform.PI and (
+            tool.pi_package or any(file.root in {"extensions", "support"} for file in files)
+        ):
             key = (tool.name, tool.version)
             if key not in self._pi_payloads:
                 if self._pi_package_directory is None:

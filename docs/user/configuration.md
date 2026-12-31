@@ -44,7 +44,15 @@ editable starters in `.harness/agent-launcher/`; user installations require a
 separate `--hns-init` per project. Antigravity's `agh` currently requires an
 explicit `--local` checkout. It installs no Antigravity skill or native preferences.
 
-[Subagents](tools/productivity/subagents.md) lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
+The ordinary [Subagents](tools/productivity/subagents.md) catalogue lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
+
+The [installed Subagents candidate](tools/productivity/subagents.md#installed-candidate-discussion-or-background-worker)
+uses invitations for interactive discussions and a receipt-bound persistent runtime
+for explicitly requested workers. Its isolated local catalogue binds the built wheel
+by SHA-256, not the old Git pin. Project and user installations use the roots above;
+the preview's Pi skills are declared in its native npm package. The Antigravity layout
+is available to inspect, but authenticated pairing and work are not certified.
+Do not point a preview at shared uv tools, installer receipts, personal homes or live projects.
 
 [Aboard](tools/extensions/aboard.md) has separate VS Code settings for its panel and Auto Run.
 

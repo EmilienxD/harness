@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import sys
 
-from subagents_runtime import __version__, channel_cli, worker_cli
+from subagents_runtime import __version__, channel_cli, legacy, worker_cli
 from subagents_runtime.delegation import arm_reply, process_inbox
 from subagents_runtime.sessions import SessionError, launch, launch_delegated, resume
 from subagents_runtime.progress import choose_current_session, watch
@@ -122,6 +122,7 @@ def build_parser(*, channel_mode=False) -> argparse.ArgumentParser:
         "--version", action="version", version=f"harness subagents {__version__}"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    legacy.register(commands)
     channel_cli.register(commands)
     worker_cli.register(commands)
     run_parser = commands.add_parser(

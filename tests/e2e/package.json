@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "e2e:codex-pairing-gate": "esbuild tools/staged-pairing/codex-gate.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/tools/codex-pairing-gate.js && node dist/tools/codex-pairing-gate.js",
     "test:staged-pairing": "esbuild test/staged-pairing.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/staged-pairing.test.js && node --test dist/test/staged-pairing.test.js",
     "test:grill-session-directory": "esbuild test/grill-session-directory.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/grill-session-directory.test.js && node --test dist/test/grill-session-directory.test.js",
     "test:session-guards": "esbuild test/session-guards.test.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/test/session-guards.test.js && node --test dist/test/session-guards.test.js",
