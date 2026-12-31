@@ -17,7 +17,7 @@ export const SHARED_SKILL_PACKAGES = [
   ["productivity", "caveman"], ["shipping", "setup-help"], ["planning", "websearch"],
 ] as const;
 
-const AUTOMATIC_SKILLS = new Set(["tdd", "resolving-merge-conflicts", "writing-adrs", "writing-for-agents"]);
+const AUTOMATIC_SKILLS = new Set(["resolving-merge-conflicts", "writing-adrs", "writing-for-agents"]);
 
 export async function runPiSharedSkillsJourney(scope: "project" | "user") {
   const scenarios = new Map<string, ReturnType<typeof sharedSkillScenario>>();

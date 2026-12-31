@@ -6,7 +6,9 @@ Install with `harness install tdd`. See [installation and scope](../../getting-s
 
 ## When to use
 
-Use `tdd` for features, bug fixes, or integration tests that should be built test-first through vertical red-green slices. Agents may invoke it automatically when relevant, or you can invoke it explicitly.
+Use `tdd` when you want a feature or a bug regression built test-first through vertical red-green slices. Routine tests don't need it; agents write those directly.
+
+This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Invocation
 
@@ -21,7 +23,9 @@ Include the observable behavior you expect.
 
 ## What happens
 
-The agent tests critical paths and complex logic through public interfaces. It writes one failing test, adds only enough implementation to pass it, and repeats in vertical slices. Expected values come from an independent source of truth so tests survive internal refactors. The skill avoids implementation-coupled, tautological, and horizontal-sliced tests. Refactoring belongs to code review after the red-green loop.
+The agent tests critical paths and complex logic through public interfaces. It writes one failing test, confirms it fails for the intended reason, adds only enough implementation to pass it, and repeats in vertical slices. Expected values come from an independent source of truth so tests survive internal refactors. The skill avoids implementation-coupled, tautological, and horizontal-sliced tests, and never loosens a test to fit the implementation. Refactoring belongs to code review after the red-green loop.
+
+When a failing test would need expensive or brittle setup, the agent uses the closest executable check instead (a script, reproduction command, or log assertion) rather than forcing a bad test. The final response reports the red-before and green-after evidence.
 
 ## Prerequisites and limits
 

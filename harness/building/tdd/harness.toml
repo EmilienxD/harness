@@ -1,6 +1,6 @@
 name = "tdd"
-version = "1.2.0"
-description = "Test-driven development through behavior-focused red-green vertical slices"
+version = "2.0.0"
+description = "Developer-invoked test-driven development through behavior-focused red-green vertical slices"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/building/tdd/SKILL.md"
 
 [platforms.claude]
@@ -29,3 +29,9 @@ root = "skills"
 src = "mocking.md"
 dest = "tdd/mocking.md"
 root = "skills"
+
+[[files]]
+src = "chatgpt/openai.yaml"
+dest = "tdd/agents/openai.yaml"
+root = "skills"
+platforms = ["chatgpt"]

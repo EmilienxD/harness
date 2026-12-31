@@ -17,7 +17,7 @@ Install any package below from the Harness catalogue, or run `harness install <p
 | [`resolving-merge-conflicts`](workflows/resolving-merge-conflicts.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Resolves in-progress Git merge and rebase conflicts |
 | [`setup-git-worktree-maker`](workflows/setup-git-worktree-maker.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Creates a project-native command for fully initialized Git worktrees |
 | [`setup-help`](workflows/setup-help.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Guides users through setup one step at a time |
-| [`tdd`](workflows/tdd.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Test-driven development through behavior-focused red-green vertical slices |
+| [`tdd`](workflows/tdd.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Developer-invoked test-driven development through behavior-focused red-green vertical slices |
 | [`websearch`](workflows/websearch.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Web research with concise answers and a Markdown source index |
 | [`writing-adrs`](workflows/writing-adrs.md) | Skill | Claude Code, ChatGPT, Pi, Antigravity | Writes architectural decision records as durable decision contracts |
 
