@@ -39,6 +39,7 @@ operations distinct from the candidate runtime (channel, worker and legacy recov
 
 ## Skill design
 
+- Prefer conversational continuation and optional references for steps of one workflow; reserve separate skills for distinct developer intentions.
 - Make skills conversational. A developer should only need the skill name and its purpose.
   Use sensible defaults when invoked by name alone. Accept scope, focus, and preferences in
   natural language; ask only for missing information that changes the outcome.

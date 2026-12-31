@@ -1,5 +1,5 @@
 name = "issue-writers"
-version = "3.2.0"
+version = "4.0.0"
 description = "Draft specifications and GitHub issues as portable Markdown batches and publish them safely"
 requires = ["git", "gh"]
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/issue-writers.md"
@@ -27,11 +27,6 @@ dest = "draft-issues/SKILL.md"
 root = "skills"
 
 [[files]]
-src = "publish-issues/SKILL.md"
-dest = "publish-issues/SKILL.md"
-root = "skills"
-
-[[files]]
 src = "issues_core.py"
 dest = "to-spec/scripts/issues_core.py"
 root = "skills"
@@ -54,17 +49,6 @@ root = "skills"
 executable = true
 
 [[files]]
-src = "issues_core.py"
-dest = "publish-issues/scripts/issues_core.py"
-root = "skills"
-
-[[files]]
-src = "scripts/issue_drafts.py"
-dest = "publish-issues/scripts/issue_drafts.py"
-root = "skills"
-executable = true
-
-[[files]]
 src = "to-spec/chatgpt/openai.yaml"
 dest = "to-spec/agents/openai.yaml"
 root = "skills"
@@ -77,7 +61,21 @@ root = "skills"
 platforms = ["chatgpt"]
 
 [[files]]
-src = "publish-issues/chatgpt/openai.yaml"
-dest = "publish-issues/agents/openai.yaml"
+src = "references/publishing.md"
+dest = "to-spec/references/publishing.md"
 root = "skills"
-platforms = ["chatgpt"]
+
+[[files]]
+src = "references/publishing.md"
+dest = "draft-issues/references/publishing.md"
+root = "skills"
+
+[[files]]
+src = "scripts/check_draft_storage.py"
+dest = "to-spec/scripts/check_draft_storage.py"
+root = "skills"
+
+[[files]]
+src = "scripts/check_draft_storage.py"
+dest = "draft-issues/scripts/check_draft_storage.py"
+root = "skills"

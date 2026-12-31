@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 Turn the findings from an existing audit into GitHub issue drafts. Preserve a strict one-finding-to-one-issue mapping and the audit's evidence-oriented format.
 
-This skill is part of an issue publishing system that uses a gateway for publishing issues. Your job stops at issue drafting, as markdown files. The gateway handles publishing automatically — you are not allowed to call `gh issue create`.
+This unfinished audit workflow stops at local Markdown drafts. Continue to the bundled publisher only when the developer explicitly requests publication; never call `gh issue create` directly.
 
 ## 1. Gather the audit
 
@@ -103,4 +103,4 @@ For relationships between drafts from this turn, use the plain `<issues-session-
 
 ## 5. Hand off
 
-List the relative draft paths and confirm the number of files equals the number of included audit findings. Tell the user the drafts are reviewable and editable. Mention invoking `publish-issues` with `--dry` for a non-mutating preview or without `--dry` to publish.
+List the relative draft paths and confirm the number of files equals the number of included audit findings. Tell the user the drafts are reviewable and editable. Offer an offline preview, further edits or publication via `draft-issues` on explicit consent.

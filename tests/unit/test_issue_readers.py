@@ -972,7 +972,7 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     platform_root = project / ".pi"
     assert (package_root(platform_root, "issue-readers") / "extensions/.harness-issue-readers/index.ts").is_file()
     assert (package_root(platform_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
-    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+    for skill_name in ("to-spec", "draft-issues"):
         assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
     # Upgrade to 1.7.0: issue-readers becomes standalone skills; archived pi-issue-workflows is removed; issue-writers survives.
@@ -985,7 +985,7 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     assert (platform_root / "skills/address-this/scripts/issue_context.py").is_file()
     assert (platform_root / "skills/review-this/SKILL.md").is_file()
     assert (platform_root / "skills/review-this/scripts/issue_context.py").is_file()
-    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+    for skill_name in ("to-spec", "draft-issues"):
         assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
     # Uninstall issue-readers: standalone issue-writers still survives.
@@ -993,5 +993,5 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert not (platform_root / "skills/address-this").exists()
     assert not (platform_root / "skills/review-this").exists()
-    for skill_name in ("to-spec", "draft-issues", "publish-issues"):
+    for skill_name in ("to-spec", "draft-issues"):
         assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()

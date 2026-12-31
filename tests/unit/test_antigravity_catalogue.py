@@ -165,7 +165,7 @@ def test_antigravity_portable_package_installs_and_removes_cleanly(
     expected_skills = {
         "todo-hitl": {"mark-as-todo-hitl", "address-todo-hitl"},
         "issue-readers": {"address-this", "review-this"},
-        "issue-writers": {"to-spec", "draft-issues", "publish-issues"},
+        "issue-writers": {"to-spec", "draft-issues"},
     }.get(name, {name})
     skills_root = antigravity_env.skills_root(scope)
     assert {path.parent.name for path in skills_root.glob("*/SKILL.md")} == expected_skills | {"personal"}
@@ -178,7 +178,7 @@ def test_antigravity_portable_package_installs_and_removes_cleanly(
         "cleanup-git": {"inventory.py"},
         "grill-me-in-cloud": {"grill.py"},
         "issue-readers": {"issue_context.py"},
-        "issue-writers": {"issues_core.py", "issue_drafts.py"},
+        "issue-writers": {"issues_core.py", "issue_drafts.py", "check_draft_storage.py", "publishing.md"},
         "tdd": {"tests.md", "mocking.md"},
         "prototype": {"LOGIC.md", "UI.md"},
         "writing-for-agents": {"SKILL-MECHANICS.md"},

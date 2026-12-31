@@ -10,90 +10,12 @@ disable-model-invocation: true
 
 # To Spec
 
-Synthesize the current conversation and codebase understanding into a clear specification. Work from what is already known instead of starting a new interview.
+Ground the specification in the current conversation, codebase and supplied references. Read relevant linked sources. Identify existing contracts, domain vocabulary and the highest practical testing seam; name unresolved requirements rather than inventing them.
 
-**Default behavior: answer directly in chat with zero file or draft side effects.** Create a Markdown draft file only when the developer explicitly asks to save or draft a specification issue. Never call `gh issue create` directly.
+Use these sections: **Problem Statement**, **Solution** (both from the user's perspective), **User Stories** (number the stories covering the feature; give each an actor, a desired capability and a benefit), **Implementation Decisions** (stable architecture, interfaces, schemas and contracts), **Testing Decisions** (observable behavior, seams/modules and existing test examples), **Out of Scope**, and **Further Notes** (trade-offs or constraints). Omit volatile paths and snippets except a decision-rich excerpt from an actual prototype.
 
-## 1. Gather context
+**Default: deliver the specification in chat and stop.** No files, batch or publication question.
 
-Work from the conversation context. If the developer supplies a reference (a file path, issue number, or issue URL), read its full body and relevant linked references. Explore the codebase or contract documents as needed to understand current state, domain vocabulary, and pre-factoring opportunities.
+When asked to save or publish a specification draft, run `python3 "<installed-skill>/scripts/issue_drafts.py" start --name "<name>"` in the target checkout (use `python` on Windows if needed). Use `list` instead when adding to an existing batch; clarify multiple matches. Before writing, run `python3 "<installed-skill>/scripts/check_draft_storage.py" "<batch-id>" 01-spec.md` with the intended filename. On failure keep the spec in chat and report the reason; never publish an unprotected draft. On success write e.g. `01-spec.md` beginning with `# <title>`, then `> [AI]-spec` and any requested custom labels, then the specification.
 
-Done when: the scope, existing contracts, and domain vocabulary are clear enough to write a grounded specification.
-
-## 2. Pin down testing seams
-
-Identify the highest practical seams at which the feature will be tested. Prefer existing seams over new ones and keep the seam count minimal (ideally one). If key requirements are too unclear to specify accurately, report the exact gaps rather than inventing behavior.
-
-Done when: the testing seams are concrete, or missing requirements have been called out clearly.
-
-## 3. Output in chat or save an editable draft
-
-Use the specification template below.
-
-<spec-template>
-
-## Problem Statement
-
-The user-facing problem from the user's perspective.
-
-## Solution
-
-The user-facing solution from the user's perspective.
-
-## User Stories
-
-An extensive numbered list covering all aspects of the feature:
-
-1. As an `<actor>`, I want `<feature>`, so that `<benefit>`
-
-## Implementation Decisions
-
-Architectural, interface, module, schema, API contract, and interaction decisions. Omit volatile file paths and code snippets unless a prototype produced a trimmed, decision-rich snippet (state machine, schema, or type shape), noting briefly that it came from a prototype.
-
-## Testing Decisions
-
-- What makes a strong test (external behavior over implementation details)
-- Which modules and seams are tested
-- Prior art in the codebase
-
-## Out of Scope
-
-Explicit exclusions for this specification.
-
-## Further Notes
-
-Additional context, trade-offs, or constraints.
-
-</spec-template>
-
-### Chat response (default)
-
-Return the specification directly in your reply and stop without creating `.harness/issue-drafts/` or writing any file.
-
-### Editable draft (only when explicitly requested)
-
-When the developer asks for an editable draft specification:
-
-1. Allocate a Git-ignored batch directory with the bundled script beside this `SKILL.md` (use `python` on Windows when `python3` is unavailable), or run `list` first if the developer asked to add to an existing batch—never guess between ambiguous batches:
-
-   ```bash
-   python3 "<skill-directory>/scripts/issue_drafts.py" start --name "<short-readable-name>"
-   ```
-
-2. Write a readable Markdown file inside that batch directory (for example `01-spec.md`) with `# {Spec title}` on the first line, followed by the label line and the template body:
-
-   ```markdown
-   # {Spec title}
-
-   > [AI]-spec
-   ```
-
-   Keep `[AI]-spec` mandatory on specification drafts. Labels on the `>` line are published to GitHub verbatim—append any custom labels the developer explicitly requested (for example `> [AI]-spec, security`).
-
-3. Hand back the batch ID and relative file path so the developer can review and edit the Markdown directly, and mention `publish-issues` for offline preview (`--dry`) or publication. Publish in the same turn only if the developer explicitly requested publication (requesting a draft is not publication consent), using:
-
-   ```bash
-   python3 "<skill-directory>/scripts/issue_drafts.py" publish --batch "<batch-id>"
-   ```
-
-Done when: either the specification is delivered in chat with zero file writes, or the editable spec draft is saved in its batch directory and handed back (or published on explicit consent).
+Hand back the batch ID, target repository and editable file path. Offer publication, an offline preview or further edits unless the developer asked for draft only. If publication was requested explicitly, continue without asking again. For preview, publication or recovery use [publishing](references/publishing.md) beside this installed skill; reuse it while in context and reload it when needed.
