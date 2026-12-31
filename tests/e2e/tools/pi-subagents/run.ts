@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 
@@ -138,9 +138,20 @@ export async function runPiSubagentsJourney(route: Route, options: {
     const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
     env[pathKey] = `${bin}${delimiter}${env[pathKey] ?? ""}`;
     const packages = ["subagents", ...(options.fullStack ? ["grill-me-in-cloud", "command-guard", "no-new-documents", "prefer-fewer-comments", "mid-prompt-skills"] : [])];
-    await runFixtureInstaller(fixture.workspace, "install", packages, { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });
+    // Exercise only the old inbox adapter here. The ordinary package no longer
+    // registers an extension; its three skills are tested by staged-pairing.
+    const catalogueRoot = join(fixture.root, "legacy-catalogue");
+    const legacy = join(catalogueRoot, "harness/productivity/subagents");
+    const runtime = join(root, "harness/productivity/subagents/runtime");
+    await cp(join(runtime, "legacy"), legacy, {recursive:true});
+    await writeFile(join(catalogueRoot, ".harness-catalogue-overlay"), "bundled-v1\n");
+    await cp(join(root, "tests/e2e/tools/pi-subagents/legacy.toml"), join(legacy, "harness.toml"));
+    const source = options.pinnedRuntimes === false ? runtime :
+      "git+https://github.com/EmilienxD/harness@383e3c05e5ac182b001fd6d670f6cadb7e6e93d5#subdirectory=harness/productivity/subagents/runtime";
+    await execFileAsync("uv", ["tool", "install", source], {env, cwd:project, windowsHide:true, timeout:120_000});
+    await runFixtureInstaller(fixture.workspace, "install", packages, { scope: "project", catalogueRoot });
     if (options.alternateRoot) {
-      await runFixtureInstaller({ ...fixture.workspace, projectRoot: unrelated }, "install", ["subagents"], { scope: "project", pinnedRuntimes: options.pinnedRuntimes ?? true });
+      await runFixtureInstaller({ ...fixture.workspace, projectRoot: unrelated }, "install", ["subagents"], { scope: "project", catalogueRoot });
       await rename(join(unrelated, ".pi/npm"), join(fixture.root, "original-child-npm"));
     }
     await readFile(join(project, ".pi", "skills", "subagents-toolkit", "scripts", "enable_inbox.py"));

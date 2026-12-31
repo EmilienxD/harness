@@ -6,6 +6,7 @@ Requires git, uv, npm, Pi, Codex and network access to the ordinary public depen
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -153,7 +154,7 @@ def codex_discovery(env, project, expected):
                 timer.cancel()
 
 
-def rehearsal(root):
+def rehearsal(root, *, pinned=False):
     project, home, state, wheels = [
         root / n for n in ("project", "home", "state", "wheels")
     ]
@@ -273,7 +274,7 @@ def rehearsal(root):
         op, providers, *, old_version=False, scope="project", ok=True, packages=None
     ):
         out = run(
-            *([old] if old_version else [new, "--local", catalogue]),
+            *([old] if old_version else [new] if pinned else [new, "--local", catalogue]),
             op,
             *(
                 packages
@@ -370,12 +371,12 @@ def rehearsal(root):
     install("upgrade", PROVIDERS[:3])
     install("install", ["antigravity"])
     assert VERSION in run(native, "--version") and not old_pi_toolkit.exists()
-    delivered = catalogue / "harness/productivity/subagents" / wheel.name
-    assert provenance()["url"] == delivered.as_uri()
-    assert (
-        hashlib.sha256(delivered.read_bytes()).digest()
-        == hashlib.sha256(wheel.read_bytes()).digest()
-    )
+    if pinned:
+        assert provenance()["vcs_info"]["commit_id"] == "5527af8ed5f860e4755a529f8c0dced309a611e2"
+    else:
+        delivered = catalogue / "harness/productivity/subagents" / wheel.name
+        assert provenance()["url"] == delivered.as_uri()
+        assert hashlib.sha256(delivered.read_bytes()).digest() == hashlib.sha256(wheel.read_bytes()).digest()
     assert (
         json.loads(csettings.read_text()) == hooks
         and json.loads(xsettings.read_text()) == hooks
@@ -415,7 +416,8 @@ def rehearsal(root):
     assert logical_db(export) == before
     unchanged()
     print(
-        "failed upgrade + retry, verified wheel hash, mixed project receipts, read-only export: verified",
+        "immutable pin" if pinned else "wheel hash",
+        "failed upgrade + retry, mixed project receipts, read-only export: verified",
         flush=True,
     )
     # Complete rollback, not a conversion: the original installer selects the
@@ -504,8 +506,7 @@ def rehearsal(root):
     assert not (pi_modules / "harness-pi-subagents/package.json").exists()
     assert (pi_modules / "harness-pi-prefer-fewer-comments/package.json").is_file()
     unchanged()
-    # A plain --local checkout uses its own runtime source but *still* maps the
-    # old catalogue skills. This is intentionally not the wheel candidate.
+    # A plain checkout must deliver the same skills with its local runtime.
     source_project = root / "plain-source-override"
     source_project.mkdir()
     for op in ("install", "uninstall"):
@@ -527,9 +528,7 @@ def rehearsal(root):
                 == (ROOT / "harness/productivity/subagents/runtime").as_uri()
             )
             assert VERSION in run(native, "--version")
-            assert not (
-                source_project / ".claude/skills/connect-agent/SKILL.md"
-            ).exists()
+            check(source_project / ".claude/skills")
     assert not native.exists()
     unchanged()
     print(
@@ -539,5 +538,7 @@ def rehearsal(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pinned", action="store_true", help="Use the shipped catalogue instead of the wheel overlay")
     with tempfile.TemporaryDirectory(prefix="h51-") as tmp:
-        rehearsal(Path(tmp).resolve())
+        rehearsal(Path(tmp).resolve(), pinned=parser.parse_args().pinned)

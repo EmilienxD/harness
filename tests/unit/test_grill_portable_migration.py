@@ -33,7 +33,7 @@ def _build_legacy_baseline_catalogue(tmp_path: Path) -> dict:
     """Build a baseline 2.8.8 catalogue alongside current internal/peer packages."""
     legacy_root = tmp_path / "legacy-catalogue"
     shutil.copytree(ROOT / "harness" / "internal", legacy_root / "internal")
-    shutil.copytree(ROOT / "harness" / "productivity" / "subagents", legacy_root / "productivity" / "subagents")
+    shutil.copytree(ROOT / "harness" / "guards" / "command-guard", legacy_root / "guards" / "command-guard")
     shutil.copytree(ROOT / "harness" / "planning" / "prototype", legacy_root / "planning" / "prototype")
     shutil.copytree(ROOT / "harness" / "planning" / "websearch", legacy_root / "planning" / "websearch")
     shutil.copytree(ROOT / "harness" / "planning" / "grill-me", legacy_root / "planning" / "grill-me")
@@ -340,7 +340,7 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
     assert staged_outbox.read_text(encoding="utf-8") == '{"payload": {"questions": []}}'
 
 
-def test_pi_upgrade_preserves_pi_transport_when_subagents_still_requires_it(tmp_path, monkeypatch):
+def test_pi_upgrade_preserves_pi_transport_when_command_guard_still_requires_it(tmp_path, monkeypatch):
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     project = tmp_path / "project"
@@ -349,27 +349,26 @@ def test_pi_upgrade_preserves_pi_transport_when_subagents_still_requires_it(tmp_
     store = ReceiptStore.load(tmp_path / "receipts.json")
 
     legacy = _build_legacy_baseline_catalogue(tmp_path)
-    CatalogueInstaller(legacy, target, store).reconcile({"grill-me-in-cloud", "subagents"})
-    assert {"grill-me-in-cloud", "subagents", "pi-transport"} <= set(installed_packages(target, store))
+    CatalogueInstaller(legacy, target, store).reconcile({"grill-me-in-cloud", "command-guard"})
+    assert {"grill-me-in-cloud", "command-guard", "pi-transport"} <= set(installed_packages(target, store))
 
     current = {name: replace(tool, actions=(), requires=()) for name, tool in discover().items()}
     reloaded = ReceiptStore.load(store.path)
     installer = CatalogueInstaller(current, target, reloaded)
-    installer.reconcile({"grill-me-in-cloud", "subagents"})
+    installer.reconcile({"grill-me-in-cloud", "command-guard"})
 
     packages = installed_packages(target, reloaded)
     assert "grill-me-in-cloud" in packages
     assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
-    assert "subagents" in packages
+    assert "command-guard" in packages
     assert "pi-transport" in packages
     assert not package_root(target.install_root, "grill-me-in-cloud").exists()
-    assert (package_root(target.install_root, "subagents") / "harness" / "pi-transport" / "transport.ts").is_file()
+    assert (package_root(target.install_root, "command-guard") / "harness" / "pi-transport" / "transport.ts").is_file()
     assert (package_root(target.install_root, "pi-transport") / "harness" / "pi-transport" / "transport.ts").is_file()
 
-    # Uninstalling grill-me-in-cloud still preserves subagents and pi-transport.
-    installer.reconcile({"subagents"})
+    installer.reconcile({"command-guard"})
     remaining = installed_packages(target, reloaded)
     assert "grill-me-in-cloud" not in remaining
-    assert "subagents" in remaining
+    assert "command-guard" in remaining
     assert "pi-transport" in remaining
     assert (package_root(target.install_root, "pi-transport") / "harness" / "pi-transport" / "transport.ts").is_file()

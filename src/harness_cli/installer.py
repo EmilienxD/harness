@@ -22,7 +22,7 @@ from harness_cli.host_actions import prepare as prepare_host_action
 from harness_cli.host_actions import describe as describe_host_action
 from harness_cli.host_actions import is_installed as host_action_is_installed
 from harness_cli.host_actions import is_current as host_action_is_current
-from harness_cli.host_actions import uninstall as uninstall_host_action
+from harness_cli.host_actions import uninstall as uninstall_host_action, uv_tool_environment
 from harness_cli.manifest import ExpandedFile, HostAction, PackageDependency, PlatformSupport, SupportStatus, Tool
 from harness_cli.platforms import Platform, PlatformAdapter, get_adapter
 from harness_cli.receipts import ReceiptStore, package_ownership
@@ -379,6 +379,7 @@ class CatalogueInstaller:
         )
         self.update_packages: set[str] | None = None
         self._preserved: set[str] = set()
+        self._runtime_bindings: tempfile.TemporaryDirectory | None = None
         self._pi_package_directory: tempfile.TemporaryDirectory | None = None
         self._pi_payloads: dict[tuple[str, str], list[ExpandedFile]] = {}
         self._pi_caches: dict[tuple[str, str], tuple[Path, Path]] = {}
@@ -521,6 +522,21 @@ class CatalogueInstaller:
     def _payloads(self, tool: Tool) -> list[ExpandedFile]:
         scope = "user" if self.target.is_user else "project"
         files = tool.expand(self.target.platform, scope)
+        template = tool.root / "runtime.json.in"
+        if any(file.source == template for file in files):
+            # Bind before hashing, shared ownership checks and Pi archive creation.
+            # The installer and the persistent executable can have the same name.
+            actions = [action for action in tool.actions if action.type == "uv-tool"]
+            if len(actions) != 1 or template.read_bytes().strip() != b'{"runtime": "harness"}':
+                raise InstallError(f"{tool.name}: invalid runtime binding")
+            if self._runtime_bindings is None:
+                self._runtime_bindings = tempfile.TemporaryDirectory(prefix="harness-bindings-")
+            environment = uv_tool_environment(actions[0])
+            binding = Path(self._runtime_bindings.name) / f"{environment.name}.json"
+            if not binding.exists():
+                runtime = environment / ("Scripts/harness.exe" if os.name == "nt" else "bin/harness")
+                binding.write_text(json.dumps({"runtime": str(runtime)}), encoding="utf-8")
+            files = [replace(file, source=binding) if file.source == template else file for file in files]
         if self.target.platform is Platform.PI and (
             tool.pi_package or any(file.root in {"extensions", "support"} for file in files)
         ):

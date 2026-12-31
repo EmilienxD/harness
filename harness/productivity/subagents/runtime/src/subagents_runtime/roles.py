@@ -91,4 +91,4 @@ def builtin_toolkit() -> Path:
     packaged = Path(__file__).parent / "resources" / "subagents-toolkit.md"
     if packaged.is_file():
         return packaged
-    return Path(__file__).resolve().parents[3] / "subagents-toolkit" / "SKILL.md"
+    return Path(__file__).resolve().parents[2] / "legacy" / "subagents-toolkit" / "SKILL.md"

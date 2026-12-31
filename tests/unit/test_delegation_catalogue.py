@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 import yaml
@@ -30,27 +32,22 @@ def test_catalogue_exposes_one_subagents_bundle_and_standalone_companion_skills(
         assert tools[name].support_for("chatgpt").status is SupportStatus.SUPPORTED
 
 
-def test_subagents_bundle_only_depends_on_orchestration_support() -> None:
-    tools = discover()
-    assert names(tools["subagents"]) == {
-        "pi-transport", "pi-subagents-toolkit",
-    }
+def test_subagents_does_not_require_legacy_transport() -> None:
+    assert not names(discover()["subagents"])
 
 
-def test_reply_skills_remain_user_only() -> None:
+def test_conversational_skills_are_discoverable_without_legacy_previous_message_handler() -> None:
     destinations = {
         entry.dest: entry.source
         for entry in discover()["subagents"].expand("chatgpt")
     }
-    for name in (
-        "reply-to-agent",
-        "reply-to-agent-with-previous-message",
-    ):
+    assert not any(path.startswith("reply-to-agent-with-previous-message/") for path in destinations)
+    for name in ("reply-to-agent", "connect-agent"):
         skill = destinations[f"{name}/SKILL.md"]
         _opening, frontmatter, _body = skill.read_text(encoding="utf-8").split("---", 2)
-        assert yaml.safe_load(frontmatter)["disable-model-invocation"] is True
+        assert not yaml.safe_load(frontmatter).get("disable-model-invocation", False)
         metadata = destinations[f"{name}/agents/openai.yaml"]
-        assert yaml.safe_load(metadata.read_text(encoding="utf-8"))["policy"]["allow_implicit_invocation"] is False
+        assert yaml.safe_load(metadata.read_text(encoding="utf-8"))["policy"]["allow_implicit_invocation"] is True
 
 
 @pytest.mark.parametrize("provider", ["claude", "chatgpt"])
@@ -69,28 +66,14 @@ def test_shared_subagents_skill_is_model_invocable(provider) -> None:
         assert yaml.safe_load(interface.read_text(encoding="utf-8"))["policy"]["allow_implicit_invocation"] is True
 
 
-def test_subagents_hooks_invoke_the_installed_runtime_for_both_provider_schemas() -> None:
+@pytest.mark.parametrize("provider", ["claude", "chatgpt", "pi", "antigravity"])
+def test_subagents_installs_skills_without_communication_hooks(provider) -> None:
     tool = discover()["subagents"]
-    claude = tool.fragment_for("claude")["hooks"]
-    chatgpt = tool.fragment_for("chatgpt")["hooks"]
-    common = {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"}
-    assert common | {"StopFailure"} <= set(claude)
-    assert common | {"Interrupt"} <= set(chatgpt)
-    assert "StopFailure" not in chatgpt
-    assert all(
-        hook["command"] == "harness-subagents-hook" and hook["args"] == ["--claude"]
-        for groups in claude.values()
-        for group in groups
-        for hook in group["hooks"]
-    )
-    assert all(
-        hook["command"] == "harness-subagents-hook --chatgpt"
-        for groups in chatgpt.values()
-        for group in groups
-        for hook in group["hooks"]
-    )
-    for hooks in (claude, chatgpt):
-        assert "matcher" not in hooks["PostToolUse"][0]
+    assert not tool.fragment_for(provider)
+    assert {file.dest.split('/')[0] for file in tool.expand(provider)} == {
+        "subagents-toolkit", "connect-agent", "reply-to-agent",
+    }
+    assert tool.actions[0].data["package"] == "harness-subagents-runtime"
 
 
 @pytest.mark.parametrize("provider", ["claude", "chatgpt"])
@@ -107,7 +90,12 @@ def test_subagents_install_and_removal_cover_the_complete_workflow(tmp_path, mon
     installer.reconcile({"subagents"})
     assert target.destination_path("skills", "subagents-toolkit/SKILL.md").exists()
     activation = target.destination_path("skills", "subagents-toolkit/scripts/enable_inbox.py")
-    assert activation.is_file()
+    assert not activation.exists()
+    for name in ("subagents-toolkit", "connect-agent", "reply-to-agent"):
+        binding = target.destination_path("skills", f"{name}/scripts/runtime.json")
+        runtime = Path(json.loads(binding.read_bytes())["runtime"])
+        assert runtime.is_absolute() and runtime.parent.parent.name == "harness-subagents-runtime"
+        assert binding.with_name("partner.py").is_file()
     metadata = target.destination_path("skills", "subagents-toolkit/agents/openai.yaml")
     assert metadata.exists() == (provider == "chatgpt")
     assert not target.destination_path("skills", "work-with-agent/SKILL.md").exists()

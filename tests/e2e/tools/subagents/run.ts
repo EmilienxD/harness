@@ -76,11 +76,12 @@ export async function runSubagentsJourney(platform: Platform, mode: "interactive
   const interruption = new Promise<void>((resolvePromise) => { releaseInterruption = resolvePromise; });
   try {
     const harnessRoot = await findHarnessRoot(process.cwd());
-    const packageRoot = join(harnessRoot, "harness", "productivity", "subagents");
+    const runtime = join(harnessRoot, "harness", "productivity", "subagents", "runtime");
+    const packageRoot = join(runtime, "legacy");
     const runtimeSource = join(root, "runtime", "src");
     await mkdir(projectRoot, { recursive: true });
-    await cp(join(packageRoot, "runtime", "src"), runtimeSource, { recursive: true });
-    await cp(join(packageRoot, "subagents-toolkit"), join(root, "subagents-toolkit"), { recursive: true });
+    await cp(join(runtime, "src"), runtimeSource, { recursive: true });
+    await cp(join(packageRoot, "subagents-toolkit"), join(root, "runtime/legacy/subagents-toolkit"), { recursive: true });
     const python = await pythonCommand(runtimeSource);
     const binRoot = await createRuntimeShim(root, python);
     await stagePayload(platform, packageRoot, projectRoot, python);

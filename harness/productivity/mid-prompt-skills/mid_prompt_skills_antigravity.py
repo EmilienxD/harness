@@ -11,10 +11,10 @@ from contextlib import closing
 from pathlib import Path
 from xml.sax.saxutils import quoteattr
 
-from mid_prompt_skills_hook import INVOCATION, split_frontmatter
+from mid_prompt_skills_hook import split_frontmatter
 
 
-NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+MENTION = re.compile(r"(?<!\S)/([a-z0-9]+(?:-[a-z0-9]+)*)(?=[.,;:!?]?(?:\s|$))")
 EXPANDED = re.compile(r'<skill\s+name="([^"]+)"[^>]*>.*?</skill>', re.S)
 LIMIT = 256 * 1024
 
@@ -22,7 +22,7 @@ LIMIT = 256 * 1024
 def mentions(prompt: str) -> list[str]:
     """The native loader owns all leading slash commands, including chained ones."""
     leading = re.match(r"^\s*(?:/[^\s]+(?:\s+|$))*", prompt).end()
-    seen = {m[1] for m in INVOCATION.finditer(prompt[:leading])}
+    seen = {m[1] for m in MENTION.finditer(prompt[:leading])}
     lines = []
     fence = None
     for line in prompt[leading:].splitlines():
@@ -41,9 +41,9 @@ def mentions(prompt: str) -> list[str]:
     if re.search(r"<(?:skill(?:\s|>)|skill-name>|command-message>)|^Base directory for this skill:", plain, re.M):
         return []  # unknown/partial expanded representation: never scan its body
     result = []
-    for match in INVOCATION.finditer(plain):
+    for match in MENTION.finditer(plain):
         name = match[1]
-        if NAME.fullmatch(name) and name not in seen:
+        if name not in seen:
             result.append(name)
             seen.add(name)
     return result
@@ -68,8 +68,17 @@ def current_submission(payload: dict, prompt: str) -> int | None:
     record = json.loads(lines[-1])
     if not isinstance(record, dict) or record.get("type") != "USER_INPUT":
         return None
-    if record.get("source", "USER") != "USER" or record.get("content") != prompt:
+    source = record.get("source", "USER")
+    content = record.get("content")
+    if source not in ("USER", "USER_EXPLICIT") or not isinstance(content, str):
         return None
+    if content != prompt:
+        # agy ACP adds metadata after the explicit request. Match the entire
+        # first request, never a mention in metadata or an earlier turn.
+        request, end, _ = content.partition("</USER_REQUEST>")
+        if (source != "USER_EXPLICIT" or not end or not request.startswith("<USER_REQUEST>")
+                or request.removeprefix("<USER_REQUEST>").strip() != prompt.strip()):
+            return None
     step = record.get("step_index")
     return step if type(step) is int and 0 <= step < 2**63 else None
 
@@ -87,14 +96,30 @@ def claim(session: str, step: int) -> bool:
         ).rowcount == 1
 
 
-def roots(payload: dict) -> list[tuple[Path, bool]]:
+def roots(payload: dict, excluded: set[str]) -> list[tuple[Path, bool]]:
     """Only a dispatched *project* hook may load Markdown from that project."""
     home = Path.home().resolve()
     workspaces = payload.get("workspacePaths")
     if not isinstance(workspaces, list) or len(workspaces) > 1:
         return []
-    if (home / ".gemini/config/skills.json").exists():
-        return []  # cannot reproduce native manifest exclusions
+    personal_manifest = home / ".gemini/config/skills.json"
+    custom_entries = False
+    if personal_manifest.exists():
+        if (personal_manifest.is_symlink() or not personal_manifest.is_file()
+                or personal_manifest.stat().st_size > LIMIT):
+            return []
+        manifest = json.loads(personal_manifest.read_text(encoding="utf-8-sig"))
+        if (not isinstance(manifest, dict) or set(manifest) - {"entries", "inherits", "exclude"}
+                or any(not isinstance(value, list) for value in manifest.values())
+                or manifest.get("inherits")):
+            return []
+        for entry in manifest.get("exclude", []):
+            if not isinstance(entry, str) or not entry.strip():
+                return []
+            excluded.add(entry.replace("\\", "/").rstrip("/").split("/")[-1].casefold())
+        # Personal entries cannot shadow a project or CLI-specific winner.
+        # Never follow arbitrary manifest paths or guess a personal tie-break.
+        custom_entries = bool(manifest.get("entries"))
     locations = [(home / ".gemini/antigravity-cli/skills", True), (home / ".gemini/skills", True)]
     hook_config = Path.cwd().resolve()  # native hook process cwd: folder containing hooks.json
     personal_config = home / ".gemini/config"
@@ -119,6 +144,8 @@ def roots(payload: dict) -> list[tuple[Path, bool]]:
         locations.append((project_config / "skills", local))
     elif hook_config != personal_config:
         return []
+    if custom_entries:
+        return locations
     return [*locations, (personal_config / "skills", True), (home / ".agents/skills", True)]
 
 
@@ -167,10 +194,13 @@ def handle(payload: dict) -> dict:
     step = current_submission(payload, prompt)
     if step is None:
         return {}
-    locations = roots(payload)
+    excluded: set[str] = set()
+    locations = roots(payload, excluded)
     steps = []
     for name in names:
-        if resolved := skill(name, locations):
+        # Only the two CLI-specific roots override native manifest exclusions.
+        eligible = locations[:2] if name.casefold() in excluded else locations
+        if resolved := skill(name, eligible):
             path, body = resolved
             # Keep skill text at user authority; no hook-generated system privilege.
             steps.append({"userMessage": (

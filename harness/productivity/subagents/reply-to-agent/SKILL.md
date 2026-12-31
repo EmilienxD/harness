@@ -1,19 +1,12 @@
 ---
 name: reply-to-agent
-description: Developer-invoked only. Agents must not invoke this skill on their own. Conclude the current agent session with a self-contained result. Use when the work must return to and continue in the parent session.
-argument-hint: "[conclusion focus]"
+description: Send explicitly selected content, a correction, a question or the preceding answer to a paired agent at the developer's request.
 license: MIT
-metadata:
-  author: EMB
-disable-model-invocation: true
 ---
+# Send just this
 
-The developer wants to reply to an agent who depends on your work. Give them a self-contained conclusion that allows it to understand this session's work and its result.
+Identify the intended peer and what the developer authorized. In a connected child, “reply to my parent” means the endpoint from connect, even when this conversation has children of its own. If a destination is genuinely ambiguous, ask; don't broadcast. When invoked alone with a clear task and parent, give a self-contained summary of the relevant result, verification and outstanding limits. If what to share is unclear, ask.
 
-Restate the task or question precisely enough for the conclusion to stand alone, then lead with its answer or outcome. Explain what you did and how, including consequential decisions or assumptions; identify the resulting artifacts by exact path or URL; report the verification performed and its result; and state any incomplete work, unresolved concern, or necessary next action. Clearly distinguish completed work from recommendations.
+For “send your previous answer”, take the immediately preceding assistant answer available in **this conversation**, excluding unrelated turns. Send a best-effort copy without promising exact reproduction. If it is unavailable after a restart or compaction, say so and send nothing. Offer to send the developer's pasted text; manual copy/paste is the exact-fidelity option. Never extract provider transcripts, intercept future answers or share the private discussion by default.
 
-Reference files as `@absolute/or/relative/to/the/project/root/path`. Treat these as file references; automatic loading depends on the receiving provider and input path. Identify any files the parent needs to read explicitly. Refer to line numbers in plain text (e.g., lines 14-45). Do not append them to the file path (e.g., @src/core.py:25); that format is not supported. If relevant code is not saved in the project, include the necessary parts as small snippets.
-
-If the developer supply additional text in argument, treat as a guidance about what the conclusion should emphasize.
-
-The response is complete when a reader can determine what was asked, what was accomplished, how and where it was done, how it was verified, and what remains.
+Use **send** in [channel operations](CHANNEL.md) with only the authorized text. Check that the runtime returned its position. Confirm it was saved for that peer, not read. A send leaves the discussion open for further questions and corrections, without waiting.
