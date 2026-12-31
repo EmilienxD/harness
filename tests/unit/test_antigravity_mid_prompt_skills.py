@@ -150,7 +150,30 @@ def test_installed_turns_and_ownership(antigravity_env, scope, tmp_path, capsys)
     fixture_skill(env.home / ".gemini/skills", "first", b"conflict")
     submit("Try /first", 20)
     assert not hook()
-    submit("Try /second", 21)
+    manifest = env.home / ".gemini/config/skills.json"
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    manifest.write_text('{"entries":[],"exclude":[]}', encoding="utf-8")
+    text = "Try /second then /cross"
+    event.update(lastUserInput=text, initialNumSteps=22)
+    def explicit(content, source="USER_EXPLICIT"):
+        with transcript.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(dict(step_index=21, type="USER_INPUT", source=source, content=content))+"\n")
+        return consume(hook())
+    wrapped = f"<USER_REQUEST>\n{text}\n</USER_REQUEST>\n<ADDITIONAL_METADATA>/first</ADDITIONAL_METADATA>"
+    assert not explicit(wrapped, "BACKGROUND")
+    assert not explicit(f"<USER_REQUEST>\nother\n</USER_REQUEST>{text}")
+    assert not explicit(wrapped.replace("</USER_REQUEST>", ""))
+    assert explicit(wrapped) == b"GC"
+    assert not explicit(wrapped)
+    submit("Try /second", 22)
+    for value in ('{"exclude":["second"]}', '{"inherits":[{}]}', '{"entries":[{"path":"other"}]}', '[]'):
+        manifest.write_text(value, encoding="utf-8")
+        assert not hook()
+    manifest.write_text('{"exclude":["cross"]}', encoding="utf-8")
+    submit("Use /cross, /second. Skip /second.md and /first/file", 23)
+    assert consume(hook()) == b"G"
+    submit("Try /second", 24)
+    manifest.unlink()
     (project_root.parent / "skills.json").write_text('{"exclude":["first"]}', encoding="utf-8")
     assert not hook()
 

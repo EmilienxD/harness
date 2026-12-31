@@ -1,5 +1,5 @@
 name = "mid-prompt-skills"
-version = "1.3.0"
+version = "1.3.1"
 description = "Load skills invoked after other prompt text; includes an Antigravity CLI adapter"
 docs = "https://github.com/EmilienxD/harness/blob/main/README.md#hooks"
 
@@ -13,7 +13,6 @@ fragment = "chatgpt/hooks.fragment.json"
 
 [platforms.antigravity]
 status = "supported"
-reason = "Installable PreInvocation adapter; authenticated CLI/ACP acceptance is pending."
 fragment = "antigravity/hooks.fragment.json"
 
 [platforms.pi]
