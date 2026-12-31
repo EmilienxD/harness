@@ -37,7 +37,7 @@ def check_cancel(launcher, project, env):
             child.wait()
 
 
-def journey(root):
+def journey(root, *, local):
     project = root / "repo with spaces"
     nested = project / "sous-répertoire"
     nested.mkdir(parents=True)
@@ -65,7 +65,7 @@ def journey(root):
             raise RuntimeError(f"{Path(cmd[0]).name} {cmd[1] if cmd[0] == HARNESS else 'check'}: "
                                f"expected {status}, got {result.returncode}")
         return result
-    def manage(operation, platform, *, local=True, user=False, status=0):
+    def manage(operation, platform, *, user=False, status=0):
         return run(HARNESS, *(["--local", str(ROOT)] if local else []), operation,
                    *([] if operation == "upgrade" else ["agent-launcher"]),
                    *([] if user else ["--root", str(project)]), "--scope", "user" if user else "project",
@@ -73,8 +73,7 @@ def journey(root):
     def launch(*args, **kwargs):
         return run(agh, *args, provider=True, **kwargs)
 
-    assert "support" in manage("install", "antigravity", local=False, status=1).stderr
-    assert not agh.exists(), "pinned catalogue advertised an unreleased launcher"
+    assert not agh.exists()
     manage("install", "antigravity", user=True)
     assert not (project / ".harness").exists()
     assert "not enabled" in launch("--version", status=2).stderr
@@ -176,5 +175,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--cancel"]:
         check_cancel(sys.argv[2], Path.cwd(), os.environ.copy())
     else:
-        with tempfile.TemporaryDirectory(prefix="harness-agh-") as directory:
-            journey(Path(directory).resolve())
+        for local in (False, True):
+            with tempfile.TemporaryDirectory(prefix="harness-agh-") as directory:
+                print("Testing local checkout" if local else "Testing published runtime pin", flush=True)
+                journey(Path(directory).resolve(), local=local)

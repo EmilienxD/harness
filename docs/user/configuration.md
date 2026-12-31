@@ -41,8 +41,8 @@ Private project settings (`.harness/config.local.json`) take priority over share
 [Agent launcher](tools/productivity/agent-launcher.md) shares one user-installed
 runtime across its provider and project receipts. Project installations lay down
 editable starters in `.harness/agent-launcher/`; user installations require a
-separate `--hns-init` per project. Antigravity's `agh` currently requires an
-explicit `--local` checkout. It installs no Antigravity skill or native preferences.
+separate `--hns-init` per project. Antigravity's `agh` uses the same pinned runtime.
+It installs no Antigravity skill or native preferences.
 
 The ordinary [Subagents](tools/productivity/subagents.md) catalogue lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
 

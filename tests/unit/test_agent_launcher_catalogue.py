@@ -24,12 +24,12 @@ def installer(target, store, monkeypatch, actions=None, removals=None):
     return selected
 
 
-def test_catalogue_declares_shared_dual_provider_runtime_and_claude_skill():
+def test_catalogue_declares_shared_three_provider_runtime_and_claude_skill():
     tool = discover()["agent-launcher"]
     assert tool.support_for("claude").status is SupportStatus.SUPPORTED
     assert tool.support_for("chatgpt").status is SupportStatus.SUPPORTED
     assert tool.support_for("pi").status is SupportStatus.UNSUPPORTED
-    assert tool.support_for("antigravity").status is SupportStatus.UNSUPPORTED
+    assert tool.support_for("antigravity").status is SupportStatus.SUPPORTED
     local = discover(local=tool.root.parents[2])["agent-launcher"]
     for platform in ("claude", "chatgpt", "pi"):
         assert local.support_for(platform) == tool.support_for(platform)

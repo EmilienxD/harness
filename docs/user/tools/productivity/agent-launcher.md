@@ -1,12 +1,12 @@
 # Agent launcher
 
-Platforms: **Claude Code, ChatGPT**.
+Platforms: **Claude Code, ChatGPT, Antigravity**.
 
 Install with `harness install agent-launcher`. See [Get started](../../getting-started.md) for provider and scope options.
 
 ## When to use it
 
-Launch Claude Code or Codex with repeatable project-specific settings. Keep your usual launch commands short.
+Launch Claude Code, Codex or Antigravity with repeatable project-specific settings. Keep your usual launch commands short.
 
 ## Use it
 
@@ -14,13 +14,12 @@ Run `cch` for Claude Code or `cxh` for Codex. Run `cch --hns-init` or `cxh --hns
 
 Install and authenticate the underlying agent first.
 
-## Antigravity: local preview
+## Antigravity
 
-The published runtime still installs only `cch` and `cxh`. From this checkout,
-use its installer and local runtime to try `agh`:
+Install `agh` from the shared pinned runtime:
 
 ```bash
-uv run harness --local . install agent-launcher --platform antigravity --root <project-directory>
+harness install agent-launcher --platform antigravity --root <project-directory>
 ```
 
 For user scope, use `--scope user` instead of `--root`, then run
@@ -54,8 +53,5 @@ advertises neither `--model`, `--effort` nor the ordinary CLI's `--settings`.
 See Google's [CLI reference](https://antigravity.google/docs/cli/reference/)
 and [CLI changelog](https://antigravity.google/docs/changelog/?tab=cli).
 
-**Release gate:** once the runtime is in a fetchable upstream commit, pin the
-shared `uv-tool` action in `harness.toml` to that full SHA, change Antigravity
-from local preview to supported, bump the catalogue version, and repeat the
-isolated installer and real ACP checks **without** `--local`. Until then,
-ordinary Antigravity installation is intentionally refused.
+The isolated launcher check covers `agy --version` and ACP initialization,
+not an authenticated model turn or discovery inside Paseo.
