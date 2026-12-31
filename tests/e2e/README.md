@@ -5,6 +5,15 @@ native tools, project resources, extensions/hooks, filesystem, and session lifec
 Tool implementers use this environment to verify observable behavior, without paid inference or
 prompt-text assertions. Read the repository's `harness-e2e` skill before changing this boundary.
 
+## Agent launcher
+
+`npm run e2e:agent-launcher` needs the installed Claude Code, Codex and Antigravity
+CLIs plus a synced root Python environment. Run `npm run e2e:agent-launcher:antigravity`
+for just the local-preview install, shared ownership and ACP journey. It installs
+the tool into a temporary uv tool directory and calls the installed `agh` from a
+nested project. The real ACP check sends only `initialize`, never a prompt or
+authentication request. Process and cancellation checks use a synthetic child.
+
 ## Run Pi checks
 
 Prerequisites: Node.js >=22.19.0, npm, uv, a synced root Python environment (`uv sync`), and stable Pi >=1.2.0 and <2.0.0 on `PATH`.

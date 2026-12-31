@@ -29,6 +29,13 @@ def test_catalogue_declares_shared_dual_provider_runtime_and_claude_skill():
     assert tool.support_for("claude").status is SupportStatus.SUPPORTED
     assert tool.support_for("chatgpt").status is SupportStatus.SUPPORTED
     assert tool.support_for("pi").status is SupportStatus.UNSUPPORTED
+    assert tool.support_for("antigravity").status is SupportStatus.UNSUPPORTED
+    local = discover(local=tool.root.parents[2])["agent-launcher"]
+    for platform in ("claude", "chatgpt", "pi"):
+        assert local.support_for(platform) == tool.support_for(platform)
+    assert local.support_for("antigravity").status is SupportStatus.SUPPORTED
+    assert local.actions[0].data["source"] == str(tool.root / "runtime")
+    assert not any(item.dest.endswith("SKILL.md") for item in local.expand("antigravity", "project"))
     assert len(tool.actions) == 1
     assert tool.actions[0].data["package"] == "harness-agent-launcher"
     assert "harness/productivity/agent-launcher/runtime" in tool.actions[0].data["source"]
@@ -38,6 +45,7 @@ def test_catalogue_declares_shared_dual_provider_runtime_and_claude_skill():
     assert runtime["project"]["scripts"] == {
         "cch": "agent_launcher.cli:claude_entrypoint",
         "cxh": "agent_launcher.cli:chatgpt_entrypoint",
+        "agh": "agent_launcher.cli:antigravity_entrypoint",
     }
 
     claude_files = tool.expand("claude", "project")
@@ -49,6 +57,7 @@ def test_catalogue_declares_shared_dual_provider_runtime_and_claude_skill():
         ".harness/agent-launcher/system-prompt.md",
         ".harness/agent-launcher/claude/settings.json",
         ".harness/agent-launcher/chatgpt/config.toml",
+        ".harness/agent-launcher/antigravity/config.toml",
         ".harness/agent-launcher/extensions/__init__.py",
     }
     assert {item.dest for item in claude_files if item.starter} == expected_starters
@@ -145,6 +154,7 @@ def test_installer_and_both_entrypoints_use_identical_starters(tmp_path, monkeyp
         "system-prompt.md",
         "claude/settings.json",
         "chatgpt/config.toml",
+        "antigravity/config.toml",
         "extensions/__init__.py",
     ):
         assert (installed / ".harness" / "agent-launcher" / relative).read_bytes() == (

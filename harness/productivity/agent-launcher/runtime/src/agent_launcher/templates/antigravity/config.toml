@@ -1,0 +1,4 @@
+# Optional session flags for ordinary agy launches. Empty keeps native defaults.
+# model = "your-installed-model"
+# effort = "medium"
+# ACP, help, version and administrative subcommands always use native arguments.

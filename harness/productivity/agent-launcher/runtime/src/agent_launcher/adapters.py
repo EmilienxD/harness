@@ -113,7 +113,7 @@ class ProviderAdapter(ABC):
                 f"{path}: COMMANDS[{self.provider!r}] must be a non-empty tuple "
                 "of non-empty strings"
             )
-        if any(Path(item).stem.lower() in {"cch", "cxh"} for item in command):
+        if any(Path(item).stem.lower() in {a.launcher_name for a in ADAPTERS.values()} for item in command):
             raise ConfigurationError(
                 f"{path}: COMMANDS[{self.provider!r}] contains a Harness launcher "
                 "and would be recursive"
@@ -300,7 +300,81 @@ class ChatGPTAdapter(ProviderAdapter):
         return "".join(f"-c {override}\n" for override in self._overrides(options, path))
 
 
+class AntigravityAdapter(ProviderAdapter):
+    provider = "antigravity"
+    launcher_name = "agh"
+    default_command = ("agy",)
+    supported_options = frozenset({"settings"})
+    # Subcommands dispatch to their own parsers. In particular, acp does not
+    # accept interactive --model / --effort flags, even on the same binary.
+    subcommands = frozenset({
+        "acp", "agent", "agents", "agentview", "changelog", "conversations", "help",
+        "install", "login", "logout", "mcp", "mic-serve", "models", "plugin", "plugins",
+        "remote-control", "server", "update", "usage",
+    })
+    value_flags = frozenset({
+        "--add-dir", "--agent", "--conversation", "-r", "--resume", "--effort", "--hub-port",
+        "--input-format", "--json-schema", "--log-file", "--mode", "--model", "--output-format",
+        "-p", "--print", "--prompt", "--print-timeout", "--project", "-i", "--prompt-interactive",
+        "--settings",
+    })
+
+    def _flags(self, options: LaunchOptions, path: Path | None) -> list[str]:
+        settings = options.settings or {}
+        if set(settings) - {"model", "effort"}:
+            raise ConfigurationError(f"{path}: antigravity.settings accepts only model and effort")
+        flags = []
+        for key in ("model", "effort"):
+            if key not in settings:
+                continue
+            value = settings[key]
+            if not isinstance(value, str) or not value.strip() or "\0" in value:
+                raise ConfigurationError(f"{path}: antigravity.settings.{key} must be a non-empty string")
+            if key == "effort" and value not in {"none", "low", "medium", "high", "xhigh", "max"}:
+                raise ConfigurationError(f"{path}: antigravity.settings.effort requires a native effort level")
+            flags.extend(("--" + key, value))
+        return flags
+
+    def render_settings(self, options: LaunchOptions, path: Path | None = None) -> str:
+        flags = self._flags(options, path)
+        return "".join(f"{key} {json.dumps(value, ensure_ascii=False)}\n" for key, value in zip(flags[::2], flags[1::2]))
+
+    def _parse_argv(self, argv: Sequence[str]) -> tuple[list[str], str | None]:
+        # A prompt or another option's value can literally be "--model".
+        flags = []
+        first_operand = None
+        tokens = iter(argv)
+        for token in tokens:
+            if token == "--":
+                break
+            if token.startswith("-"):
+                flags.append(token)
+                if token in self.value_flags:
+                    next(tokens, None)
+            elif first_operand is None:
+                first_operand = token
+        return flags, first_operand
+
+    @contextmanager
+    def native_arguments(
+        self, command: tuple[str, ...], options: LaunchOptions, arguments: Sequence[str], path: Path | None
+    ) -> Iterator[list[str]]:
+        flags, operand = self._parse_argv([*command[1:], *arguments])
+        # Also recognize subcommands following an executable shim's fixed arguments.
+        _, user_operand = self._parse_argv(arguments)
+        if operand in self.subcommands or user_operand in self.subcommands or any(
+            arg in {"--help", "-h", "--version"} for arg in flags
+        ):
+            yield [*command, *arguments]
+            return
+        generated = self._flags(options, path)
+        if generated:
+            self.reject_conflicts(flags, frozenset(generated[::2]), path, "settings")
+        yield [*command, *generated, *arguments]
+
+
 ADAPTERS: dict[str, ProviderAdapter] = {
     "claude": ClaudeAdapter(),
     "chatgpt": ChatGPTAdapter(),
+    "antigravity": AntigravityAdapter(),
 }

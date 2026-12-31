@@ -38,6 +38,12 @@ Private project settings (`.harness/config.local.json`) take priority over share
 
 ## Agent launches
 
+[Agent launcher](tools/productivity/agent-launcher.md) shares one user-installed
+runtime across its provider and project receipts. Project installations lay down
+editable starters in `.harness/agent-launcher/`; user installations require a
+separate `--hns-init` per project. Antigravity's `agh` currently requires an
+explicit `--local` checkout. It installs no Antigravity skill or native preferences.
+
 [Subagents](tools/productivity/subagents.md) lets you choose the provider, model, effort, and working directory for delegated work. Ask for interactive mode when you want a visible child conversation. Ask for automatic mode when the work should run in the background and return a result. Launch settings use the first available configuration at project scope, then user scope, then built-in defaults. They are not merged.
 
 [Aboard](tools/extensions/aboard.md) has separate VS Code settings for its panel and Auto Run.

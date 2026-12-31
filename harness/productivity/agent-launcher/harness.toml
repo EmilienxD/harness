@@ -1,5 +1,5 @@
 name = "agent-launcher"
-version = "1.1.11"
+version = "1.2.0"
 description = "Project-configurable launcher for Claude Code and Codex"
 
 [platforms.claude]
@@ -7,6 +7,11 @@ status = "supported"
 
 [platforms.chatgpt]
 status = "supported"
+
+[platforms.antigravity]
+status = "unsupported"
+reason = "agh is available with --local only until the shared runtime pin is updated."
+local_preview = true
 
 [platforms.pi]
 status = "unsupported"

@@ -134,7 +134,7 @@ For Codex, deterministic command failures reject the prompt rather than falling 
 
 - **`setup-text-replacements`**: Adds or updates system-wide AutoHotkey text replacements and reloads the startup script. Windows only.
 
-- **`agent-launcher`**: Installs `cch` and `cxh` for your user, with launch access enabled per project by `.harness/agent-launcher/config.py`. Both commands refuse to launch without that configuration. They work from project subdirectories, choosing the nearest configuration without searching above the nearest Git root (including worktrees). Install with project scope to create the starter configuration, or run `cch --hns-init` / `cxh --hns-init` at the project root. The configuration can add a Claude system prompt, provider settings, and standard-library Python extensions; the Claude-only `extend-claude-system-prompt` skill helps maintain and validate that prompt. This package is not required for Pi.
+- **`agent-launcher`**: Installs `cch` and `cxh` for your user. Both require a project configuration and work in nested directories up to the nearest Git root. Use project scope or run `cch --hns-init` / `cxh --hns-init` to create editable starters. The [launcher guide](docs/user/tools/productivity/agent-launcher.md) also covers the **local-only preview** of `agh` for Antigravity; the published runtime does not include that command. The `extend-claude-system-prompt` skill is Claude-only. This package is not required for Pi.
 
 - **`decisions`**: Reviews decisions already made during the current conversation and reports only important choices that remain low-confidence, together with the strongest alternative. If no meaningful uncertainty remains, it says so.
 

@@ -14,6 +14,8 @@ class LaunchOptions:
 class LaunchConfiguration:
     claude: LaunchOptions
     chatgpt: LaunchOptions
+    # None reads the optional project starter; existing config.py files still work.
+    antigravity: LaunchOptions | None = None
 
 
 __all__ = ["LaunchConfiguration", "LaunchOptions"]

@@ -291,7 +291,7 @@ def _parse_actions(data: dict, manifest_path: Path) -> tuple[HostAction, ...]:
     return tuple(actions)
 
 
-def _parse_platforms(data: dict, manifest_path: Path) -> dict[Platform, PlatformSupport]:
+def _parse_platforms(data: dict, manifest_path: Path, *, local: bool) -> dict[Platform, PlatformSupport]:
     raw = data.get("platforms", {})
     if not isinstance(raw, dict):
         raise ManifestError(f"{manifest_path}: 'platforms' must be a table")
@@ -311,20 +311,23 @@ def _parse_platforms(data: dict, manifest_path: Path) -> dict[Platform, Platform
                 f"{manifest_path}: platforms.{name}.status must be one of: {allowed}"
             ) from exc
         replacement = entry.get("replacement")
+        preview = entry.get("local_preview", False)
+        if not isinstance(preview, bool) or (preview and status is not SupportStatus.UNSUPPORTED):
+            raise ManifestError(f"{manifest_path}: local_preview requires an unsupported platform")
         if status is SupportStatus.REPLACEMENT and not replacement:
             raise ManifestError(
                 f"{manifest_path}: platforms.{name} replacement status needs 'replacement'"
             )
         parsed[platform] = PlatformSupport(
-            status=status,
-            reason=entry.get("reason"),
+            status=SupportStatus.SUPPORTED if local and preview else status,
+            reason=None if local and preview else entry.get("reason"),
             replacement=replacement,
             fragment_name=entry.get("fragment"),
         )
     return parsed
 
 
-def load_tool(directory: Path) -> Tool:
+def load_tool(directory: Path, *, local: bool = False) -> Tool:
     manifest_path = directory / "harness.toml"
     if not manifest_path.is_file():
         raise ManifestError(f"no harness.toml in {directory}")
@@ -387,7 +390,7 @@ def load_tool(directory: Path) -> Tool:
             )
         )
 
-    support = _parse_platforms(data, manifest_path)
+    support = _parse_platforms(data, manifest_path, local=local)
     if not support:
         raise ManifestError(f"{manifest_path}: at least one [platforms.<name>] table is required")
 
@@ -443,7 +446,7 @@ def discover(root: Path | None = None, *, local: Path | None = None) -> dict[str
         if manifest_path.relative_to(base).parts[0] in {"archived", "deprecated", "in-progress"}:
             continue
         directory = manifest_path.parent
-        tool = load_tool(directory)
+        tool = load_tool(directory, local=checkout is not None)
         if checkout is not None:
             actions = []
             for action in tool.actions:

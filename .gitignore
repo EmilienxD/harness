@@ -26,5 +26,6 @@ temp/
 tmp*
 .temp*
 temp*
+!harness/productivity/agent-launcher/runtime/src/agent_launcher/templates/
 scratch/
 .private/
