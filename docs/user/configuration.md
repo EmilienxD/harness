@@ -50,7 +50,7 @@ Install a guard, then customize its installed policy if your repository needs di
 
 Guards help prevent mistakes in supported tool calls. They are not security sandboxes.
 
-See [Guards and extensions](tools/guards-and-extensions.md) to choose a guard.
+See [Guards](tools/guards.md) to choose a guard.
 
 ## Update or remove tools
 

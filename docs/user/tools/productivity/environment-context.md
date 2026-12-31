@@ -22,7 +22,7 @@ Use `environment-context` so the agent starts every run aware of your OS and wor
 
 No commands or configuration are needed. After installation and reload:
 
-- **Environment snapshot (once per session):** Includes OS name/version, CPU architecture, local timezone, and session-start timestamp. The timestamp is fixed at session start—it is not a live clock.
+- **Environment snapshot (once per session):** Includes OS name/version, CPU architecture, local timezone, and session-start timestamp. The timestamp is fixed at session start; it is not a live clock.
 - **Git status snapshot (refreshed before every run):** Reports the current branch and full counts for changed, modified, added, deleted, renamed, copied, untracked, conflicted, staged, and unstaged files. Up to 12 changed entries are listed; if there are more, the list is shortened while the counts still cover the entire working tree.
 - Outside a Git repository, or if Git is missing or times out (2-second limit), Pi notes that Git status is unavailable.
 

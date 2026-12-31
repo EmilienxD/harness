@@ -79,7 +79,13 @@ button:disabled { cursor: default; opacity: .45; }
 .nav-group-toggle:hover { background: var(--docs-hover); }
 .nav-group-arrow { flex-shrink: 0; color: var(--docs-muted); transition: transform .2s ease; }
 .nav-group-toggle[aria-expanded=true] .nav-group-arrow { transform: rotate(90deg); }
-.sidebar-link { display: block; padding: 6px 16px 6px 28px; border-radius: 12px; font-size: 14px; line-height: 24px; color: var(--docs-text); transition: background .13s; }
+.sidebar-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 6px 24px; border-radius: 12px; font-size: 14px; line-height: 22px; color: var(--docs-text); transition: background .13s; }
+.sidebar-link-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-badges { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.sidebar-badge { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid var(--docs-border); border-radius: 999px; background: var(--docs-surface); color: var(--docs-muted); font-size: 10.5px; font-weight: 500; line-height: 16px; white-space: nowrap; }
+.sidebar-link.is-active .sidebar-badge { border-color: color-mix(in srgb, var(--docs-heading) 16%, transparent); background: var(--docs-bg); color: var(--docs-text); }
+.sidebar-badge--external { border-color: #e6d4b3; background: #fff9eb; color: #8c621d; }
+.dark .sidebar-badge--external { border-color: #4a3c22; background: #262015; color: #dfbe7f; }
 .sidebar-link:hover { background: var(--docs-hover); color: var(--docs-heading); }
 .sidebar-link.is-active { background: var(--docs-active); color: var(--docs-heading); font-weight: 600; }
 .article-layout { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 64px; min-width: 0; padding: 40px 0 0 24px; }
@@ -281,7 +287,20 @@ html { scroll-behavior: auto; }
 .prose blockquote p:last-child { margin-bottom: 0; }
 .prose img, .article-image { max-width: 100%; height: auto; border-radius: 12px; }
 .harness-hero { display: block; width: 100%; margin: 0 0 28px; }
-.provider-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 18px; }
+.article-meta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-top: 18px; }
+.tool-meta-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tool-type-badge { display: inline-flex; align-items: center; gap: 8px; padding: 4px 11px; border: 1px solid var(--docs-border); border-radius: 999px; background: var(--docs-surface); color: var(--docs-heading); font-size: 12.5px; line-height: 18px; }
+.tool-type-badge strong { font-weight: 600; }
+.tool-type-detail { color: var(--docs-muted); padding-left: 8px; border-left: 1px solid var(--docs-border); }
+.tool-type-badge--external { border-color: #e6d4b3; background: #fff9eb; color: #8c621d; font-weight: 600; }
+.dark .tool-type-badge--external { border-color: #4a3c22; background: #262015; color: #dfbe7f; }
+.external-tool-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 18px; padding: 14px 18px; border: 1px solid #ecd9b5; border-radius: 12px; background: #fffbf2; color: #745622; font-size: 13.5px; line-height: 21px; }
+.dark .external-tool-banner { border-color: #443822; background: #252016; color: #d8c195; }
+.external-tool-banner__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 280px; }
+.external-tool-banner__copy strong { font-weight: 600; color: inherit; }
+.external-tool-banner__link { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 6px 11px; border: 1px solid currentColor; border-radius: 8px; font-size: 12.5px; font-weight: 600; line-height: 16px; text-decoration: none; transition: opacity .15s; }
+.external-tool-banner__link:hover { opacity: .8; }
+.provider-logos { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .provider-logo { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; }
 .provider-logo img { display: block; width: 28px; height: 28px; object-fit: contain; }
 .dark .provider-logo__monochrome { filter: invert(1); }

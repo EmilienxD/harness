@@ -23,7 +23,7 @@ Pass a description, spec path, issue number, or GitHub URL. With no argument, it
 
 ## What happens
 
-The agent reads the request and relevant references, checks project context, explains the underlying problem and current behavior, and recommends a concrete scope and success criteria. It asks about unresolved choices and waits until you confirm shared understanding. The output is a short agreed summary—it does not implement changes or publish issues.
+The agent reads the request and relevant references, checks project context, explains the underlying problem and current behavior, and recommends a concrete scope and success criteria. It asks about unresolved choices and waits until you confirm shared understanding. The output is a short agreed summary; it does not implement changes or publish issues.
 
 ## Prerequisites and limits
 

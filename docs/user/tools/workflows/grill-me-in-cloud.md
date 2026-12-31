@@ -1,6 +1,6 @@
 # Grill me in cloud
 
-Supported installer targets: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 Portable skill payload: works in any coding agent runtime that loads `SKILL.md` and can run Python 3.11+.
 
 Turn a plan or design into a visual interview on your own private board. Compare options, explore explanations, and answer questions from your computer or phone. Each round builds on your answers until you and the agent agree on what to build.
@@ -28,7 +28,7 @@ The package installs only the shared skill and its helper CLI (plus provider dis
 
 ### Using the portable payload in other runtimes
 
-Harness officially installs and tracks receipts for Claude Code, ChatGPT, Pi, and Antigravity (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.gemini/config/skills/grill-me-in-cloud/` at user scope). Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory also works directly in other runtimes that support skills—without installing hooks or depending on Paseo:
+Harness officially installs and tracks receipts for Claude Code, ChatGPT, Pi, and Antigravity (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.gemini/config/skills/grill-me-in-cloud/` at user scope). Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory also works directly in other runtimes that support skills, without installing hooks or depending on Paseo:
 
 - **Other runtimes:** copy the installed `grill-me-in-cloud` skill directory into the runtime's skill folder and configure `HARNESS_GRILL_URL` and `HARNESS_GRILL_CODE`.
 
@@ -47,20 +47,33 @@ Invoke the skill manually and give the agent your proposal and the constraints y
 
 The agent starts an interview, prepares round files and any media outside your project checkout, publishes the round, and shows you the round number, question count, and clickable board link before waiting for your answers. Open the link and enter your access code.
 
-![Grill-Me board showing a checkout comparison, recommended answer, and three example project sessions](../../assets/grill-interview.png)
+![Grill-Me board showing a checkout comparison, recommended answer, and four example project sessions across Pi, Antigravity, ChatGPT, and Claude](../../assets/grill-interview.png)
 
-Here, the fictional Northstar Shop project compares a one-page checkout with guided steps. The explanation shows both layouts, with answer choices and a recommendation underneath. The sidebar keeps interviews for different projects separate, so you can return to another session at any time.
+Here, the fictional Northstar Shop project compares a one-page checkout with guided steps. The explanation shows both layouts side by side, with answer choices and a recommendation underneath. The sidebar keeps interviews for different projects separate across all four providers, so you can return to another session at any time.
 
 All screenshots on this page show the locally running app with fictional projects and sample rounds. No personal deployment or private project data is shown.
 
+## Diagrams and interactive canvases
+
+When architecture or flow matters, the agent can embed Mermaid diagrams that render automatically inside an integrated **Excalidraw** canvas. Instead of describing a layout change purely in text, you can mark it up directly on the diagram:
+
+- Pan, zoom, or open **Fullscreen** to inspect larger flows without leaving the question.
+- Click **Edit diagram** to unlock the Excalidraw drawing toolbar, rearrange nodes, sketch alternatives, draw arrows, or add visual notes right on top of the agent's diagram.
+- Edits save automatically as you draw, and **Reset to original** restores the agent's starting diagram at any time.
+- When you submit the round, the board pins a rendered PNG of your edited canvas so the agent retrieves your exact visual modifications automatically for the next round.
+
+![Grill-Me board showing an interactive Excalidraw canvas with a color-coded webhook delivery diagram in Edit diagram mode and a user-drawn retry queue annotation](../../assets/grill-canvas.png)
+
+In this example, the fictional Pulse Events project shows a Mermaid webhook delivery flow inside Excalidraw. With **Edit diagram** active, the user adds an annotation requesting a retry queue with backoff directly below the worker node before submitting the round.
+
 ## Answer a round
 
-1. Read the question, explanation, and recommendation. Explore any visual comparisons or interactive explanations.
+1. Read the question, explanation, and recommendation. Explore any visual comparisons, interactive explanations, or embedded diagrams.
 2. Select an option or write a custom answer. Add a note when your reasoning matters. Your edits save automatically.
 3. Continue through the questions. Use **Add Additional Notes** after the final question for context that applies to the whole round.
 4. Choose **Review prompt** and check the combined answers before submitting them.
 
-![Prompt review showing two selected answers and additional notes for the checkout example](../../assets/grill-rounds.png)
+![Prompt review dialog showing selected answers, notes, edited diagram feedback, copy icon, and active Submit answers button](../../assets/grill-rounds.png)
 
 The review shows the exact prompt that will be released to your agent, including selected answers, additional notes, and any edited diagram summaries.
 
@@ -72,7 +85,7 @@ Choose **Submit answers** inside the prompt review dialog when your answers are 
 - Each submission creates an immutable version (including pinned revisions of any edited diagrams). While the round is still active, you can revise your answers and confirm a new submission; earlier rounds remain read-only.
 - **Copy** remains available if you prefer to paste the reviewed prompt into any conversation yourself.
 
-While an agent is active, it waits for your submission through a single ordinary CLI command (`grill.py wait`). When you submit answers on the board, the waiting process returns your reviewed prompt—and downloads any pinned edited diagram PNGs automatically—so the agent continues directly to the next round.
+While an agent is active, it waits for your submission through a single ordinary CLI command (`grill.py wait`). When you submit answers on the board, the waiting process returns your reviewed prompt (and downloads any pinned edited diagram PNGs automatically) so the agent continues directly to the next round.
 
 If you stop the agent, close your laptop, or switch to a different provider while answering on your phone, you can still submit your answers on the board. Submitting will not wake up a stopped agent automatically. When you come back, open any agent session (even a different provider), ask it to continue the interview (or pass the board link), and it discovers the interview, reads prior rounds and your latest submission through `list` / `history` / `wait`, and continues cleanly.
 
@@ -80,9 +93,9 @@ If you stop the agent, close your laptop, or switch to a different provider whil
 
 Open your own board on your phone to continue an interview away from your desk. You can read explanations, choose answers, add context, and submit the round just as you would on a computer. Use the question buttons to move through the round. Your answers save automatically.
 
-![Mobile Grill-Me board showing an offline editing question for the fictional Field Notes project](../../assets/grill-mobile.png)
+![Mobile Grill-Me board showing an offline editing status comparison and selected recommended answer for the fictional Field Notes project](../../assets/grill-mobile.png)
 
-In this example, Field Notes is choosing how offline editing should work. The recommendation and custom-answer field remain available on the smaller screen.
+In this example, Field Notes compares offline and synced states while choosing how offline editing should work. The recommendation, selected choice, and custom-answer field remain available on the smaller screen.
 
 ## Images, videos, and private sessions
 

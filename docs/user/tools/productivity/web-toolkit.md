@@ -1,6 +1,6 @@
 # Web toolkit
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Search the web and fetch readable web pages, PDFs, and text documents (including local or private URLs) without leaving your agent.
 
@@ -41,7 +41,7 @@ web-toolkit search "rate limiting middleware -site:medium.com"
 web-toolkit fetch https://docs.python.org/3/library/asyncio-task.html
 ```
 
-Search returns titles, links, and excerpts—agents should fetch and read the linked sources before relying on them. On Pi, `web-toolkit-native` also accepts `allowed_domains` and `blocked_domains` for search (exclusions take priority and include subdomains).
+Search returns titles, links, and excerpts; agents should fetch and read the linked sources before relying on them. On Pi, `web-toolkit-native` also accepts `allowed_domains` and `blocked_domains` for search (exclusions take priority and include subdomains).
 
 ## Requirements and limits
 

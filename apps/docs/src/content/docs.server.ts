@@ -3,9 +3,48 @@ import path from "node:path";
 import { Marked, Lexer, Renderer, type MarkedToken, type Token, type Tokens } from "marked";
 import { slugHref, type ContentBlock, type DocArticle, type DocSection, type NavTabData } from "@/components/docs/content";
 import type { SearchEntry } from "@/components/docs/documentation-search";
-import { navigation, unlistedPages } from "./site";
+import { homeCards, navigation, siteConfig, toolMeta, unlistedPages } from "./site";
 
 const contentRoot = path.resolve(process.cwd(), "../../docs/user");
+const providersPublicRoot = path.resolve(process.cwd(), "public/providers");
+
+export const providerLogos: Record<string, string> = {
+  "Claude Code": "/providers/claude.svg",
+  ChatGPT: "/providers/chatgpt.svg",
+  Pi: "/providers/pi.svg",
+  Antigravity: "/providers/antigravity.svg",
+};
+
+const providerAliases: Record<string, string> = {
+  "Claude Code": "Claude Code",
+  Claude: "Claude Code",
+  ChatGPT: "ChatGPT",
+  "ChatGPT/Codex": "ChatGPT",
+  "ChatGPT / Codex": "ChatGPT",
+  Codex: "ChatGPT",
+  Pi: "Pi",
+  Antigravity: "Antigravity",
+  "Antigravity CLI": "Antigravity",
+};
+
+function assertNoEmDash(text: string, location: string) {
+  if (text.includes("\u2014")) {
+    throw new Error(`${location}: em dashes (\u2014) are banned in public documentation; use a comma, period, colon, or parentheses instead.`);
+  }
+}
+
+function normalizePlatform(raw: string, sourcePath: string): string {
+  const cleaned = raw.replace(/\s*\([^)]*\)\s*/g, "").trim();
+  const canonical = providerAliases[cleaned];
+  if (!canonical || !providerLogos[canonical]) {
+    throw new Error(`${sourcePath}: unknown platform "${raw}" with no configured provider logo.`);
+  }
+  const logoPath = path.join(providersPublicRoot, path.basename(providerLogos[canonical]));
+  if (!fs.existsSync(logoPath)) {
+    throw new Error(`${sourcePath}: missing provider logo asset ${providerLogos[canonical]} for "${canonical}".`);
+  }
+  return canonical;
+}
 
 function walk(directory: string): string[] {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
@@ -41,9 +80,15 @@ function splitPlatforms(value: string) {
 }
 
 function loadDocs() {
+  assertNoEmDash(siteConfig.description, "site.ts (siteConfig.description)");
+  for (const card of homeCards) {
+    assertNoEmDash(card.title, `site.ts (homeCards: ${card.path})`);
+    assertNoEmDash(card.description, `site.ts (homeCards: ${card.path})`);
+  }
   const sources = new Map(walk(contentRoot).map(file => [path.relative(contentRoot, file).replaceAll("\\", "/"), fs.readFileSync(file, "utf8")]));
   const articles = new Map<string, DocArticle>();
   for (const [sourcePath, markdown] of sources) {
+    assertNoEmDash(markdown, `docs/user/${sourcePath}`);
     const slug = sourcePath === "index.md" ? "" : sourcePath.slice(0, -3);
     const ids = new Set<string>();
     function allocateId(html: string) {
@@ -110,7 +155,10 @@ function loadDocs() {
       if (token.type === "paragraph") {
         const match = token.text.match(/^Platforms?: \*\*(.+?)\*\*\.?\s*/);
         if (match) {
-          platforms.push(...splitPlatforms(match[1]));
+          for (const rawPlatform of splitPlatforms(match[1])) {
+            const normalized = normalizePlatform(rawPlatform, sourcePath);
+            if (!platforms.includes(normalized)) platforms.push(normalized);
+          }
           const text = token.text.slice(match[0].length);
           if (!text) continue;
           token = { ...token, text, tokens: Lexer.lexInline(text, marked.defaults) };
@@ -137,7 +185,19 @@ function loadDocs() {
       }
     }
     flush();
-    articles.set(slug, { slug, href: slugHref(slug), title, titleId, description, platforms, sourcePath, group: "", tab: "", sections: sections.filter(section => section.title || section.blocks.length) });
+    articles.set(slug, {
+      slug,
+      href: slugHref(slug),
+      title,
+      titleId,
+      description,
+      platforms,
+      meta: toolMeta[slug],
+      sourcePath,
+      group: "",
+      tab: "",
+      sections: sections.filter(section => section.title || section.blocks.length),
+    });
   }
   const listed = new Set<string>();
   const nav: NavTabData[] = navigation.map(tab => {
@@ -156,7 +216,14 @@ function loadDocs() {
           listed.add(slug);
           article.tab = tab.label;
           article.group = group.title;
-          return { slug, href: article.href, title: item.label ?? article.title };
+          const meta = article.meta;
+          return {
+            slug,
+            href: article.href,
+            title: item.label ?? article.title,
+            badge: meta ? (meta.sidebarLabel ?? meta.kind) : undefined,
+            external: Boolean(meta?.external),
+          };
         });
       }),
     }));
@@ -192,8 +259,11 @@ function blockText(block: ContentBlock) {
 export function buildSearchEntries(): SearchEntry[] {
   return getArticles().flatMap(article => {
     const shared = { slug: article.slug, articleTitle: article.title, tab: article.tab, group: article.group, description: article.description };
+    const metaKeywords = article.meta
+      ? [article.meta.kind, article.meta.detail, article.meta.external ? `external ${article.meta.external.creator}` : ""].filter(Boolean).join(" ")
+      : "";
     return [
-      { ...shared, id: article.slug, href: article.href, title: article.title, kind: "article" as const, text: [article.description, ...article.sections.filter(section => !section.title).flatMap(section => section.blocks.map(blockText))].join(" ") },
+      { ...shared, id: article.slug, href: article.href, title: article.title, kind: "article" as const, text: [metaKeywords, article.description, ...article.sections.filter(section => !section.title).flatMap(section => section.blocks.map(blockText))].join(" ") },
       ...article.sections.filter(section => section.title).map(section => ({ ...shared, id: `${article.slug}#${section.id}`, href: `${article.href}#${section.id}`, title: section.title!, kind: "section" as const, text: section.blocks.map(blockText).join(" ") })),
     ];
   });

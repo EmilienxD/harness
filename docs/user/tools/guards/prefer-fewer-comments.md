@@ -6,7 +6,7 @@ Encourage concise comments and docstrings in newly written code.
 
 ## When to use it
 
-Use Prefer Fewer Comments when agent-generated explanations are cluttering otherwise readable code. The guard provides feedback only—it never blocks edits. Keep comments that explain non-obvious constraints or important reasoning.
+Use Prefer Fewer Comments when agent-generated explanations are cluttering otherwise readable code. The guard provides feedback only; it never blocks edits. Keep comments that explain non-obvious constraints or important reasoning.
 
 This is a guardrail for supported agent tool calls, not a security sandbox.
 

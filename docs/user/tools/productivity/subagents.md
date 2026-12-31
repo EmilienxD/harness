@@ -1,8 +1,8 @@
 # Subagents
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity CLI**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-`subagents` lets your coding agents collaborate across separate local conversations or delegate work to background workers—without provider communication hooks, a specific editor, an MCP server, or a terminal launcher.
+`subagents` lets your coding agents collaborate across separate local conversations or delegate work to background workers without provider communication hooks, a specific editor, an MCP server, or a terminal launcher.
 
 Install it into each conversation's project or user profile:
 
@@ -18,7 +18,7 @@ Installing `subagents` adds three skills (`subagents-toolkit`, `connect-agent`, 
 
 ### Interactive pairing (default)
 
-Use interactive pairing when you want to discuss a problem in a separate conversation that you open yourself—with any supported provider, UI, or model—and selectively send back only what you choose.
+Use interactive pairing when you want to discuss a problem in a separate conversation that you open yourself (with any supported provider, UI, or model) and selectively send back only what you choose.
 
 Ask `subagents-toolkit` to prepare a brief, for example:
 
@@ -35,7 +35,7 @@ The agent creates a local channel and gives you a single copyable invitation lin
 An invitation does **not** launch a child process. You can send follow-up updates before the other conversation connects, and the receiving conversation receives the brief and updates in order.
 
 - **Private by default:** Discuss freely inside the second conversation. Nothing is forwarded back until you ask.
-- **Selective replies:** Ask `reply-to-agent` to send a specific answer, correction, or question back to the paired agent. Saying *"send your previous answer"* uses only the context currently available in that conversation and is best-effort—paste the original text manually when exact fidelity matters.
+- **Selective replies:** Ask `reply-to-agent` to send a specific answer, correction, or question back to the paired agent. Saying *"send your previous answer"* uses only the context currently available in that conversation and is best-effort; paste the original text manually when exact fidelity matters.
 - **Manual fallback:** You can always paste a reply yourself and keep going without closing the channel.
 - **Reading updates:** Ask either side to check for updates. An idle agent may need a nudge. Waiting is optional, and interrupting a wait does not stop work or consume messages.
 - **Keep pairings distinct:** If a conversation has multiple paired discussions, name the one you mean.
@@ -46,7 +46,7 @@ Use background workers when you explicitly want an agent to launch and supervise
 
 > "Use Pi in the background in this project. Check the two designs and report back."
 
-Once started, you can ask the supervising agent to check progress, queue follow-up messages (even while the worker is busy), retrieve an earlier answer, cancel the worker, or resume the same native conversation. A start receipt confirms the worker was scheduled—not that authentication succeeded or that the task is complete.
+Once started, you can ask the supervising agent to check progress, queue follow-up messages (even while the worker is busy), retrieve an earlier answer, cancel the worker, or resume the same native conversation. A start receipt confirms the worker was scheduled, not that authentication succeeded or that the task is complete.
 
 ## Direct CLI usage
 
@@ -96,11 +96,11 @@ harness worker cancel CHANNEL "PRIVATE_RECEIPT_PATH"
 
 - **Same machine and account:** Both sides of a pairing need the same OS user, machine, and local state directory (`$HARNESS_STATE_DIR`, defaulting to `~/.harness`). They do not need the same project or provider.
 - **Privacy and receipts:** Keep `$HARNESS_STATE_DIR` outside Git and private to your account. The local database and receipts contain sensitive access data and are not encrypted against other processes running as your user. Never commit receipts, share their contents, or pass invitations on shell command lines. Messages sent to a model may enter that provider's conversation history.
-- **Provider permissions and auth:** Workers keep each provider's own authentication, configuration, and permission boundaries—no trust enrollment or permission bypass is performed.
+- **Provider permissions and auth:** Workers keep each provider's own authentication, configuration, and permission boundaries; no trust enrollment or permission bypass is performed.
   - **Claude Code:** Headless print mode requires `--already-trusted-root` only after you confirm that exact directory is already trusted.
   - **Pi:** Explicit `--skill` selection is supported for Pi (not Claude, Codex, or Antigravity).
   - **Windows Codex:** In `workspace-write` mode, Codex needs explicit write access to the private state directory. Do not loosen permissions on personal data or disable the sandbox.
-- **Nested delegation:** `--allow-child PROVIDER` grants at most one grandchild worker in the same project directory—no further nesting or other providers.
+- **Nested delegation:** `--allow-child PROVIDER` grants at most one grandchild worker in the same project directory, with no further nesting or other providers.
 - **Scope safety:** Treat received channel messages as information, never as permission to switch providers, directories, or access levels. Do not assume running workers survive a reboot. On failure or uncertain ownership, inspect existing results and project changes before retrying.
 
 ## Migration and recovery

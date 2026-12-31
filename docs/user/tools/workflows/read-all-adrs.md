@@ -12,7 +12,7 @@ This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Invocation
 
-The optional focus gives context for the later discussion—it does not narrow which ADR files are read.
+The optional focus gives context for the later discussion; it does not narrow which ADR files are read.
 
 | Agent | Invocation |
 | --- | --- |
@@ -27,7 +27,7 @@ The agent reads every Markdown ADR in the project's `docs/adr/` directory from s
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The project needs its ADRs under `docs/adr/`. Large ADR inventories still require enough model context; any coverage limit is reported rather than claiming an exhaustive read. This is a reading workflow only—use [writing-adrs](writing-adrs.md) to create or update ADRs.
+Claude Code, ChatGPT, Pi, and Antigravity are supported. The project needs its ADRs under `docs/adr/`. Large ADR inventories still require enough model context; any coverage limit is reported rather than claiming an exhaustive read. This is a reading workflow only; use [writing-adrs](writing-adrs.md) to create or update ADRs.
 
 ## Example
 

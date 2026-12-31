@@ -2,7 +2,7 @@
 
 Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Write or revise documents that instruct AI agents—such as skills, `AGENTS.md`, `CLAUDE.md`, and agent-facing reference docs—so agents follow them reliably.
+Write or revise documents that instruct AI agents, such as skills, `AGENTS.md`, `CLAUDE.md`, and agent-facing reference docs, so agents follow them reliably.
 
 ## Install
 

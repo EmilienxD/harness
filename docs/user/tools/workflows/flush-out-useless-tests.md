@@ -6,7 +6,7 @@ Install with `harness install flush-out-useless-tests`. See [installation and sc
 
 ## When to use
 
-Use `flush-out-useless-tests` to prune low-value tests—tautologies, mock self-assertions, assertions that cannot fail, private-state checks, and duplicate happy-path clones—without weakening real behavioral coverage.
+Use `flush-out-useless-tests` to prune low-value tests (tautologies, mock self-assertions, assertions that cannot fail, private-state checks, and duplicate happy-path clones) without weakening real behavioral coverage.
 
 This skill is developer-invoked only; agents do not trigger it automatically.
 

@@ -99,6 +99,12 @@ the configuration guide.
 - Verify deterministic commands through effects and inference-request counts, and guards through
   denied mutations.
 
+## Public Documentation Rules
+
+- **No em dashes (`—`, U+2014):** Em dashes are banned in all public documentation (`README.md`, `docs/user/**/*.md`, `apps/aboard/README.md`, `apps/grill/README.md`, and `apps/docs/src/content/site.ts`). Use simpler punctuation instead (commas, periods, colons, or parentheses). `apps/docs` `npm run check` and `tests/unit/test_public_docs.py` enforce this rule.
+- **Canonical provider names:** Tool guides under `docs/user/` must list supported providers using only canonical names (`Claude Code`, `ChatGPT`, `Pi`, `Antigravity`) on their `Platforms:` line so every provider logo resolves cleanly.
+- **External tools:** Third-party tools included in the catalogue for convenience must be clearly marked as external with their creator and upstream source link.
+
 ## Commands
 
 From the repository root:

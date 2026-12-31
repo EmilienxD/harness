@@ -1,8 +1,10 @@
 # Chrome DevTools
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi**.
+Platforms: **Claude Code, ChatGPT, Pi**.
 
-Give your agent direct browser automation and debugging through Google's `chrome-devtools` CLI—for inspecting live pages, clicking and filling forms, reading console and network logs, taking screenshots, and running performance traces.
+> **External tool:** Chrome DevTools is an external tool created by Google (Chrome DevTools team) ([`ChromeDevTools/chrome-devtools-mcp`](https://github.com/ChromeDevTools/chrome-devtools-mcp), Apache-2.0). It is included in the Harness catalogue for convenience and is not authored by Harness.
+
+Give your agent direct browser automation and debugging through Google's `chrome-devtools` CLI for inspecting live pages, clicking and filling forms, reading console and network logs, taking screenshots, and running performance traces.
 
 This optional integration installs Google's `chrome-devtools-mcp` npm package (currently `1.11.0`) along with its matching `chrome-devtools-cli` skill. It uses shell commands and adds no MCP server configuration or native browser tools.
 

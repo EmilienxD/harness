@@ -29,7 +29,7 @@ Frames are enabled automatically on each session start or reload.
 ## Notes and caveats
 
 - Block numbers start at `1` across assistant messages on the active session branch (including nested blocks) and update automatically on resume, reload, and branch navigation.
-- Only assistant text blocks are numbered for copying—not thinking output, tool output, or previews.
+- Only assistant text blocks are numbered for copying, not thinking output, tool output, or previews.
 - At very narrow terminal widths, the language label may truncate or the frame may be omitted, but block numbers still work with `/copy-block`.
 - Does not affect Calm's tool or thinking display, raw tool output, stored messages, or model requests.
 - To remove it, run `harness uninstall polished-code-blocks --platform pi` (adding `--scope user` if installed globally), then run `/reload`.

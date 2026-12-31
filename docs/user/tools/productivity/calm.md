@@ -2,6 +2,8 @@
 
 Platforms: **Pi**.
 
+> **External tool:** Calm is a local fork of an external Pi extension originally created by Kun Chen ([`kunchenguid/dotfiles`](https://github.com/kunchenguid/dotfiles/tree/9a4a6387d0dd6f4bf9b8a5a732b406916bbbf95d/home/.pi/agent/extensions/calm), MIT License). It is adapted for Harness and included in the catalogue for convenience.
+
 Reduce transcript noise by replacing bulky tool outputs and diffs with compact, temporary activity blocks.
 
 ## Install
@@ -29,7 +31,7 @@ Calm is active after installation and reload. Run **`/calm`** at any time to tog
 
 ## Notes and caveats
 
-- Tool output and diffs are only hidden from the terminal transcript—the agent still sees the full results.
+- Tool output and diffs are only hidden from the terminal transcript; the agent still sees the full results.
 - Running `/export` or `/share` temporarily restores full rendering so exported transcripts include tool output.
 - Toggle `/calm` off whenever you want to inspect full tool output or diffs live.
 

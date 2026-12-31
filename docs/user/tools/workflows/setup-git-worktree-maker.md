@@ -23,7 +23,7 @@ Run from inside a Git working tree. Arguments describe setup needs, not a branch
 
 ## What happens
 
-The agent surveys manifests, lockfiles, setup docs, ignored local files, existing helpers, and `.env` paths—identifying secret-bearing files by path only without reading their contents. It proposes the script, copy list, initialization order, command alias, and optional VS Code task, then waits for your approval before writing anything.
+The agent surveys manifests, lockfiles, setup docs, ignored local files, existing helpers, and `.env` paths, identifying secret-bearing files by path only without reading their contents. It proposes the script, copy list, initialization order, command alias, and optional VS Code task, then waits for your approval before writing anything.
 
 The resulting command accepts or prompts for a branch, creates a numbered sibling worktree, copies the approved files, runs setup commands in order, and cleans up state it created if setup fails.
 

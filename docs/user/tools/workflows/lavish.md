@@ -2,11 +2,13 @@
 
 Platforms: **Claude Code, ChatGPT, Pi**.
 
+> **External tool:** Lavish is an external tool created by Kun Chen ([`kunchenguid/lavish-axi`](https://github.com/kunchenguid/lavish-axi)), included in the Harness catalogue for convenience and not authored by Harness.
+
 Install with `harness install lavish`. See [Get started](../../getting-started.md) for provider and scope options.
 
 ## When to use
 
-Use `lavish` to create interactive HTML artifacts that you can inspect and review in a browser—helpful when a visual artifact communicates an idea better than a chat response.
+Use `lavish` to create interactive HTML artifacts that you can inspect and review in a browser, which is helpful when a visual artifact communicates an idea better than a chat response.
 
 ## Invocation
 

@@ -40,7 +40,7 @@ Drafts use exact GitHub label names directly on the `>` line. Implementation ass
 
 ## Preview, publish, and recovery
 
-- **Offline preview**: before publishing, a dry run makes zero GitHub calls and validates the entire batch—target repository, labels, parent/blocker graph, publication order, body-limit splits, and any errors (such as cycles, missing dependencies, or malformed metadata).
+- **Offline preview**: before publishing, a dry run makes zero GitHub calls and validates the entire batch: target repository, labels, parent/blocker graph, publication order, body-limit splits, and any errors (such as cycles, missing dependencies, or malformed metadata).
 - **Explicit consent**: saying "Yes" to "Publish these drafts to GitHub?" authorizes publication. Approving draft contents alone does not. If drafts change after a preview, a new preview and approval are required.
 - **Native GitHub links**: live publication rewrites references to real `#<number>` values, splits oversized bodies into continuation comments, and creates and verifies native GitHub sub-issue and blocking dependency links via the API.
 - **Safe recovery**: progress is tracked per batch and guarded against concurrent edits. If a network timeout interrupts publication, resuming on the same batch reconciles safely without creating duplicate issues or losing unpublished drafts.

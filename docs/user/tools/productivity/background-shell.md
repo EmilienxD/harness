@@ -30,5 +30,5 @@ Use `background-shell` for persistent processes such as dev servers, file watche
 - Up to **8** background jobs can run at once (up to **64** retained per session).
 - Logs keep the first **16 MiB** of output; recent output notifications include the last **8 KiB**.
 - Passing an explicit `timeout` sets a hard limit that terminates the command (and its process tree) whether it runs in the foreground or background. Omit it for processes that should keep running.
-- Jobs belong to the live session. Keep Pi open—reloading, changing sessions, navigating the session tree, or exiting Pi cancels running jobs and clears their logs.
+- Jobs belong to the live session. Keep Pi open: reloading, changing sessions, navigating the session tree, or exiting Pi cancels running jobs and clears their logs.
 

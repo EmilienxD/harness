@@ -1,8 +1,8 @@
 # Mid-prompt skills
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity CLI**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Expand invocable skills even when you mention them after other text in your prompt—for example, `Review this change /decisions` in Claude Code or Antigravity, or `Review this change $decisions` in ChatGPT. Leading invocations remain handled by each provider's native skill loader.
+Expand invocable skills even when you mention them after other text in your prompt, for example, `Review this change /decisions` in Claude Code or Antigravity, or `Review this change $decisions` in ChatGPT. Leading invocations remain handled by each provider's native skill loader.
 
 ## Install
 
@@ -20,7 +20,7 @@ Add `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform a
 
 Arguments run from the skill mention to the end of its line or the next skill mention. The hook ignores fenced code blocks, skills Claude already expanded, skills disabled in `skillOverrides`, and skills marked `user-invocable: false` or `context: fork`.
 
-It searches managed, personal, and project skills plus `.claude/commands/`. Plugin skills and skills from `--add-dir` are outside its search. Because it expands after the prompt is submitted, it cannot reproduce shell injection inside skill content or frontmatter controls such as `allowed-tools` and `model`—put a skill at the start of your prompt when you need those features.
+It searches managed, personal, and project skills plus `.claude/commands/`. Plugin skills and skills from `--add-dir` are outside its search. Because it expands after the prompt is submitted, it cannot reproduce shell injection inside skill content or frontmatter controls such as `allowed-tools` and `model`; put a skill at the start of your prompt when you need those features.
 
 ### ChatGPT/Codex
 

@@ -1,10 +1,10 @@
 # Cleanup git
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
 Audit every local branch and worktree in your repository, see a clear explanation of what is safe to keep or remove, and apply only the cleanup actions you explicitly approve.
 
-`cleanup-git` is a standalone skill with no provider hooks, background extensions, or global commands. It is **developer-invoked only**—agents will not run it automatically.
+`cleanup-git` is a standalone skill with no provider hooks, background extensions, or global commands. It is **developer-invoked only**: agents will not run it automatically.
 
 ## Install
 

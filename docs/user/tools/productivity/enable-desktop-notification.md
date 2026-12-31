@@ -1,8 +1,8 @@
 # Enable desktop notification
 
-Platforms: **Claude Code, ChatGPT/Codex, Pi, Antigravity CLI**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
 
-Turn on desktop notifications for the current session so you get notified whenever a turn finishes—without making a model call. Unrelated, new, forked, and child subagent conversations stay off by default.
+Turn on desktop notifications for the current session so you get notified whenever a turn finishes, without making a model call. Unrelated, new, forked, and child subagent conversations stay off by default.
 
 ## Install
 
@@ -29,7 +29,7 @@ Each completed turn displays the beginning of the session title (Claude's AI tit
 ## Platform behavior
 
 - **Pi:** Stores the preference in the native session across tree navigation and reload. New and forked sessions start disabled. Notifications fire once at final settlement after automatic continuations, with explicit status text for errors and aborts. Delivery failures leave the turn complete and show a diagnostic.
-- **Antigravity:** Notifications fire only when the top-level conversation reaches final settlement—skipping subagents, custom-hook terminations, and turns with background tasks still running.
+- **Antigravity:** Notifications fire only when the top-level conversation reaches final settlement, skipping subagents, custom-hook terminations, and turns with background tasks still running.
 
 ## OS requirements
 
