@@ -275,7 +275,6 @@ function writeFileCommand(path: string, content: string): string {
 
 function parseJsonFromToolOutput(result: unknown, platform: "claude" | "codex"): Record<string, unknown> {
   const raw = deepText(result);
-  // Extract the last complete JSON object from tool output (handles Codex exec wrappers).
   const candidates: string[] = [];
   for (let i = 0; i < raw.length; i += 1) {
     if (raw[i] === "{") candidates.push(raw.slice(i));

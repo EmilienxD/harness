@@ -1,8 +1,3 @@
--- Retire legacy Grill presence, terminal delivery queues, and provider-coupled publication RPCs.
--- Preserves all historical interviews, rounds, legacy provider:session aliases, immutable submissions,
--- copy snapshots, diagram scenes, and private image/video assets.
-
--- 1. Backfill any confirmed legacy deliveries created during the cutover window before retiring grill_deliveries.
 with pending_backfill as (
   select
     d.id as delivery_id,
@@ -53,7 +48,6 @@ from (
 where r.id = latest.round_id
   and (r.latest_submission_version < latest.version or r.latest_submission_id is distinct from latest.id);
 
--- 2. Detach legacy_delivery_id FK while preserving the UUID value as historical evidence on immutable submissions.
 alter table public.grill_round_submissions
   drop constraint if exists grill_round_submissions_legacy_delivery_id_fkey;
 
@@ -65,7 +59,6 @@ end;
 $$;
 revoke all on function public.grill_preserve_submission() from public, anon, authenticated;
 
--- 3. Remove ephemeral presence, terminal delivery queues, and legacy relay/publication RPCs.
 drop function if exists public.grill_sync(jsonb, boolean);
 drop function if exists public.grill_claim_deliveries(text, jsonb, boolean);
 drop function if exists public.grill_claim_deliveries(text, jsonb);
@@ -73,7 +66,6 @@ drop function if exists public.grill_commit_publication(uuid, text, jsonb, jsonb
 drop table if exists public.grill_deliveries;
 drop table if exists public.grill_aboard_presence;
 
--- 4. Poll only the board content clock; no presence tracking remains.
 create or replace function public.grill_board_changes()
 returns jsonb language sql stable security invoker set search_path = public as $$
   select jsonb_build_object(

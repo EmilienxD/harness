@@ -28,7 +28,6 @@ export async function runPiCleanupGit(scope: "project" | "user", mode: "json" | 
   ] });
   const fixture = await createPiFixture({ scenarioCatalogHash: audit.scenarioCatalogHash, transition: (request) => {
     const input = request.input.filter((item) => item.role === "user").map((item) => text(item.content));
-    // Verify no stale pre-inference hook or Pi extension injected an inventory into user prompts.
     if (input.some((value) => /^# Git cleanup inventory$/m.test(value) || /^inventory_cwd: /m.test(value))) {
       throw new Error("Pi cleanup received unexpected pre-inference injected inventory");
     }
@@ -108,7 +107,6 @@ else process.exitCode = 2;
     const settingsPath = join(project, ".pi", "settings.json");
     const settings = JSON.parse(await readFile(settingsPath, "utf8")) as Record<string, unknown>;
     settings.defaultTools = ["read", "write", "edit", shell];
-    // Native manual /skill:cleanup-git commands remain callable when interactive skill suggestions are disabled.
     settings.enableSkillCommands = false;
     await writeFile(settingsPath, JSON.stringify(settings));
     const settingsBeforeInstall = await readFile(settingsPath, "utf8");
@@ -153,7 +151,6 @@ else process.exitCode = 2;
       sessionFile = join(fixture.workspace.sessionsDir, session);
     }
 
-    // Withholding approval must preserve every branch and worktree without running any mutation tool.
     const withholdPrompt = `Hold off for now; do not remove anything yet. ${WITHHELD}`;
     const withheld = mode === "json"
       ? await fixture.runJson({ prompt: withholdPrompt, sessionFile: sessionFile! })
@@ -164,7 +161,6 @@ else process.exitCode = 2;
     assert.equal(await git("worktree", "list", "--porcelain"), worktreesBefore);
     assert.equal(fixture.assertions().inferenceRequests, 4);
 
-    // Local work arriving after the report must survive the separately approved cleanup.
     await writeFile(join(project, "target.txt"), "later work\n");
     await git("add", "target.txt");
     await git("commit", "-m", "Later work");
@@ -188,10 +184,9 @@ else process.exitCode = 2;
     assert.equal(fixture.assertions().inferenceRequests, 9);
 
     const calls = (JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: string[][] }).calls;
-    assert.equal(calls.length, 9); // repository + seven branch PR inventories + open issues
+    assert.equal(calls.length, 9);
     assert.equal(calls.every((args) => args[0] === "repo" && args[1] === "view" || args[0] === "api" && args.includes("--paginate") && !args.includes("--method")), true);
 
-    // Unrelated prompt triggers no inventory script and no GitHub reads.
     assert.equal((await fixture.runJson({ prompt: "[E2E:cleanup-unrelated]" })).status, "success");
     assert.equal((JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: unknown[] }).calls.length, calls.length);
     assert.equal(fixture.assertions().inferenceRequests, 10);

@@ -15,7 +15,7 @@ export default function toolInspector(pi: ExtensionAPI) {
       const tools = current.getAllTools().sort((a, b) => a.name.localeCompare(b.name));
       const heading = theme?.fg("mdHeading", "[Tools]") ?? "[Tools]";
       const body = tools.length ? tools.map((tool) => showDetails
-        ? `  ${toolLabel(tool, active)} — ${tool.description.replace(/\s+/g, " ").trim()}`
+        ? `  ${toolLabel(tool, active)} - ${tool.description.replace(/\s+/g, " ").trim()}`
         : toolLabel(tool, active)).join(showDetails ? "\n" : ", ") : "none";
       const indented = showDetails ? body : `  ${body}`;
       return `${heading}\n${theme?.fg("dim", indented) ?? indented}`;

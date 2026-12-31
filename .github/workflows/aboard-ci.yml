@@ -3,8 +3,6 @@ name: Aboard CI
 on:
   workflow_dispatch:
 
-# Release Aboard still runs its tests before publishing; extra checks are on demand.
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

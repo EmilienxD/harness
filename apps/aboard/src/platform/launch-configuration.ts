@@ -129,7 +129,6 @@ export function parseLaunchFile(text: string, selection?: LaunchSelection): Pars
   const chatgpt = parseChatGptLaunchFile(selectedSection(providerValues, "chatgpt", selection));
   const pi = parsePiLaunchFile(selectedSection(providerValues, "pi", selection));
   const unknownFields = [
-    // `grill` belongs to the grill-me-in-cloud skill, which shares this file.
     ...Object.keys(root).filter((field) => !["version", "autoRun", "providers", "session", "loop", "grill"].includes(field)),
     ...Object.keys(autoRun).filter((field) => field !== "provider").map((field) => `autoRun.${field}`),
     ...Object.keys(providerValues).filter((field) => !AGENT_PLATFORM_IDS.includes(field as AgentPlatformId)).map((field) => `providers.${field}`),

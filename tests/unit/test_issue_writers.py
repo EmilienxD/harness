@@ -1,5 +1,3 @@
-"""Comprehensive unit & integration tests for portable issue-writers."""
-
 from __future__ import annotations
 
 import hashlib
@@ -67,7 +65,6 @@ def run_cli(script: Path, args: list[str], cwd: Path, env: dict[str, str] | None
 
 
 class FakeGitHub:
-    """Isolated stateful fake GitHub backend matching the exact `gh` CLI & REST API surface."""
 
     def __init__(self, default_repo: str = "acme/demo") -> None:
         self.default_repo = default_repo
@@ -80,7 +77,6 @@ class FakeGitHub:
         self.blocked_by: dict[tuple[str, int], list[tuple[str, int]]] = {}
         self.calls: list[list[str]] = []
         self.hooks: list[Any] = []
-        # Fault injection: map of (kind, count_index) -> "timeout_after" | "timeout_before" | "error"
         self.faults: dict[tuple[str, int], str] = {}
         self._counts: dict[str, int] = {}
 
@@ -211,7 +207,6 @@ class FakeGitHub:
             )
             endpoint_path = endpoint.split("?", 1)[0]
 
-            # GET repos/{owner}/{repo}/issues/{n}
             m_issue = re.fullmatch(r"repos/([^/]+/[^/]+)/issues/(\d+)", endpoint_path)
             if m_issue and method == "GET":
                 key = (m_issue.group(1).casefold(), int(m_issue.group(2)))
@@ -220,13 +215,11 @@ class FakeGitHub:
                     return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
                 return subprocess.CompletedProcess(args, 0, json.dumps(rec), "")
 
-            # GET repos/{owner}/{repo}/issues/{n}/comments
             m_comments = re.fullmatch(r"repos/([^/]+/[^/]+)/issues/(\d+)/comments", endpoint_path)
             if m_comments and method == "GET":
                 key = (m_comments.group(1).casefold(), int(m_comments.group(2)))
                 return subprocess.CompletedProcess(args, 0, json.dumps(self.comments.get(key, [])), "")
 
-            # GET repos/{owner}/{repo}/issues/{n}/parent
             m_parent = re.fullmatch(r"repos/([^/]+/[^/]+)/issues/(\d+)/parent", endpoint_path)
             if m_parent and method == "GET":
                 key = (m_parent.group(1).casefold(), int(m_parent.group(2)))
@@ -235,7 +228,6 @@ class FakeGitHub:
                     return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
                 return subprocess.CompletedProcess(args, 0, json.dumps(self.issues[parent_key]), "")
 
-            # POST repos/{owner}/{repo}/issues/{parent}/sub_issues -F sub_issue_id=...
             m_sub = re.fullmatch(r"repos/([^/]+/[^/]+)/issues/(\d+)/sub_issues", endpoint_path)
             if m_sub and method == "POST":
                 fault = self._next_fault("parent")
@@ -253,14 +245,12 @@ class FakeGitHub:
                     raise subprocess.TimeoutExpired(args, 30)
                 return subprocess.CompletedProcess(args, 0, json.dumps(child), "")
 
-            # GET repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by
             m_blk = re.fullmatch(r"repos/([^/]+/[^/]+)/issues/(\d+)/dependencies/blocked_by", endpoint_path)
             if m_blk and method == "GET":
                 key = (m_blk.group(1).casefold(), int(m_blk.group(2)))
                 blockers = [self.issues[b_key] for b_key in self.blocked_by.get(key, [])]
                 return subprocess.CompletedProcess(args, 0, json.dumps(blockers), "")
 
-            # POST repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by -F issue_id=...
             if m_blk and method == "POST":
                 fault = self._next_fault("blocker")
                 if fault == "timeout_before":
@@ -281,11 +271,6 @@ class FakeGitHub:
         raise AssertionError(f"Unexpected gh command in FakeGitHub: {args}")
 
 
-# ---------------------------------------------------------------------------
-# 1. Portable batches, .git/info/exclude, concurrent batches, age, worktrees
-# ---------------------------------------------------------------------------
-
-
 def test_start_uses_git_info_exclude_without_touching_tracked_gitignore_including_worktrees(tmp_path):
     repo = init_git_repo(tmp_path / "main-repo")
     gitignore_before = (repo / ".gitignore").read_bytes()
@@ -298,14 +283,12 @@ def test_start_uses_git_info_exclude_without_touching_tracked_gitignore_includin
     assert payload["path"].startswith(".harness/issue-drafts/auth-flow-")
     assert payload["git_excluded"] is True
 
-    # Tracked .gitignore is untouched and working tree stays clean.
     assert (repo / ".gitignore").read_bytes() == gitignore_before
     exclude = (repo / ".git/info/exclude").read_text(encoding="utf-8")
     assert ".harness/issue-drafts/" in exclude
     status = subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True)
     assert status.stdout.strip() == ""
 
-    # Linked worktree also uses common .git/info/exclude without touching tracked .gitignore.
     wt = tmp_path / "linked-wt"
     subprocess.run(["git", "worktree", "add", "-b", "wt-branch", str(wt)], cwd=repo, check=True, capture_output=True)
     wt_gitignore_before = (wt / ".gitignore").read_bytes()
@@ -326,7 +309,6 @@ def test_concurrent_batches_never_guess_and_survive_age_beyond_a_week(tmp_path, 
     d1.write_text("# Alpha task\n\n> [AI]-basic-difficulty, [AI]-afk\n\nBuild alpha.\n", encoding="utf-8")
     d2.write_text("# Beta task\n\n> [AI]-routine-difficulty, [AI]-afk\n\nBuild beta.\n", encoding="utf-8")
 
-    # Age both drafts 30 days into the past — no 7-day expiry!
     old_ts = time.time() - 30 * 24 * 3600
     os.utime(d1, (old_ts, old_ts))
     os.utime(d2, (old_ts, old_ts))
@@ -335,25 +317,22 @@ def test_concurrent_batches_never_guess_and_survive_age_beyond_a_week(tmp_path, 
     assert {b["id"] for b in listed} == {b1["id"], b2["id"]}
     assert d1.is_file() and d2.is_file()
 
-    # Refuses to guess when --batch is omitted and two batches exist.
     with pytest.raises(core.IssueWorkflowError, match="Multiple draft batches exist"):
         core.publish_batch(repo, dry=True)
 
-    # Selecting one batch previews and publishes only that batch, leaving the other untouched.
     fake = FakeGitHub()
     monkeypatch.setattr(core, "run_gh", fake.run)
     preview = core.publish_batch(repo, batch_selector=b1["id"], dry=True)
     assert preview["ok"] is True
-    assert fake.calls == []  # strictly offline
+    assert fake.calls == []
 
-    # Manual edit before publish is picked up cleanly.
     d1.write_text("# Alpha task edited\n\n> [AI]-basic-difficulty, [AI]-afk\n\nEdited body.\n", encoding="utf-8")
     pub = core.publish_batch(repo, batch_selector=b1["id"], dry=False)
     assert pub["ok"] is True
     assert len(pub["published"]) == 1
     assert pub["published"][0]["title"] == "Alpha task edited"
     assert not (repo / b1["path"]).exists()
-    assert d2.is_file()  # second concurrent batch untouched!
+    assert d2.is_file()
 
 
 def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, monkeypatch):
@@ -365,7 +344,6 @@ def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, 
     available = {name: replace(tool, requires=()) for name, tool in discover().items()}
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: available)
 
-    # Install issue-writers on Claude, ChatGPT, and Pi in the same checkout.
     for platform in ("claude", "chatgpt", "pi"):
         assert cli_main(["install", "issue-writers", "--root", str(repo), "--platform", platform, "--json"]) == 0
 
@@ -376,18 +354,15 @@ def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, 
     assert chatgpt_list_cli.is_file()
     assert pi_spec_cli.is_file()
 
-    # Before calling `start` (e.g. conversational chat-only to-spec), no .harness/issue-drafts exists.
     list_empty = run_cli(pi_spec_cli, ["list", "--json"], repo)
     assert list_empty.returncode == 0
     assert json.loads(list_empty.stdout)["batches"] == []
     assert not (repo / ".harness/issue-drafts").exists()
 
-    # Start & draft via Claude's installed script.
     started = json.loads(run_cli(claude_draft_cli, ["start", "--name", "cross-provider", "--json"], repo).stdout)
     batch_dir = repo / started["path"]
     (batch_dir / "01-spec.md").write_text("# Shared spec\n\n> [AI]-spec\n\n## Problem Statement\n\nSpec text.\n", encoding="utf-8")
 
-    # Resume and preview via ChatGPT's installed script from a fresh process (no session env vars!).
     listed = json.loads(run_cli(chatgpt_list_cli, ["list", "--json"], repo).stdout)
     assert len(listed["batches"]) == 1
     assert listed["batches"][0]["id"] == started["id"]
@@ -400,18 +375,12 @@ def test_cross_provider_continuation_and_no_write_conversational_spec(tmp_path, 
     assert dry_data["entries"][0]["labels"] == ["[AI]-spec"]
 
 
-# ---------------------------------------------------------------------------
-# 2. Legacy 2.3.14 flat drafts & interrupted .publishing migration/recovery
-# ---------------------------------------------------------------------------
-
-
 def test_legacy_flat_drafts_and_interrupted_publishing_migration_and_recovery(tmp_path, monkeypatch):
     repo = init_git_repo(tmp_path / "repo")
     sid = "6b1f0c2e-5a3d-4c19-9f7b-2e8a1d0c4f55"
     drafts = repo / ".harness/issue-drafts"
     drafts.mkdir(parents=True)
 
-    # Seed an interrupted legacy .publishing file (issue-0) and a dependent draft (issue-1) with user edit.
     f0 = drafts / f"{sid}.issue-0.md.publishing"
     f1 = drafts / f"{sid}.issue-1.md"
     f0.write_text("# Legacy Parent Spec\n\n> spec\n\nOriginal parent body.\n", encoding="utf-8")
@@ -423,14 +392,12 @@ def test_legacy_flat_drafts_and_interrupted_publishing_migration_and_recovery(tm
         encoding="utf-8",
     )
 
-    # 1. `list` surfaces legacy group without mutating disk.
     listed = core.list_batches(repo)
     assert len(listed) == 1
     assert listed[0]["legacy"] is True
     assert listed[0]["in_progress_count"] == 1
     assert f0.is_file() and f1.is_file()
 
-    # 2. Offline dry-run previews legacy drafts without mutating disk or calling gh.
     fake = FakeGitHub()
     monkeypatch.setattr(core, "run_gh", fake.run)
     dry = core.publish_batch(repo, dry=True)
@@ -440,15 +407,11 @@ def test_legacy_flat_drafts_and_interrupted_publishing_migration_and_recovery(tm
     assert fake.calls == []
     assert f0.is_file() and f1.is_file()
 
-    # 3. Remote already has issue #77 matching f0's exact title + body + labels (interrupted after create!).
     fake.seed_issue("acme/demo", 77, "Legacy Parent Spec", "Original parent body.", ["[AI]-spec"])
 
-    # 4. Live publish migrates legacy files into a portable batch, reconciles #77 without duplicating,
-    #    and publishes the child linked to #77!
     res = core.publish_batch(repo, dry=False)
     assert res["ok"] is True, res["report"]
     assert not f0.exists() and not f1.exists()
-    # Still only 2 issues total (#77 recovered + #101 created child — ZERO duplicate of #77!).
     assert sorted(num for (_, num) in fake.issues) == [77, 101]
     child = fake.issues[("acme/demo", 101)]
     assert "user manual edit" in child["body"]
@@ -458,22 +421,15 @@ def test_legacy_flat_drafts_and_interrupted_publishing_migration_and_recovery(tm
     assert fake.blocked_by[("acme/demo", 101)] == [("acme/demo", 77)]
 
 
-# ---------------------------------------------------------------------------
-# 3. Validation rejections before side effects & Final Label Policy
-# ---------------------------------------------------------------------------
-
-
 def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_before_side_effects(tmp_path, monkeypatch):
     repo = init_git_repo(tmp_path / "repo", remote="https://github.com/acme/demo.git")
     fake = FakeGitHub()
     monkeypatch.setattr(core, "run_gh", fake.run)
 
-    # Escaping --batch selectors rejected immediately.
     for bad in ("../outside", "/etc/passwd", "a/b", ".harness/issue-drafts/../escape"):
         with pytest.raises(core.IssueWorkflowError):
             core.publish_batch(repo, batch_selector=bad, dry=True)
 
-    # Wrong repository rejected before mutation.
     b_wrong = core.start_batch(repo, name="wrong-repo", repo="other/project")
     (repo / b_wrong["path"] / "01-task.md").write_text("# Task\n\n> [AI]-afk\n\nBody.\n", encoding="utf-8")
     wrong_res = core.publish_batch(repo, batch_selector=b_wrong["id"], dry=False)
@@ -481,7 +437,6 @@ def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_bef
     assert any("repository mismatch" in err for err in wrong_res["errors"])
     assert fake.calls == []
 
-    # Escaping references & cycles rejected before side effects.
     b_bad = core.start_batch(repo, name="bad-graph")
     bdir = repo / b_bad["path"]
     (bdir / "01-a.md").write_text(
@@ -504,7 +459,6 @@ def test_rejects_escaping_paths_wrong_repo_cycles_and_missing_ambiguous_deps_bef
 
 
 def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metadata(tmp_path, monkeypatch):
-    # Canonical labels are exact GitHub labels with no chrome entry and no hidden alias map.
     assert "[AI]-chrome" not in core.CANONICAL_LABELS
     assert not hasattr(core, "LABEL_ALIASES")
     assert set(core.CANONICAL_LABELS) == {
@@ -519,17 +473,13 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
 
     repo = init_git_repo(tmp_path / "repo")
     fake = FakeGitHub()
-    # Pre-seed an existing custom-styled canonical label to verify its color/description are preserved.
     fake.seed_label("acme/demo", "[AI]-afk", "123456", "Team custom AFK description")
     monkeypatch.setattr(core, "run_gh", fake.run)
 
     b = core.start_batch(repo, name="labels")
     bdir = repo / b["path"]
-    # 1. Valid unlabelled via omitted `>` line
     (bdir / "01-omitted.md").write_text("# Unlabelled omitted\n\n## What to build\n\nNo labels.\n", encoding="utf-8")
-    # 2. Valid unlabelled via explicit `> none`
     (bdir / "02-explicit-none.md").write_text("# Unlabelled explicit\n\n> none\n\n## What to build\n\nExplicit opt-out.\n", encoding="utf-8")
-    # 3. Exact canonical labels + custom labels (including literal `chrome` and literal `spec` — zero hidden rewriting!)
     (bdir / "03-custom.md").write_text(
         "# Custom labels\n\n> [AI]-basic-difficulty, [AI]-afk, security, good first issue, chrome, spec\n\nBody.\n",
         encoding="utf-8",
@@ -549,11 +499,9 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
         "spec",
     ]
     assert ("acme/demo", "[ai]-chrome") not in fake.labels
-    # Existing label style preserved!
     assert fake.labels[("acme/demo", "[ai]-afk")]["color"] == "123456"
     assert fake.labels[("acme/demo", "[ai]-afk")]["description"] == "Team custom AFK description"
 
-    # Malformed metadata cases must ALL be rejected before any remote mutation.
     malformed_cases = [
         ("empty-quote", "# Bad\n\n>\n\nBody.\n"),
         ("legacy-difficulty", "# Bad\n\n> difficulty:basic, [AI]-afk\n\nBody.\n"),
@@ -574,11 +522,6 @@ def test_final_label_policy_opt_outs_custom_labels_no_chrome_and_malformed_metad
         assert res["errors"], f"Expected errors for {case_name}"
 
 
-# ---------------------------------------------------------------------------
-# 4. Spec + 3 sequential children, native API verification, timeouts & concurrency
-# ---------------------------------------------------------------------------
-
-
 def _write_spec_and_three_children(batch_dir: Path) -> None:
     (batch_dir / "01-spec.md").write_text(
         "# Platform Auth Spec\n\n> [AI]-spec\n\n## Problem Statement\n\nAuth spec body.\n",
@@ -588,7 +531,7 @@ def _write_spec_and_three_children(batch_dir: Path) -> None:
         "# Step 1: Schema\n\n> [AI]-basic-difficulty, [AI]-afk\n\n"
         "## Parent\n\n01-spec.md\n\n"
         "## What to build\n\nBuild schema per 01-spec.md.\n\n"
-        "## Blocked by\n\nNone — can start immediately\n",
+        "## Blocked by\n\nNone \u2014 can start immediately\n",
         encoding="utf-8",
     )
     (batch_dir / "03-child-2.md").write_text(
@@ -598,7 +541,6 @@ def _write_spec_and_three_children(batch_dir: Path) -> None:
         "## Blocked by\n\n- 02-child-1.md\n",
         encoding="utf-8",
     )
-    # Oversized body (> 65,536 chars) with fenced code block so continuation comments are exercised!
     big_code = "```python\n" + ("x = 1  # payload line\n" * 3400) + "```\n"
     assert len(big_code) > core.GITHUB_BODY_LIMIT
     (batch_dir / "04-child-3.md").write_text(
@@ -620,7 +562,6 @@ def test_spec_plus_three_sequential_children_verified_graph_and_body_splitting(t
     bdir = repo / batch["path"]
     _write_spec_and_three_children(bdir)
 
-    # Offline dry-run shows full graph, order, labels, continuation parts, zero gh calls.
     dry = core.publish_batch(repo, batch_selector=batch["id"], dry=True)
     assert dry["ok"] is True
     assert [e["file"] for e in dry["entries"]] == [
@@ -629,7 +570,6 @@ def test_spec_plus_three_sequential_children_verified_graph_and_body_splitting(t
     assert dry["entries"][3]["parts"] >= 2
     assert fake.calls == []
 
-    # Publish with matching digest!
     pub = core.publish_batch(
         repo,
         batch_selector=batch["id"],
@@ -640,30 +580,25 @@ def test_spec_plus_three_sequential_children_verified_graph_and_body_splitting(t
     assert pub["batch_cleaned"] is True
     assert not bdir.exists()
 
-    # Verify exact creation order, labels, resolved bodies, native sub-issues, native blockers, and comments!
     assert [p["number"] for p in pub["published"]] == [101, 102, 103, 104]
     assert fake.issues[("acme/demo", 101)]["labels"] == ["[AI]-spec"]
     assert fake.issues[("acme/demo", 102)]["labels"] == ["[AI]-basic-difficulty", "[AI]-afk"]
     assert fake.issues[("acme/demo", 103)]["labels"] == ["[AI]-advanced-difficulty", "[AI]-afk"]
     assert fake.issues[("acme/demo", 104)]["labels"] == ["[AI]-expert-difficulty", "[AI]-hitl", "release-blocker"]
 
-    # Native parent links verified on all 3 children, and `## Parent` stripped from posted bodies.
     for child_num in (102, 103, 104):
         assert fake.parents[("acme/demo", child_num)] == ("acme/demo", 101)
         assert "## Parent" not in fake.issues[("acme/demo", child_num)]["body"]
         assert "<!--" not in fake.issues[("acme/demo", child_num)]["body"]
 
-    # Native sequential blockers verified: 102 -> none, 103 -> [102], 104 -> [103].
     assert fake.blocked_by[("acme/demo", 102)] == []
     assert fake.blocked_by[("acme/demo", 103)] == [("acme/demo", 102)]
     assert fake.blocked_by[("acme/demo", 104)] == [("acme/demo", 103)]
 
-    # Body references resolved cleanly to real issue numbers.
     assert "per #101." in fake.issues[("acme/demo", 102)]["body"]
     assert "from #102 and spec #101." in fake.issues[("acme/demo", 103)]["body"]
     assert "- #102" in fake.issues[("acme/demo", 103)]["body"]
 
-    # Continuation comments posted on oversized #104, each under GitHub's body limit.
     assert len(fake.issues[("acme/demo", 104)]["body"]) <= core.GITHUB_BODY_LIMIT
     assert len(fake.comments[("acme/demo", 104)]) >= 1
     for comment in fake.comments[("acme/demo", 104)]:
@@ -679,8 +614,6 @@ def test_timeout_injection_after_create_parent_blocker_and_comment_recovers_with
     bdir = repo / batch["path"]
     _write_spec_and_three_children(bdir)
 
-    # Inject timeout AFTER remote create on #1 (01-spec.md), AFTER remote parent link on #1 (02-child-1.md),
-    # AFTER remote blocker link on #1 (03-child-2.md), and AFTER remote continuation comment on #1 (04-child-3.md).
     fake.faults = {
         ("create", 1): "timeout_after",
         ("parent", 1): "timeout_after",
@@ -688,20 +621,17 @@ def test_timeout_injection_after_create_parent_blocker_and_comment_recovers_with
         ("comment", 1): "timeout_after",
     }
 
-    # Run 1: times out after creating #101; children skipped because parent failed; all drafts retained.
     r1 = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert r1["ok"] is False
     assert (bdir / "01-spec.md").is_file()
     assert sorted(num for (_, num) in fake.issues) == [101]
 
-    # Run 2: reconciles #101 (zero duplicate!), creates #102, times out after linking #102's parent -> fails & retains 02-child-1.md.
     r2 = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert r2["ok"] is False
     assert not (bdir / "01-spec.md").exists()
     assert (bdir / "02-child-1.md").is_file()
     assert sorted(num for (_, num) in fake.issues) == [101, 102, 103, 104] or len(fake.issues) <= 4
 
-    # Keep rerunning until all injected timeouts have been recovered.
     for _ in range(5):
         if not bdir.exists():
             break
@@ -709,7 +639,6 @@ def test_timeout_injection_after_create_parent_blocker_and_comment_recovers_with
         if res["ok"]:
             break
 
-    # Final state: EXACTLY 4 issues (#101..#104), ZERO duplicate issues, ZERO duplicate comments, full native graph!
     assert not bdir.exists()
     assert sorted(num for (_, num) in fake.issues) == [101, 102, 103, 104]
     assert fake.parents[("acme/demo", 102)] == ("acme/demo", 101)
@@ -717,7 +646,6 @@ def test_timeout_injection_after_create_parent_blocker_and_comment_recovers_with
     assert fake.parents[("acme/demo", 104)] == ("acme/demo", 101)
     assert fake.blocked_by[("acme/demo", 103)] == [("acme/demo", 102)]
     assert fake.blocked_by[("acme/demo", 104)] == [("acme/demo", 103)]
-    # Exact continuation comment count (no duplicate comment from timeout_after recovery!).
     comment_bodies = [c["body"] for c in fake.comments[("acme/demo", 104)]]
     assert len(comment_bodies) == len(set(comment_bodies)) >= 1
 
@@ -725,7 +653,6 @@ def test_timeout_injection_after_create_parent_blocker_and_comment_recovers_with
 def test_reconciliation_never_guesses_from_title_alone(tmp_path, monkeypatch):
     repo = init_git_repo(tmp_path / "repo")
     fake = FakeGitHub()
-    # Pre-existing unrelated issue with the SAME title but a DIFFERENT body.
     fake.seed_issue("acme/demo", 50, "Migrate billing", "Completely different earlier issue body.", ["[AI]-afk"])
     monkeypatch.setattr(core, "run_gh", fake.run)
 
@@ -733,12 +660,10 @@ def test_reconciliation_never_guesses_from_title_alone(tmp_path, monkeypatch):
     bdir = repo / batch["path"]
     (bdir / "01-billing.md").write_text("# Migrate billing\n\n> [AI]-afk\n\nNew unrelated body.\n", encoding="utf-8")
 
-    # Simulate timeout before create left item in `creating` state.
     fake.faults = {("create", 1): "timeout_before"}
     r1 = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert r1["ok"] is False
 
-    # Rerun sees pre-existing #50 with same title + different body: MUST refuse to guess!
     r2 = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert r2["ok"] is False
     assert any("Refusing to guess from title alone" in err for err in r2["errors"])
@@ -758,21 +683,18 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
     d1.write_text("# First\n\n> [AI]-afk\n\nBody 1.\n", encoding="utf-8")
     d2.write_text("# Second\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
 
-    # 1. Active per-batch lock rejects concurrent publish with zero gh calls.
     with core.file_lock(core.batch_lock_path(repo, batch["id"])) as acquired:
         assert acquired is True
         with pytest.raises(core.IssueWorkflowError, match="Another publish is already running"):
             core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert fake.calls == []
 
-    # 2. Digest mismatch rejects publish if draft was edited after `--dry`.
     dry = core.publish_batch(repo, batch_selector=batch["id"], dry=True)
     d2.write_text("# Second edited\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
     with pytest.raises(core.IssueWorkflowError, match="changed since preview"):
         core.publish_batch(repo, batch_selector=batch["id"], dry=False, expected_digest=dry["batch_digest"])
     assert fake.calls == []
 
-    # 3. Mid-run concurrent edit to 02-second.md while 01-first.md is creating aborts safely without losing edits!
     def mutate_second_during_first(args: list[str]) -> None:
         if args[:3] == ["gh", "issue", "create"] and "First" in args:
             d2.write_text("# Second edited mid-flight\n\n> [AI]-afk\n\n## Blocked by\n\n01-first.md\n", encoding="utf-8")
@@ -784,7 +706,6 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
     assert sorted(num for (_, num) in fake.issues) == [101]
     assert "edited mid-flight" in d2.read_text(encoding="utf-8")
 
-    # Next rerun publishes the preserved mid-flight edit cleanly!
     fake.hooks.clear()
     res2 = core.publish_batch(repo, batch_selector=batch["id"], dry=False)
     assert res2["ok"] is True
@@ -792,13 +713,7 @@ def test_concurrent_publish_lock_and_concurrent_file_edit_protection(tmp_path, m
     assert fake.blocked_by[("acme/demo", 102)] == [("acme/demo", 101)]
 
 
-# ---------------------------------------------------------------------------
-# 5. Upgrade legacy 2.3.14, pi-issue-workflows retirement, uninstall & issue-readers independence
-# ---------------------------------------------------------------------------
-
-
 def _stage_previous_2_3_14(tmp_path: Path):
-    """Build a realistic 2.3.14 issue-writers package with 5 skills, hooks, and Pi extension."""
     old_root = tmp_path / "previous-issue-writers"
     (old_root / "claude").mkdir(parents=True)
     (old_root / "chatgpt").mkdir(parents=True)
@@ -883,7 +798,6 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
     monkeypatch.setenv("HARNESS_STATE_DIR", str(state))
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
 
-    # Seed unrelated personal settings per platform.
     if platform is Platform.CLAUDE:
         settings = project / ".claude/settings.json"
         settings.parent.mkdir(parents=True, exist_ok=True)
@@ -903,7 +817,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         settings.write_text(json.dumps({"theme": "personal", "packages": ["./personal"]}), encoding="utf-8")
 
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
-    assert "pi-issue-workflows" not in current_catalogue  # retired & archived!
+    assert "pi-issue-workflows" not in current_catalogue
     assert current_catalogue["issue-writers"].version == "4.0.0"
 
     previous_catalogue = dict(current_catalogue)
@@ -913,7 +827,6 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
     )
     common = ["--root", str(project), "--platform", platform.value, "--scope", "project", "--json"]
 
-    # 1. Install 2.3.14 issue-writers alongside 1.7.0 issue-readers.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
     assert cli_main(["install", "issue-writers", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
@@ -928,7 +841,6 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         assert (project / ".codex/hooks/issue_writers_hook.py").is_file()
         assert (project / ".agents/skills/draft-issue/SKILL.md").is_file()
 
-    # 2. Upgrade using the post-archive catalogue.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_out = json.loads(capsys.readouterr().out)
@@ -940,14 +852,12 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         Platform.PI: project / ".pi/skills",
     }[platform]
 
-    # Both skills + bundled scripts installed cleanly.
     for skill in ("to-spec", "draft-issues"):
         assert (skills_root / skill / "SKILL.md").is_file()
         assert (skills_root / skill / "scripts/issue_drafts.py").is_file()
         assert (skills_root / skill / "scripts/issues_core.py").is_file()
         assert (skills_root / skill / "agents/openai.yaml").is_file() == (platform is Platform.CHATGPT)
 
-    # Retired skills, hooks, Pi extension, and archived pi-issue-workflows are ALL removed!
     assert not (skills_root / "publish-issues").exists()
     assert not (skills_root / "draft-issue").exists()
     assert not (skills_root / "to-spec-draft-issue").exists()
@@ -971,17 +881,14 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
         s = json.loads((project / ".pi/settings.json").read_text(encoding="utf-8"))
         assert s == {"theme": "personal", "packages": ["./personal"]}
 
-    # Receipts contain only issue-writers 4.0.0 and issue-readers 1.8.0!
     store = ReceiptStore.load(state / "receipts.json")
     pkgs = store.installation(project, platform.value)["packages"]
     assert set(pkgs) == {"issue-writers", "issue-readers"}
     assert pkgs["issue-writers"]["version"] == "4.0.0"
 
-    # Co-installed issue-readers still intact.
     assert (skills_root / "address-this/SKILL.md").is_file()
     assert (skills_root / "review-this/SKILL.md").is_file()
 
-    # 3. Clean uninstall of issue-writers preserves unrelated user settings and issue-readers.
     assert cli_main(["uninstall", "issue-writers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     for skill in ("to-spec", "draft-issues"):
@@ -992,10 +899,6 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
 
 
 def test_upgrade_3_1_shared_project_skills_and_interrupted_publication(tmp_path, monkeypatch, capsys):
-    """Install both real historical receipts before upgrading either shared project target."""
-    # Rebuild from the 3.1.0 package tree (no repository metadata or non-package files):
-    # git archive --format=zip --mtime=2026-01-01T00:00:00Z --output=tests/unit/fixtures/issue-writers-3.1.0.zip \
-    #   99422892cf9215e15e19ca58c5ebb71f0cac3306:harness/building/issue-writers
     old_root = tmp_path / "old-package"
     fixture = ROOT / "tests/unit/fixtures/issue-writers-3.1.0.zip"
     assert hashlib.sha256(fixture.read_bytes()).hexdigest() == "5fdae13456530db9ef07eb8f5230782ccc5583db058dc8330af44b160c465b3c"
@@ -1050,8 +953,8 @@ def test_upgrade_3_1_shared_project_skills_and_interrupted_publication(tmp_path,
     install_command("upgrade", "chatgpt")
     assert receipt("chatgpt")["version"] == current.version
     assert receipt("antigravity")["version"] == previous.version
-    assert old_core.is_file()  # Still owned by the other project provider
-    assert not (old / "agents/openai.yaml").exists()  # ChatGPT-only metadata
+    assert old_core.is_file()
+    assert not (old / "agents/openai.yaml").exists()
     install_command("upgrade", "antigravity")
     assert not old_core.exists() and not (old / "scripts/issue_drafts.py").exists()
     assert edited.read_bytes() == b"Locally edited old skill: keep me."
@@ -1086,12 +989,10 @@ def test_two_fresh_standalone_publishers(tmp_path, monkeypatch, provider, skill_
     assert cli_main(["install", tool.name, "--root", str(repo), "--platform", provider, "--json"]) == 0
     installed = repo / skill_root
     assert {p.parent.name for p in installed.glob("*/SKILL.md")} == {"to-spec", "draft-issues"}
-    # Move one installed skill away from its sibling and validate a real batch with its own scripts.
     for skill in ("to-spec", "draft-issues"):
         isolated = tmp_path / "standalone" / skill
         isolated.parent.mkdir(exist_ok=True)
         (installed / skill).rename(isolated)
-        # Follow the installed Markdown link, not any prose or checkout-relative assumption.
         links = re.findall(r"\[[^\]]+\]\(([^)]+\.md)\)", (isolated / "SKILL.md").read_text(encoding="utf-8"))
         local_docs = [(isolated / link).resolve() for link in links]
         assert local_docs and all(doc.is_relative_to(isolated) and doc.is_file() for doc in local_docs)
@@ -1113,7 +1014,7 @@ def test_draft_storage_fallback_and_refusal_without_markdown_or_git_config_chang
     exclude = repo / ".git/info/exclude"
     original_exclude = exclude.read_bytes()
     batch = core.start_batch(repo, name="private")
-    exclude.write_bytes(original_exclude)  # Simulate the restricted checkout after batch allocation.
+    exclude.write_bytes(original_exclude)
     drafts_root = (repo / batch["path"]).parent
     ignore = drafts_root / ".gitignore"
     candidate = repo / batch["path"] / "01-private.md"
@@ -1130,7 +1031,6 @@ def test_draft_storage_fallback_and_refusal_without_markdown_or_git_config_chang
     assert not candidate.exists()
     assert json.loads(check(candidate.name).stdout)["storage"] == "already-ignored"
 
-    # Existing custom rules cannot be overwritten; tracking any planned path blocks the whole set.
     ignore.write_bytes(b"01-private.md\n")
     assert check(candidate.name, "02-next.md").returncode != 0
     assert ignore.read_bytes() == b"01-private.md\n"

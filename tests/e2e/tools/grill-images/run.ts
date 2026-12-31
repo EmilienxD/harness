@@ -64,14 +64,12 @@ async function findInstalledFile(root: string, name: string): Promise<string> {
       try {
         return await findInstalledFile(join(root, entry.name), name);
       } catch {
-        /* Continue the owned install tree. */
       }
     }
   }
   throw new Error(`Installed file missing: ${name}`);
 }
 
-/** Installed Claude, Codex, and Pi CLIs publish via grill.py and retrieve edited diagram PNGs without Aboard. */
 export async function runGrillImages(platform: "claude" | "chatgpt" | "pi") {
   if (process.platform !== "win32") throw new Error("This acceptance currently certifies Windows PowerShell command delivery");
   let commands: string[] = [];
@@ -138,7 +136,6 @@ export async function runGrillImages(platform: "claude" | "chatgpt" | "pi") {
       })
     ).stdout.trim();
 
-    // Start interview and publish a round with an editable Mermaid diagram via installed grill.py.
     const started = JSON.parse(
       (
         await execute(python, [cliScript, "start", "--title", `Images ${platform}`, "--provider", platform, "--json"], {
@@ -180,7 +177,6 @@ export async function runGrillImages(platform: "claude" | "chatgpt" | "pi") {
     ) as { round_id: string };
     const roundId = published.round_id;
 
-    // Save edited diagram scene + PNG + explicit board submission (no Aboard, no presence).
     const baseline = { elements: [{ id: "node", type: "rectangle", x: 0, y: 0, width: 100, height: 50 }], appState: {}, files: {} };
     const scene = structuredClone(baseline);
     scene.elements[0]!.x = 80;
@@ -204,7 +200,6 @@ export async function runGrillImages(platform: "claude" | "chatgpt" | "pi") {
     const expectedSha = createHash("sha256").update(bytes).digest("hex");
     assert.equal(submission.images[0].sha256, expectedSha);
 
-    // Move credentials into Harness config files for Claude/Codex to test config resolution without env code.
     const configPath =
       platform === "claude"
         ? join(project, ".harness", "config.local.json")

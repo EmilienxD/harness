@@ -24,10 +24,6 @@ export type ParsedInterviewRef =
   | { kind: "interview"; id: string }
   | { kind: "legacy"; provider: string; sessionId: string };
 
-/**
- * Parse a portable interview UUID, a legacy `provider:session_id` alias, or a full board URL
- * (`?interview=<uuid>` or `?session=<provider>:<session_id>`) into an unambiguous reference.
- */
 export function parseInterviewReference(raw: string): ParsedInterviewRef | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

@@ -1,4 +1,3 @@
-"""Portable issue-readers CLI, checkout/review behavior, 1.6.9 upgrade, and clean uninstall."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -195,8 +194,6 @@ def fake_github(
     return requested
 
 
-# --- Reference recognition & Markdown link safety ---------------------------
-
 @pytest.mark.parametrize("argument, expected", [
     ("42", [(REPOSITORY, 42)]),
     ("42, 51", [(REPOSITORY, 42), (REPOSITORY, 51)]),
@@ -253,8 +250,6 @@ def test_body_relations_only_expand_unlinked_local_references(body, expected):
     ]
 
 
-# --- Offline / literal requests via real subprocess -------------------------
-
 def test_literal_address_and_review_work_offline_without_gh_or_provider_env(tmp_path):
     repo = make_repo(tmp_path)
     env = env_without_gh()
@@ -288,8 +283,6 @@ def test_literal_address_and_review_work_offline_without_gh_or_provider_env(tmp_
     assert rev_data["scope"]["kind"] == "commit"
     assert rev_data["scope"]["commit"] == git(repo, "rev-parse", "HEAD").strip()
 
-
-# --- Paginated graph, cross-repo identity, depth, caps, dangling vs primary -
 
 def test_paginated_graph_preserves_comments_blockers_prs_and_cross_repo_identity(tmp_path, monkeypatch, capsys):
     mod = load_module()
@@ -426,8 +419,6 @@ def test_dangling_related_references_skip_while_missing_primary_and_auth_failure
     assert "could not resolve the current GitHub repository" in capsys.readouterr().err
 
 
-# --- Interactive dirty/closed vs strict automated admission -----------------
-
 @pytest.mark.parametrize("dirty", ["staged", "unstaged", "untracked"])
 def test_dirty_worktree_reports_facts_interactively_and_rejects_in_strict_mode(
     dirty, tmp_path, monkeypatch, capsys,
@@ -444,22 +435,18 @@ def test_dirty_worktree_reports_facts_interactively_and_rejects_in_strict_mode(
             git(root, "add", "-A")
         expected_file = "README.md"
 
-    # Interactive mode succeeds and reports exact dirty files so agent can inspect unrelated vs overlapping work.
     assert mod.main(["address", "42", "--cwd", str(root), "--format", "json"]) == 0
     interactive = json.loads(capsys.readouterr().out)
     assert interactive["checkout"]["clean"] is False
     assert any(expected_file in entry for entry in interactive["checkout"]["changed_files"])
 
-    # Strict mode rejects dirty worktree with actionable error.
     assert mod.main(["address", "42", "--cwd", str(root), "--strict"]) == 2
     assert "completely clean Git worktree" in capsys.readouterr().err
 
-    # Authorized continuation bypasses strict clean-worktree rejection.
     assert mod.main(["address", "42", "--cwd", str(root), "--strict", "--continuation", "--format", "json"]) == 0
     continued = json.loads(capsys.readouterr().out)
     assert continued["continuation"] is True
 
-    # Aboard env continuation also works without CLI flag.
     monkeypatch.setenv("ABOARD_AGENT_TYPE", "address")
     monkeypatch.setenv("ABOARD_WORKER_CONTINUATION", "1")
     assert mod.main(["address", "42", "--cwd", str(root), "--format", "json"]) == 0
@@ -498,25 +485,20 @@ def test_closed_primary_issue_is_reported_interactively_and_rejected_strictly(
     }
     fake_github(monkeypatch, mod, issues)
 
-    # Interactive mode includes full closed issue history and flags closed_primary_issues.
     assert mod.main(["address", "42", "--cwd", str(root), "--format", "json"]) == 0
     interactive = json.loads(capsys.readouterr().out)
     assert interactive["closed_primary_issues"] == [f"{REPOSITORY}#42"]
     assert interactive["issues"][0]["comments"][0]["body"] == "Shipped in PR #99."
 
-    # Strict mode rejects closed primary issue, but still allows closed related issues.
     assert mod.main(["address", "42", "--cwd", str(root), "--strict"]) == 2
     assert "only addresses open issues" in capsys.readouterr().err
 
     assert mod.main(["address", "43", "--cwd", str(root), "--strict", "--format", "json"]) == 0
     assert [doc["number"] for doc in json.loads(capsys.readouterr().out)["issues"]] == [43, 42]
 
-    # Review always accepts closed requirement issues.
     assert mod.main(["review", "42", "--cwd", str(root), "--format", "json"]) == 0
     assert json.loads(capsys.readouterr().out)["issues"][0]["state"] == "CLOSED"
 
-
-# --- Review target pinning: root commit, renames, ranges, PR, diff file -----
 
 def test_review_pins_head_renames_and_root_commits(tmp_path, capsys):
     mod = load_module()
@@ -559,14 +541,12 @@ def test_review_honors_explicit_range_merge_base_pr_diff_file_and_caller_pinned_
     first = git(repo, "rev-parse", "HEAD^").strip()
     second = git(repo, "rev-parse", "HEAD").strip()
 
-    # Explicit double-dot range
     assert mod.main(["review", f"{first}..{second}", "--cwd", str(repo), "--format", "json"]) == 0
     range_data = json.loads(capsys.readouterr().out)
     assert range_data["scope"]["kind"] == "range"
     assert range_data["scope"]["range"] == f"{first}..{second}"
     assert "added: new.py" in range_data["scope"]["files"]
 
-    # Explicit triple-dot merge-base range
     git(repo, "checkout", "-b", "topic")
     (repo / "topic.txt").write_text("topic\n", encoding="utf-8")
     git(repo, "add", "topic.txt")
@@ -576,7 +556,6 @@ def test_review_honors_explicit_range_merge_base_pr_diff_file_and_caller_pinned_
     assert mb_data["scope"]["kind"] == "range"
     assert mb_data["scope"]["files"] == ["added: topic.txt"]
 
-    # Explicit diff file
     patch = tmp_path / "change.diff"
     patch.write_text("diff --git a/foo.py b/foo.py\n--- a/foo.py\n+++ b/foo.py\n@@ -1 +1 @@\n-a\n+b\n", encoding="utf-8")
     assert mod.main(["review", "--diff-file", str(patch), "--cwd", str(repo), "--format", "json"]) == 0
@@ -584,7 +563,6 @@ def test_review_honors_explicit_range_merge_base_pr_diff_file_and_caller_pinned_
     assert diff_data["scope"]["kind"] == "diff_file"
     assert diff_data["scope"]["files"] == ["diff: foo.py"]
 
-    # Explicit PR URL
     pr_url = "https://github.com/example/project/pull/77"
     fake_github(
         monkeypatch,
@@ -610,7 +588,6 @@ def test_review_honors_explicit_range_merge_base_pr_diff_file_and_caller_pinned_
     assert pr_data["scope"]["pr_number"] == 77
     assert pr_data["scope"]["files"] == ["changed: topic.txt"]
 
-    # Caller-supplied pinned range allows uncommitted HITL handoff and rejects invalid ranges.
     git(repo, "checkout", "main")
     git(repo, "reset", "--mixed", first)
     monkeypatch.setenv("ABOARD_REVIEW_RANGE", f"{first}..{second}")
@@ -647,8 +624,6 @@ def test_missing_git_repository_exits_2(tmp_path, capsys):
     assert "requires a Git repository" in capsys.readouterr().err
 
 
-# --- Skill metadata, independent resolution, 1.6.9 upgrade, uninstall -------
-
 @pytest.mark.parametrize("skill", ["address-this", "review-this"])
 def test_skills_are_manual_only_and_resolve_script_independently(skill, tmp_path):
     skill_md = PACKAGE_DIR / skill / "SKILL.md"
@@ -661,7 +636,6 @@ def test_skills_are_manual_only_and_resolve_script_independently(skill, tmp_path
     openai = yaml.safe_load((PACKAGE_DIR / skill / "chatgpt/openai.yaml").read_text(encoding="utf-8"))
     assert openai["policy"]["allow_implicit_invocation"] is False
 
-    # Copy ONLY this single skill into an isolated directory and execute its bundled script.
     isolated = tmp_path / "solo" / skill
     (isolated / "scripts").mkdir(parents=True)
     shutil.copy2(skill_md, isolated / "SKILL.md")
@@ -682,7 +656,6 @@ def test_skills_are_manual_only_and_resolve_script_independently(skill, tmp_path
 
 
 def _stage_previous_1_6_9(tmp_path: Path):
-    """Build a synthetic 1.6.9 issue-readers package matching the pre-#38 layout."""
     prev = tmp_path / "prev-issue-readers-1.6.9"
     for subdir in (
         "address-this/chatgpt",
@@ -821,7 +794,6 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
         "--json",
     ]
 
-    # 1. Install previous 1.6.9 hook/extension version.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: previous_catalogue)
     assert cli_main(["install", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
@@ -835,7 +807,6 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
         assert (package_root(target.install_root, "issue-readers") / "extensions/.harness-issue-readers/index.ts").is_file()
         assert (package_root(target.install_root, "pi-issue-workflows") / "harness/pi-issue-workflows/workflows.ts").is_file()
 
-    # 2. Upgrade unmodified installation from 1.6.9 to 1.8.0.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     upgrade_out = capsys.readouterr()
@@ -870,7 +841,6 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
     assert personal_skill.read_text(encoding="utf-8") == personal_body
     assert json.loads(settings_path.read_text(encoding="utf-8")) == expected_settings
 
-    # 3. Clean uninstall removes both skills and scripts while preserving unrelated state.
     assert cli_main(["uninstall", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     for skill in ("address-this", "review-this"):
@@ -905,10 +875,6 @@ def test_upgrade_from_1_6_9_preserves_user_edited_starters_and_writes_safe_updat
     custom_body = "---\nname: address-this\ndescription: Custom.\ndisable-model-invocation: true\n---\nTeam custom instructions.\n"
     edited_address.write_text(custom_body, encoding="utf-8")
 
-    # Upgrade from 1.6.9 -> 1.7.0:
-    # - Edited address-this/SKILL.md is preserved byte-for-byte with SKILL.harness-new.md beside it.
-    # - Unedited review-this/SKILL.md is upgraded directly with no .harness-new file.
-    # - Old hooks & settings fragments are removed cleanly.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     captured = capsys.readouterr()
@@ -929,14 +895,12 @@ def test_upgrade_from_1_6_9_preserves_user_edited_starters_and_writes_safe_updat
     assert not review_skill.with_name("SKILL.harness-new.md").exists()
     assert not target.destination_path("hooks", "issue_readers_hook.py").exists()
 
-    # Manually removing SKILL.harness-new.md after merging leaves a clean up-to-date install.
     update_copy.unlink()
     assert cli_main(["upgrade", *common]) == 0
     noop = json.loads(capsys.readouterr().out)
     assert noop["results"][0]["status"] == "unchanged"
     assert not update_copy.exists()
 
-    # Re-creating via fresh upgrade test: verify uninstall removes owned files & keeps user-edited starter.
     assert cli_main(["uninstall", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert edited_address.read_text(encoding="utf-8") == custom_body
@@ -960,7 +924,6 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     previous_catalogue["pi-issue-workflows"] = replace(
         load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=()
     )
-    # Include archived pi-issue-workflows so the simulated 1.6.9 issue-readers install resolves its old dependency.
     archived_workflows = replace(load_tool(REPO_ROOT / "harness/archived/pi-issue-workflows"), requires=())
     previous_catalogue["pi-issue-workflows"] = archived_workflows
     common = ["--root", str(project), "--platform", "pi", "--scope", "project", "--json"]
@@ -975,7 +938,6 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     for skill_name in ("to-spec", "draft-issues"):
         assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
-    # Upgrade to 1.7.0: issue-readers becomes standalone skills; archived pi-issue-workflows is removed; issue-writers survives.
     monkeypatch.setattr("harness_cli.installer_cli.discover", lambda **kwargs: current_catalogue)
     assert cli_main(["upgrade", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
@@ -988,7 +950,6 @@ def test_pi_upgrade_from_1_6_9_preserves_coinstalled_issue_writers(
     for skill_name in ("to-spec", "draft-issues"):
         assert (platform_root / "skills" / skill_name / "SKILL.md").is_file()
 
-    # Uninstall issue-readers: standalone issue-writers still survives.
     assert cli_main(["uninstall", "issue-readers", *common]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert not (platform_root / "skills/address-this").exists()

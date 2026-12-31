@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Portable GitHub issue batch drafting, validation, and resumable publication core.
-
-Manages Git-ignored Markdown batches under `.harness/issue-drafts/<name>-<id>/`,
-ensures local Git ignore via `.git/info/exclude` (never modifying tracked
-`.gitignore`), validates references/labels/graph/repository offline, publishes
-issues in topological order with body-limit splitting, creates and verifies
-native GitHub sub-issues and blocking dependencies, and recovers safely from
-interruptions or legacy flat drafts without duplicating issues.
-"""
 
 from __future__ import annotations
 
@@ -46,7 +37,7 @@ HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+\S")
 PARENT_HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+parent\s*$", re.IGNORECASE)
 BLOCKED_BY_HEADING_PATTERN = re.compile(r"^\s*#{1,6}\s+blocked\s+by\s*$", re.IGNORECASE)
 
-NONE_LINE_PATTERN = re.compile(r"^(?:none|n/a)(?:\s*(?:[—–-].*|\(.*\)))?\.?$", re.IGNORECASE)
+NONE_LINE_PATTERN = re.compile(r"^(?:none|n/a)(?:\s*(?:[\u2014–-].*|\(.*\)))?\.?$", re.IGNORECASE)
 ISSUE_NUMBER_PATTERN = re.compile(r"^#?([1-9]\d*)$")
 ISSUE_URL_PATTERN = re.compile(
     r"^<?https?://[^/\s]+/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/issues/(\d+)/?>?$",
@@ -56,7 +47,6 @@ REPO_SLUG_PATTERN = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
 BATCH_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 DRAFT_FILENAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.md$")
 
-# Legacy 2.3.14 flat-file draft format for migration and recovery.
 PUBLISHING_SUFFIX = ".publishing"
 _LEGACY_UUID = (
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
@@ -72,8 +62,6 @@ LEGACY_PUBLISHING_PATTERN = re.compile(
 )
 LEGACY_REF_PATTERN = re.compile(rf"\b({_LEGACY_UUID})/(\d+)\b")
 
-# Final label policy: exact GitHub labels used directly in drafts (WYSIWYG).
-# No hidden alias translation, no frequency quotas, and no automatic `chrome` label.
 CANONICAL_LABELS: dict[str, tuple[str, str]] = {
     "[AI]-routine-difficulty": (
         "0E8A16",
@@ -140,16 +128,15 @@ _UNKNOWN_DIFFICULTY_PATTERN = re.compile(r"^\[ai\]-.+-difficulty$", re.IGNORECAS
 
 
 class IssueWorkflowError(Exception):
-    """Structured user-facing error for validation, locking, or GitHub failures."""
+    pass
 
 
 @dataclass(frozen=True)
 class IssueRef:
-    """A parsed reference to either a same-batch draft file or an external GitHub issue."""
 
-    kind: str  # "draft" | "external"
+    kind: str
     draft_file: str | None = None
-    repo: str | None = None  # None means target repository
+    repo: str | None = None
     number: int | None = None
 
     def display(self, target_repo: str | None = None) -> str:
@@ -191,13 +178,7 @@ class BatchPlan:
     meta: dict[str, Any]
 
 
-# ---------------------------------------------------------------------------
-# Out-of-repo lock store and atomic I/O
-# ---------------------------------------------------------------------------
-
-
 def store_dir() -> Path:
-    """Where per-batch publish locks live, outside the repository."""
     configured = os.environ.get(STATE_DIR_VARIABLE)
     root = Path(configured).expanduser() if configured else Path.home() / ".harness"
     return root / "issues"
@@ -218,7 +199,6 @@ def batch_lock_path(root: Path, batch_id: str) -> Path:
 
 @contextlib.contextmanager
 def file_lock(path: Path):
-    """Non-blocking OS file lock released automatically if the process exits."""
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         lock = path.open("a+b", buffering=0)
@@ -282,13 +262,7 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# ---------------------------------------------------------------------------
-# Local Git helpers (offline, never mutating tracked .gitignore)
-# ---------------------------------------------------------------------------
-
-
 def ensure_local_git_exclude(root: Path) -> bool:
-    """Ensure `.harness/issue-drafts/` is ignored via `.git/info/exclude`."""
     try:
         proc = subprocess.run(
             ["git", "rev-parse", "--git-path", "info/exclude"],
@@ -338,15 +312,12 @@ def ensure_local_git_exclude(root: Path) -> bool:
 
 
 def parse_github_remote(url: str) -> str | None:
-    """Parse an `owner/repo` slug from a Git remote URL without network calls."""
     cleaned = url.strip()
     if not cleaned:
         return None
-    # SCP-like syntax: git@github.com:owner/repo.git
     scp = re.match(r"^(?:[^@\s]+@)?[^:\s/]+:([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$", cleaned)
     if scp:
         return f"{scp.group(1)}/{scp.group(2)}"
-    # Standard URL syntax: https://github.com/owner/repo(.git) or ssh://git@host/owner/repo.git
     http = re.match(
         r"^(?:https?|ssh|git)://(?:[^@\s/]+@)?[^/\s]+/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+?)(?:\.git)?/?$",
         cleaned,
@@ -357,7 +328,6 @@ def parse_github_remote(url: str) -> str | None:
 
 
 def detect_local_repository(root: Path) -> str | None:
-    """Resolve `owner/repo` offline from the checkout's Git remotes."""
     for remote_args in (["git", "remote", "get-url", "origin"],):
         try:
             proc = subprocess.run(
@@ -418,11 +388,6 @@ def slugify_name(name: str | None) -> str:
     return slug or "batch"
 
 
-# ---------------------------------------------------------------------------
-# Batch lifecycle: start, list, migrate
-# ---------------------------------------------------------------------------
-
-
 def _load_batch_meta(batch_dir: Path) -> dict[str, Any]:
     meta_path = batch_dir / BATCH_META_FILE
     if not meta_path.is_file():
@@ -458,7 +423,6 @@ def start_batch(
     name: str | None = None,
     repo: str | None = None,
 ) -> dict[str, Any]:
-    """Create a new portable Git-ignored draft batch directory."""
     root = Path(root).resolve()
     target_repo = validate_repo_slug(repo) if repo else detect_local_repository(root)
     drafts_root = root / DRAFTS_DIR
@@ -496,7 +460,6 @@ def start_batch(
 
 
 def _discover_legacy_groups(drafts_root: Path) -> dict[str, dict[str, list[Path]]]:
-    """Discover legacy 2.3.14 flat `<uuid>.issue-<i>.md[.publishing]` files grouped by session."""
     groups: dict[str, dict[str, list[tuple[int, Path]]]] = {}
     if not drafts_root.is_dir():
         return {}
@@ -526,7 +489,6 @@ def _discover_legacy_groups(drafts_root: Path) -> dict[str, dict[str, list[Path]
 
 
 def list_batches(root: Path) -> list[dict[str, Any]]:
-    """List all portable batches and any legacy flat draft groups without modifying disk."""
     root = Path(root).resolve()
     drafts_root = root / DRAFTS_DIR
     if not drafts_root.is_dir():
@@ -592,7 +554,6 @@ def migrate_legacy_session(
     session_id: str | None = None,
     repo: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Migrate legacy 2.3.14 flat drafts and interrupted `.publishing` files into portable batches."""
     root = Path(root).resolve()
     drafts_root = root / DRAFTS_DIR
     groups = _discover_legacy_groups(drafts_root)
@@ -631,7 +592,6 @@ def migrate_legacy_session(
                 all_entries.append((int(m["index"]), path, True))
         all_entries.sort(key=lambda item: item[0])
 
-        # Build deterministic filename map before moving anything.
         index_to_name: dict[str, str] = {}
         used_names: set[str] = set()
         raw_texts: dict[Path, str] = {}
@@ -671,7 +631,6 @@ def migrate_legacy_session(
             dest.write_text(rewritten, encoding="utf-8", newline="\n")
             migrated_files.append(new_name)
             if was_publishing:
-                # Preserve interrupted legacy publication state for safe reconciliation!
                 parsed = _parse_draft_content(new_name, dest, rewritten.encode("utf-8"), set(used_names), {}, target_repo)
                 parts = render_parts(parsed.body_without_parent) if not parsed.errors else [parsed.body_without_parent]
                 items_meta[new_name] = {
@@ -698,7 +657,6 @@ def migrate_legacy_session(
         }
         _save_batch_meta(batch_dir, meta)
 
-        # Remove original flat files only after the migrated batch is safely persisted.
         for _, old_path, _ in all_entries:
             with contextlib.suppress(OSError):
                 old_path.unlink()
@@ -715,13 +673,7 @@ def migrate_legacy_session(
     return migrated
 
 
-# ---------------------------------------------------------------------------
-# Draft parsing, label policy, reference parsing, and graph validation
-# ---------------------------------------------------------------------------
-
-
 def _rewrite_legacy_labels(text: str) -> str:
-    """Translate legacy 2.3.14 shorthand tokens on the `>` label line during migration/preview."""
     lines = text.splitlines()
     title_idx: int | None = None
     for i, line in enumerate(lines):
@@ -765,16 +717,6 @@ def _extract_raw_title(text: str) -> str | None:
 
 
 def parse_labels_and_body(rest: str) -> tuple[list[str], str, list[str]]:
-    """Parse label metadata per the Final Label Policy (exact GitHub labels, WYSIWYG).
-
-    Returns (labels, remaining_body, errors).
-    - Valid labelled draft: `> [AI]-basic-difficulty, [AI]-afk, custom` -> stripped.
-    - Valid intentionally unlabelled draft: `> none`, `> no labels`, or no `>` line
-      (without mistyped metadata syntax).
-    - Malformed metadata: empty `>`, unknown `[AI]-*-difficulty` / legacy `difficulty:*` /
-      `mode:*` mistakes, conflicting difficulty/mode, invalid characters/prose on `>` line,
-      trailing commas, or unprefixed metadata first line -> explicit error.
-    """
     lines = rest.splitlines()
     idx = 0
     while idx < len(lines) and not lines[idx].strip():
@@ -847,7 +789,6 @@ def parse_labels_and_body(rest: str) -> tuple[list[str], str, list[str]]:
             f"malformed metadata line '{first}': label declarations must start with '> '"
         ]
 
-    # Intentionally unlabelled draft with no `>` metadata line.
     return [], rest.strip(), []
 
 
@@ -876,7 +817,6 @@ def _parse_single_ref(
     if num_match:
         return IssueRef(kind="external", repo=None, number=int(num_match.group(1))), None
 
-    # Reject path escapes, absolute paths, subdirectories, or arbitrary URLs.
     if (
         ".." in token
         or "/" in token
@@ -890,7 +830,6 @@ def _parse_single_ref(
     if token in known_files:
         return IssueRef(kind="draft", draft_file=token), None
 
-    # Case-insensitive or stem match check to report ambiguity or helpful errors.
     ci_matches = [name for name in sorted(known_files) if name.casefold() == token.casefold()]
     if len(ci_matches) == 1:
         return IssueRef(kind="draft", draft_file=ci_matches[0]), None
@@ -921,12 +860,10 @@ def _extract_section_lines(body: str, heading_pattern: re.Pattern[str]) -> tuple
 
 
 def _strip_ref_comment(line: str) -> str:
-    """Extract the leading reference token from a Blocked by bullet like `- 01-spec.md — schema`."""
     cleaned = re.sub(r"^\s*(?:[-*+]|\d+\.)\s+", "", line).strip()
     if not cleaned:
         return ""
-    # Split off trailing explanatory prose separated by em-dash, en-dash, or parenthetical.
-    parts = re.split(r"\s+(?:[—–]|-(?=\s))|\s+\(", cleaned, maxsplit=1)
+    parts = re.split(r"\s+(?:[\u2014–]|-(?=\s))|\s+\(", cleaned, maxsplit=1)
     return parts[0].strip()
 
 
@@ -977,7 +914,6 @@ def _extract_blockers(
         without_bullet = re.sub(r"^\s*(?:[-*+]|\d+\.)\s+", "", stripped).strip()
         if NONE_LINE_PATTERN.fullmatch(without_bullet):
             continue
-        # Support comma-separated references on a single line as well as one per line.
         candidate_part = _strip_ref_comment(stripped)
         for piece in candidate_part.split(","):
             token = piece.strip()
@@ -995,13 +931,11 @@ def _extract_blockers(
 
 
 def _iter_non_code_segments(text: str):
-    """Yield (is_code, segment) chunks preserving fenced blocks and inline code spans."""
     lines = text.splitlines(keepends=True)
     active_fence: tuple[str, int] | None = None
     buf: list[str] = []
 
     def _flush_plain(plain: str):
-        # Split inline code spans `...`
         pos = 0
         for match in re.finditer(r"(`+)([^`\n]+?)\1", plain):
             if match.start() > pos:
@@ -1039,7 +973,6 @@ def _find_body_draft_refs(
     body: str,
     known_files: set[str],
 ) -> tuple[list[str], list[str]]:
-    """Find same-batch draft filenames referenced in body prose and detect escaping draft refs."""
     found: list[str] = []
     errors: list[str] = []
     sorted_files = sorted(known_files, key=len, reverse=True)
@@ -1075,7 +1008,6 @@ def _rewrite_body_refs(
     resolved_numbers: dict[str, str],
     target_repo: str | None,
 ) -> str:
-    """Rewrite same-batch draft filenames (and same-repo URLs if desired) in non-code prose."""
     if not resolved_numbers:
         return body
     sorted_files = sorted(resolved_numbers.keys(), key=len, reverse=True)
@@ -1153,7 +1085,6 @@ def _parse_draft_content(
     body_refs, body_errors = _find_body_draft_refs(body_without_parent, known_files)
     errors.extend(body_errors)
 
-    # Reject self-references.
     if parent and parent.kind == "draft" and parent.draft_file == filename:
         errors.append(f"self-referencing parent '{filename}'")
     if any(b.kind == "draft" and b.draft_file == filename for b in blockers):
@@ -1177,7 +1108,6 @@ def _parse_draft_content(
 
 
 def _topological_sort(drafts: dict[str, ParsedDraft]) -> tuple[list[str], list[str]]:
-    """Compute deterministic topological order; return (order, cycle_errors)."""
     pending_names = sorted(drafts.keys())
     deps: dict[str, set[str]] = {name: set() for name in pending_names}
     dependents: dict[str, set[str]] = {name: set() for name in pending_names}
@@ -1213,7 +1143,6 @@ def _topological_sort(drafts: dict[str, ParsedDraft]) -> tuple[list[str], list[s
     if len(order) == len(pending_names):
         return order, []
 
-    # Trace an explicit cycle for a clear diagnostic message.
     stuck = sorted(set(pending_names) - set(order))
     visited: dict[str, int] = {}
     stack: list[str] = []
@@ -1246,16 +1175,7 @@ def _topological_sort(drafts: dict[str, ParsedDraft]) -> tuple[list[str], list[s
     return order, [f"dependency cycle detected: {desc}"]
 
 
-# ---------------------------------------------------------------------------
-# Batch resolution & full offline validation
-# ---------------------------------------------------------------------------
-
-
 def resolve_batch_selector(root: Path, batch_selector: str | None) -> tuple[str, Path | None, str | None]:
-    """Resolve a batch selector safely without guessing between ambiguous batches.
-
-    Returns (batch_id, batch_dir_or_none_for_legacy, legacy_session_or_none).
-    """
     root = Path(root).resolve()
     drafts_root = root / DRAFTS_DIR
     available = list_batches(root)
@@ -1283,7 +1203,6 @@ def resolve_batch_selector(root: Path, batch_selector: str | None) -> tuple[str,
     if not raw:
         raise IssueWorkflowError("Invalid --batch: value cannot be empty.")
 
-    # Reject absolute paths or traversal attempts.
     normalized = raw.replace("\\", "/").rstrip("/")
     if normalized.startswith(("/", "~")) or re.match(r"^[A-Za-z]:", normalized):
         raise IssueWorkflowError(f"Invalid --batch '{batch_selector}': must be a batch ID inside {DRAFTS_DIR.as_posix()}/.")
@@ -1299,7 +1218,6 @@ def resolve_batch_selector(root: Path, batch_selector: str | None) -> tuple[str,
             f"Invalid --batch '{batch_selector}': escaping or malformed batch path."
         )
 
-    # Check legacy match first if it doesn't exist as a portable directory.
     candidate = drafts_root / normalized
     if candidate.is_symlink():
         raise IssueWorkflowError(f"Invalid --batch '{batch_selector}': symlinks are not allowed.")
@@ -1312,7 +1230,6 @@ def resolve_batch_selector(root: Path, batch_selector: str | None) -> tuple[str,
             raise IssueWorkflowError(f"Invalid --batch '{batch_selector}': path escapes {DRAFTS_DIR.as_posix()}/.")
         return normalized, resolved_candidate, None
 
-    # Check legacy flat session groups.
     legacy_groups = _discover_legacy_groups(drafts_root)
     matches = [
         sid
@@ -1332,7 +1249,6 @@ def validate_batch(
     batch_selector: str | None = None,
     repo_override: str | None = None,
 ) -> BatchPlan:
-    """Validate an entire batch offline before any mutation."""
     root = Path(root).resolve()
     batch_id, batch_dir, legacy_session = resolve_batch_selector(root, batch_selector)
     local_repo = detect_local_repository(root)
@@ -1344,7 +1260,6 @@ def validate_batch(
     in_progress: dict[str, dict[str, Any]] = {}
 
     if legacy_session is not None:
-        # Build an offline preview plan for a legacy 2.3.14 session without touching disk.
         drafts_root = root / DRAFTS_DIR
         group = _discover_legacy_groups(drafts_root)[legacy_session]
         all_entries: list[tuple[int, Path, bool]] = []
@@ -1423,7 +1338,6 @@ def validate_batch(
     if recorded_repo:
         recorded_repo = validate_repo_slug(str(recorded_repo))
 
-    # Repository mismatch protection: refuse before side effects!
     if recorded_repo and explicit_repo and recorded_repo.casefold() != explicit_repo.casefold():
         errors.append(
             f"repository mismatch: batch targets '{recorded_repo}' but --repo is '{explicit_repo}'"
@@ -1433,15 +1347,12 @@ def validate_batch(
             f"repository mismatch: batch targets '{recorded_repo}' but current checkout remote is '{local_repo}'"
         )
     if explicit_repo and local_repo and not recorded_repo and explicit_repo.casefold() != local_repo.casefold():
-        # Explicit --repo on a batch without a recorded repo is allowed (e.g. overriding),
-        # so we use explicit_repo.
         pass
 
     repository = recorded_repo or explicit_repo or local_repo
     if not repository:
         errors.append("target repository is unknown; configure a GitHub remote or pass --repo owner/name")
 
-    # Inspect batch directory entries safely.
     batch_files: set[str] = set()
     file_paths: dict[str, Path] = {}
     resolved_batch = batch_dir.resolve()
@@ -1513,11 +1424,6 @@ def validate_batch(
         errors=errors,
         meta=meta,
     )
-
-
-# ---------------------------------------------------------------------------
-# Body-limit splitting (preserved from 2.3.14)
-# ---------------------------------------------------------------------------
 
 
 def _fence_at(text: str, end: int) -> tuple[str, str] | None:
@@ -1625,13 +1531,7 @@ def render_parts(body: str) -> list[str]:
             raise ValueError("generated continuation metadata exceeds payload target")
 
 
-# ---------------------------------------------------------------------------
-# The `gh` boundary (REST API for native sub-issues, blockers, comments)
-# ---------------------------------------------------------------------------
-
-
 def run_gh(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-    """Run `gh` with optional monotonic deadline and UTF-8 text decoding."""
     deadline = GH_DEADLINE.get()
     if deadline is not None:
         remaining = deadline - time.monotonic()
@@ -1645,7 +1545,6 @@ def run_gh(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
 
 
 def _run_with_body_file(args: list[str], body: str) -> subprocess.CompletedProcess[str]:
-    """Pass Markdown body via UTF-8 LF temp file to avoid Windows cmdline limits."""
     with tempfile.NamedTemporaryFile(
         mode="w", suffix=".md", delete=False, encoding="utf-8", newline="\n"
     ) as tmp:
@@ -1658,7 +1557,6 @@ def _run_with_body_file(args: list[str], body: str) -> subprocess.CompletedProce
 
 
 def ensure_labels(repo: str, labels: list[str]) -> list[str]:
-    """Create missing labels without overwriting existing label color/description."""
     warnings: list[str] = []
     seen: set[str] = set()
     for name in labels:
@@ -1691,11 +1589,6 @@ def gh_create_issue(
     body: str,
     labels: list[str],
 ) -> tuple[bool, str, bool]:
-    """Create one issue via `gh issue create --body-file`.
-
-    Returns (ok, url_or_error, uncertain). `uncertain` is True on timeouts or
-    ambiguous transport failures where GitHub may have created the issue.
-    """
     args = ["gh", "issue", "create", "--repo", repo, "--title", title]
     for label in labels:
         args += ["--label", label]
@@ -1862,11 +1755,6 @@ def gh_add_blocked_by(repo: str, issue_number: int, blocker_database_id: int) ->
     return True, ""
 
 
-# ---------------------------------------------------------------------------
-# Reconciliation, dry run, and resumable publication
-# ---------------------------------------------------------------------------
-
-
 def _issue_label_names(issue: dict[str, Any]) -> list[str]:
     raw = issue.get("labels") or []
     names: list[str] = []
@@ -1883,13 +1771,6 @@ def _reconcile_creating_item(
     filename: str,
     record: dict[str, Any],
 ) -> tuple[str, dict[str, Any] | str]:
-    """Reconcile an interrupted `creating` item without ever guessing from title alone.
-
-    Returns:
-      ("found", issue_dict)   - verified exact match on title + body SHA-256 + labels
-      ("missing", "")         - confirmed no matching/conflicting issue exists; safe to create
-      ("uncertain", message)  - title-only collision, multiple matches, or query error
-    """
     title = str(record.get("title") or "")
     expected_body_sha = str(record.get("body_sha256") or "")
     expected_labels = sorted((record.get("expected_labels") or []), key=str.casefold)
@@ -1924,8 +1805,6 @@ def _reconcile_creating_item(
             "Reconcile duplicates on GitHub before rerunning."
         )
 
-    # Zero exact matches, but at least one issue shares the same title with a different body/labels.
-    # NEVER guess from title alone!
     urls = ", ".join(str(item.get("url") or f"#{item.get('number')}") for item in title_only_collisions)
     return "uncertain", (
         f"{filename} was interrupted during creation; found existing issue(s) sharing title "
@@ -2022,7 +1901,6 @@ def _resolve_ref_target(
     target_repo: str,
     resolved_items: dict[str, dict[str, Any]],
 ) -> tuple[str, int, int | None]:
-    """Return (repo, number, optional_database_id) for a resolved Parent or Blocked by ref."""
     if ref.kind == "draft":
         assert ref.draft_file is not None
         rec = resolved_items.get(ref.draft_file)
@@ -2061,14 +1939,12 @@ def publish_batch(
     repo_override: str | None = None,
     expected_digest: str | None = None,
 ) -> dict[str, Any]:
-    """Validate and preview (`dry=True`) or publish (`dry=False`) a draft batch."""
     root = Path(root).resolve()
 
     if dry:
         plan = validate_batch(root, batch_selector=batch_selector, repo_override=repo_override)
         return _format_dry_run(plan)
 
-    # First resolve selector to know lock key and whether legacy migration is needed.
     batch_id, batch_dir, legacy_session = resolve_batch_selector(root, batch_selector)
     lock_key = f"legacy-{legacy_session}" if legacy_session else batch_id
 
@@ -2079,7 +1955,6 @@ def publish_batch(
                 "Wait for it to finish, then retry."
             )
 
-        # Validate BEFORE migrating or mutating anything!
         pre_plan = validate_batch(root, batch_selector=batch_selector, repo_override=repo_override)
         if expected_digest and pre_plan.batch_digest != expected_digest:
             raise IssueWorkflowError(
@@ -2096,7 +1971,6 @@ def publish_batch(
             )
             return result
 
-        # Migrate legacy flat session into a portable batch now that validation passed.
         if legacy_session is not None:
             migrated = migrate_legacy_session(root, session_id=legacy_session, repo=repo_override)
             batch_id = migrated[0]["id"]
@@ -2135,7 +2009,6 @@ def publish_batch(
         published_records: list[dict[str, Any]] = []
         id_cache: dict[tuple[str, int], int] = {}
 
-        # Pre-seed resolved items from previously published entries in `.batch.json`.
         resolved_items: dict[str, dict[str, Any]] = {}
         resolved_numbers: dict[str, str] = {}
         for name, rec in items_meta.items():
@@ -2145,7 +2018,6 @@ def publish_batch(
                 if isinstance(rec.get("issue_id"), int):
                     id_cache[(repo.casefold(), int(rec["issue_number"]))] = int(rec["issue_id"])
 
-        # Ensure all labels needed by drafts in this batch exist (create missing only).
         needed_labels: list[str] = []
         for name in plan.order:
             needed_labels.extend(plan.drafts[name].labels)
@@ -2155,13 +2027,11 @@ def publish_batch(
             for w in label_warnings:
                 report.append(f"  {w}")
 
-        # Snapshot original draft hashes so concurrent edits mid-publish are detected safely.
         snapshot_hashes = {name: draft.content_sha256 for name, draft in plan.drafts.items()}
 
         for name in plan.order:
             draft = plan.drafts[name]
 
-            # Concurrent-modification protection before mutating this item.
             if not draft.path.is_file():
                 msg = f"{name}: draft file disappeared concurrently during publish; aborting."
                 failures.append(msg)
@@ -2177,7 +2047,6 @@ def publish_batch(
                 report.append(f"  FAIL  {msg}")
                 break
 
-            # Verify all same-batch dependencies have been published.
             missing_deps: list[str] = []
             if draft.parent and draft.parent.kind == "draft":
                 if draft.parent.draft_file not in resolved_numbers:
@@ -2204,7 +2073,6 @@ def publish_batch(
 
             status = item_rec.get("status", "pending")
 
-            # Phase 1: Reconcile interrupted `creating` state if needed.
             if status == "creating":
                 outcome, detail = _reconcile_creating_item(repo, name, item_rec)
                 if outcome == "uncertain":
@@ -2225,10 +2093,8 @@ def publish_batch(
                     report.append(f"  Recovered: {name} -> #{num} ({url})")
                     status = "created"
                 else:
-                    # Confirmed missing on GitHub; safe to create.
                     status = "pending"
 
-            # Phase 2: Create issue if still pending.
             if status == "pending":
                 item_rec.update({
                     "status": "creating",
@@ -2277,13 +2143,11 @@ def publish_batch(
                 _save_batch_meta(batch_dir, meta)
                 status = "created"
 
-            # At this point the issue exists on GitHub (`status == "created"`).
             issue_number = int(item_rec["issue_number"])
             issue_url = str(item_rec["issue_url"])
             resolved_items[name] = item_rec
             resolved_numbers[name] = str(issue_number)
 
-            # Ensure we know this issue's database integer ID for native sub-issue/blocker links.
             if not isinstance(item_rec.get("issue_id"), int):
                 id_ok, db_id_or_err = _ensure_issue_database_id(repo, issue_number, None, id_cache)
                 if id_ok and isinstance(db_id_or_err, int):
@@ -2302,7 +2166,6 @@ def publish_batch(
                     report.append(f"  FAIL  {msg}")
                     continue
 
-            # Phase 3: Continuation comments (idempotent on recovery!).
             comments_ok = True
             if len(parts) > 1 and int(item_rec.get("comments_posted", 0)) < len(parts) - 1:
                 existing_bodies: set[str] = set()
@@ -2346,7 +2209,6 @@ def publish_batch(
             if not comments_ok:
                 continue
 
-            # Phase 4: Native GitHub sub-issue (parent) link + API read verification.
             parent_verified_ref: str | None = None
             if draft.parent is not None:
                 p_repo, p_num, _ = _resolve_ref_target(draft.parent, repo, resolved_items)
@@ -2354,7 +2216,6 @@ def publish_batch(
                     f"{p_repo}#{p_num}" if p_repo.casefold() != repo.casefold() else f"#{p_num}"
                 )
                 if not item_rec.get("parent_linked"):
-                    # Check if already linked (handles timeout-after-link recovery!).
                     gp_ok, current_parent = gh_get_parent(repo, issue_number)
                     if not gp_ok:
                         msg = (
@@ -2394,7 +2255,6 @@ def publish_batch(
                             report.append(f"  FAIL  {msg}")
                             continue
 
-                        # Verify native parent link via API read!
                         ver_ok, verified_parent = gh_get_parent(repo, issue_number)
                         if (
                             not ver_ok
@@ -2414,7 +2274,6 @@ def publish_batch(
                     item_rec["parent_target"] = parent_verified_ref
                     _save_batch_meta(batch_dir, meta)
 
-            # Phase 5: Native GitHub blocking dependencies (`blocked_by`) + API read verification.
             blockers_ok = True
             verified_blockers: list[str] = []
             if draft.blockers:
@@ -2468,7 +2327,6 @@ def publish_batch(
                             blockers_ok = False
                             break
 
-                        # Verify native blocking link via API read!
                         ver_ok, ver_blockers = gh_list_blocked_by(repo, issue_number)
                         ver_numbers = (
                             {
@@ -2498,7 +2356,6 @@ def publish_batch(
             if not blockers_ok:
                 continue
 
-            # Phase 6: All remote operations verified -> mark published & remove draft file.
             item_rec["status"] = "published"
             item_rec["published_at"] = _now_iso()
             _save_batch_meta(batch_dir, meta)
@@ -2519,13 +2376,12 @@ def publish_batch(
             published_records.append(pub_summary)
 
             suffix = f" ({len(parts)} parts)" if len(parts) > 1 else ""
-            report.append(f"  Published: {name} -> #{issue_number} \"{draft.title}\" — {issue_url}{suffix}")
+            report.append(f"  Published: {name} -> #{issue_number} \"{draft.title}\" - {issue_url}{suffix}")
             if parent_verified_ref:
                 report.append(f"             sub-issue of {parent_verified_ref} (verified)")
             if verified_blockers:
                 report.append(f"             blocked by {', '.join(verified_blockers)} (verified)")
 
-        # Cleanup completed batch directory only when zero failures and zero remaining `.md` drafts.
         remaining_drafts = sorted(
             p.name for p in batch_dir.iterdir()
             if p.is_file() and p.name.endswith(".md") and not p.name.startswith(".")
@@ -2562,11 +2418,6 @@ def publish_batch(
             "batch_cleaned": batch_cleaned,
             "report": "\n".join(report),
         }
-
-
-# ---------------------------------------------------------------------------
-# CLI entry point (`start`, `list`, `migrate`, `publish [--dry]`)
-# ---------------------------------------------------------------------------
 
 
 def _format_list(batches: list[dict[str, Any]]) -> str:

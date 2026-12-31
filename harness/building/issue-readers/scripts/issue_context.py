@@ -1,16 +1,4 @@
 #!/usr/bin/env python3
-"""Portable Git checkout and paginated GitHub issue context CLI.
-
-Used explicitly by the `address-this` and `review-this` skills (and by
-`issue-context` callers) without provider hooks, extensions, or global setup.
-
-Subcommands:
-  address [TARGET]   Prepare checkout facts and optional paginated issue graph.
-  review [TARGET]    Pin the review target, list changed files, and optionally
-                     fetch requirement issues.
-  <issue> | --select | --leaves
-                     Direct paginated issue-graph CLI (`issue-context`).
-"""
 from __future__ import annotations
 
 import argparse
@@ -32,7 +20,6 @@ PR_URL = re.compile(
 )
 PINNED_RANGE_RE = re.compile(r"[0-9a-fA-F]{40,64}\.\.[0-9a-fA-F]{40,64}")
 
-# Same-repository references harvested from included bodies.
 BODY_REFERENCE = re.compile(r"(?<![A-Za-z0-9_/&-])#([1-9][0-9]*)\b")
 BODY_LINK_LABEL = re.compile(r"\[(?:\\.|[^\[\]\\]|\[[^\[\]\\]*\])*\]")
 BODY_LINK = re.compile(
@@ -76,14 +63,12 @@ STATUS_NAMES = {
 
 
 class Blocked(Exception):
-    """A prerequisite, lookup, or strict admission check failed."""
+    pass
 
 
 class IssueNotFound(Blocked):
-    """The repository resolved, but the requested issue did not."""
+    pass
 
-
-# --- Shared Git & GitHub plumbing -------------------------------------------
 
 def git(arguments: list[str], cwd: Path, skill: str, requirement: str) -> str:
     try:
@@ -146,7 +131,6 @@ def parent_sha(cwd: Path, rev: str = "HEAD") -> str | None:
 
 
 def worktree_entries(cwd: Path, skill: str, requirement: str) -> list[dict[str, str]]:
-    """Return staged, unstaged, and untracked entries; ignored files are excluded."""
     raw = git(["status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd, skill, requirement)
     if not raw:
         return []
@@ -242,7 +226,6 @@ def checkout_facts(cwd: Path, skill: str, *, require_head: bool) -> dict[str, An
 
 
 def require_clean_worktree(checkout: dict[str, Any], skill: str) -> None:
-    """Staged, unstaged, and untracked changes all block in strict mode; ignored files do not."""
     entries = checkout["worktree_entries"]
     if entries:
         listed = "\n".join(f"{entry['code']} {entry['path']}" for entry in entries[:20])
@@ -275,7 +258,6 @@ def relation_depth(override: int | None = None) -> int:
 
 
 def strict_references(argument: str, default_repository: str) -> list[tuple[str, int]] | None:
-    """References only when the entire argument is numbers and/or GitHub issue URLs."""
     text = argument.strip()
     if not text:
         return None
@@ -322,7 +304,6 @@ def current_repository(cwd: Path, skill: str) -> str:
 
 
 def missing_issue_response(payload: object) -> bool:
-    """Recognize only GitHub's issue-level NOT_FOUND, including gh exit 1."""
     if not isinstance(payload, dict):
         return False
     data = payload.get("data")
@@ -344,7 +325,6 @@ def missing_issue_response(payload: object) -> bool:
 
 
 def graphql(query: str, variables: dict[str, Any], cwd: Path, skill: str = "issue-context") -> dict[str, Any]:
-    """Shared paginated GraphQL transport for explicit context commands."""
     arguments = ["gh", "api", "graphql", "-f", f"query={query}"]
     for name, value in variables.items():
         if value is not None:
@@ -400,7 +380,6 @@ def repo_variables(repository: str, number: int | None = None) -> dict[str, Any]
 
 
 def get_issue(repository: str, number: int, cwd: Path, skill: str = "issue-context") -> dict[str, Any]:
-    """Fetch one GitHub issue with complete paginated connections."""
     values = repo_variables(repository, number)
     fields = f"{IDENTITY} body createdAt author{{login}} parent{{{IDENTITY}}} "
     fields += " ".join(connection_query(field) for field in CONNECTIONS)
@@ -461,7 +440,6 @@ def get_issue(repository: str, number: int, cwd: Path, skill: str = "issue-conte
 
 
 def body_issue_numbers(body: str) -> list[int]:
-    """Harvest unlinked local #N mentions, never numbers from link labels or URLs."""
     def reference_label(label: str) -> str:
         return " ".join(label.split()).casefold()
 
@@ -488,7 +466,6 @@ def _item_repo(item: dict[str, Any], fallback: str) -> str:
 
 
 def relations(issue: dict[str, Any]) -> list[tuple[str, int, str]]:
-    """Parent, sub-issues, blockers, blocking, and unlinked body references."""
     repository = issue["repository"]
     found: list[tuple[str, int, str]] = []
     parent = issue.get("parent")
@@ -520,7 +497,6 @@ def collect_graph(
     open_only: bool = False,
     max_related: int | None = MAX_RELATED_ISSUES,
 ) -> tuple[list[tuple[str, dict[str, Any]]], list[str], list[str]]:
-    """Breadth-first paginated relation traversal with cycle avoidance and explicit caps."""
     documents: list[tuple[str, dict[str, Any]]] = []
     omissions: list[str] = []
     closed_primaries: list[str] = []
@@ -569,15 +545,12 @@ def collect_graph(
             try:
                 found = get_issue(repository, number, cwd, skill)
             except IssueNotFound:
-                # A dangling reference may name a pull request or a deleted issue.
                 continue
             documents.append((kind, found))
             frontier.append((found, level + 1))
 
     return documents, omissions, closed_primaries
 
-
-# --- Issue selection & leaf expansion (issue-context graph mode) ------------
 
 def eligible(issue: dict[str, Any]) -> bool:
     labels = set(issue["labels"])
@@ -614,7 +587,6 @@ def select_issue(repository: str, cwd: Path) -> dict[str, Any] | None:
 
 
 def leaf_issues(issue: dict[str, Any], cwd: Path) -> list[dict[str, Any]]:
-    """Expand the sub-issue tree, then topologically order its open leaves."""
     documents: dict[tuple[str, int], dict[str, Any]] = {}
     descendants: dict[tuple[str, int], list[tuple[str, int]]] = {}
     visiting: set[tuple[str, int]] = set()
@@ -659,8 +631,6 @@ def leaf_issues(issue: dict[str, Any], cwd: Path) -> list[dict[str, Any]]:
         ordered.append(documents[ready])
     return ordered
 
-
-# --- Review target resolution -----------------------------------------------
 
 def _fetch_pr_scope(pr_ref: str, repo: str | None, cwd: Path, skill: str) -> dict[str, Any]:
     arguments = [
@@ -799,8 +769,6 @@ def _diff_file_scope(diff_file: Path, cwd: Path, skill: str) -> dict[str, Any]:
     }
 
 
-# --- Markdown rendering -----------------------------------------------------
-
 def _format_ref(item: dict[str, Any], containing_repo: str) -> str:
     repo = _item_repo(item, containing_repo)
     number = item["number"]
@@ -850,7 +818,7 @@ def render_issue(kind: str, issue: dict[str, Any]) -> str:
             if title:
                 detail += f": {title}"
             if url:
-                detail += f" — {url}"
+                detail += f" - {url}"
             prs.append(detail)
         lines.append("- Mentioning PRs: " + "; ".join(prs))
 
@@ -897,8 +865,6 @@ def render_issues_section(
         sections.append("## Omitted context\n\n" + "\n".join(f"- {note}" for note in notes))
     return "\n\n".join([header, *sections]), notes
 
-
-# --- Address & Review workflows ---------------------------------------------
 
 def prepare_address(
     target: str,
@@ -1270,8 +1236,6 @@ def _default_local_review_scope(
         "diff_command": f"git show --find-renames --format= {head}",
     }
 
-
-# --- CLI parsing ------------------------------------------------------------
 
 def _build_address_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(

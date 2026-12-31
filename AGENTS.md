@@ -99,9 +99,10 @@ the configuration guide.
 - Verify deterministic commands through effects and inference-request counts, and guards through
   denied mutations.
 
-## Public Documentation Rules
+## Code and Documentation Rules
 
-- **No em dashes (`—`, U+2014):** Em dashes are banned in all public documentation (`README.md`, `docs/user/**/*.md`, `apps/aboard/README.md`, `apps/grill/README.md`, and `apps/docs/src/content/site.ts`). Use simpler punctuation instead (commas, periods, colons, or parentheses). `apps/docs` `npm run check` and `tests/unit/test_public_docs.py` enforce this rule.
+- **No em dashes (U+2014):** Keep em dashes out of the repository (source, tests, skills, manifests, and documentation, excluding mirrored upstream references under `docs/*-REFERENCES/` and Next.js-generated rule blocks). Use commas, periods, colons, or parentheses instead, and use `\u2014` escapes when code or tests must match the character at runtime. `apps/docs` `npm run check` and `tests/unit/test_public_docs.py` enforce public documentation (`README.md`, `docs/user/**/*.md`, `apps/aboard/README.md`, `apps/grill/README.md`, and `apps/docs/src/content/site.ts`).
+- **No explanatory comments, section banners, or docstrings:** Let names and structure carry meaning; omit explanatory comments, section-divider banners, and docstrings across source, tests, scripts, SQL, and configuration files. Keep only functional directives that tools or runtimes consume: shebangs (such as `#!/usr/bin/env python3`), linter/type-checker pragmas (`# noqa`, `# type: ignore`, `# pragma`, `eslint-disable`, `@ts-nocheck`), tool-managed markers (`<!-- BEGIN:nextjs-agent-rules -->`), and commented-out option templates in starter `.toml` files.
 - **Canonical provider names:** Tool guides under `docs/user/` must list supported providers using only canonical names (`Claude Code`, `ChatGPT`, `Pi`, `Antigravity`) on their `Platforms:` line so every provider logo resolves cleanly.
 - **External tools:** Third-party tools included in the catalogue for convenience must be clearly marked as external with their creator and upstream source link.
 

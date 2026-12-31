@@ -40,7 +40,6 @@ export async function runGrillSessionDirectoryJourney() {
     await mkdir(join(child, ".harness"), { recursive: true });
     await runFixtureInstaller(workspace, "install", ["grill-me-in-cloud"], { platform: "chatgpt" });
 
-    // Codex target installs into .agents/skills/grill-me-in-cloud/ with ZERO .codex/ hooks.
     const cliScript = join(project, ".agents", "skills", "grill-me-in-cloud", "scripts", "grill.py");
     await access(join(project, ".agents", "skills", "grill-me-in-cloud", "SKILL.md"));
     await access(cliScript);
@@ -105,7 +104,6 @@ export async function runGrillSessionDirectoryJourney() {
         };
 
         if (results.length === 0) {
-          // Run start from child workdir with --project pointing to the session project root.
           return execCall(
             "call_grill_start",
             "start-from-child-with-project",
@@ -155,7 +153,6 @@ export async function runGrillSessionDirectoryJourney() {
     const home = await prepareCodexHome({ root, baseUrl: inference.baseUrl, trustedProjects: [project] });
     const env = isolatedCodexEnvironment(workspace.env, home, inference.authToken, root);
 
-    // Unrelated Codex turn sends ZERO requests to Grill.
     const unrelated = await runCodex(["exec", "--json", "--skip-git-repo-check", "--sandbox", "danger-full-access", "[E2E:unrelated-codex] Hello."], project, env, 60_000);
     assert.equal(unrelated.timedOut, false);
     assert.equal(unrelated.code, 0);

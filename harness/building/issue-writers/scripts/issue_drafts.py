@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Agent-facing CLI for portable Markdown issue draft batches and GitHub publication."""
 
 from __future__ import annotations
 

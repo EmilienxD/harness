@@ -1,5 +1,3 @@
-"""Tests for the explicit release boundary; ordinary catalogue remains backward compatible."""
-
 from __future__ import annotations
 
 import contextlib

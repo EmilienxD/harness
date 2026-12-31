@@ -43,7 +43,6 @@ function parseJsonBlock(rendered: string): Record<string, unknown> {
   throw new OpenAiProtocolError("$.input", "live Pi command did not emit JSON", "pi-live-issues");
 }
 
-/** Real Pi + fake inference + real gh. Mutations stay in the exact private disposable repository. */
 export async function runLivePiIssues(scope: "project" | "user") {
   assert.equal(await gh("api", "user", "--jq", ".login"), "EmilienxD");
   assert.deepEqual(JSON.parse(await gh("repo", "view", REPOSITORY, "--json", "nameWithOwner,isPrivate")), { nameWithOwner: REPOSITORY, isPrivate: true });

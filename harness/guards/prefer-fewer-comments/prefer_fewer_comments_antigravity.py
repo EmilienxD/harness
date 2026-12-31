@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Antigravity PreToolUse/PostToolUse adapter reusing prefer-fewer-comments core.
-
-Captures pre-mutation file snapshots on PreToolUse keyed by (conversationId,
-toolCall.id), pops and compares against disk contents on successful PostToolUse,
-and appends forward-looking budget guidance via `overwriteResult` while
-preserving the original tool output. Never blocks tool execution.
-"""
 
 from __future__ import annotations
 
@@ -153,7 +146,6 @@ def _is_in_cooldown(directory: Path | None, relative_path: str, now: float) -> b
 
 
 def _mark_cooldown(directory: Path | None, relative_path: str, now: float) -> bool:
-    """Record cooldown timestamp and return True if this was the first delivery in the conversation."""
     if directory is None:
         return True
     delivered_marker = directory / "_delivered"
@@ -168,7 +160,6 @@ def _mark_cooldown(directory: Path | None, relative_path: str, now: float) -> bo
 
 
 def _fallback_added(tool_name: str, args: dict[str, Any], after: str) -> set[int]:
-    """Conservative added-line estimate if a PreToolUse snapshot was unavailable."""
     lines = after.splitlines()
     if not lines:
         return set()
@@ -234,7 +225,6 @@ def _handle_post(payload: dict[str, Any], now: float) -> dict[str, Any]:
         return {}
     call_id = str(tool_call.get("id") or "")
     conversation_id = str(payload.get("conversationId") or "")
-    # Always pop any captured snapshot first so failed or denied calls never leave stale state.
     snapshot = _pop_snapshot(conversation_id, call_id)
 
     tool_name = tool_call.get("name")

@@ -49,7 +49,6 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
     await initializeRepository(projectRoot);
     await execFileAsync("git", ["remote", "add", "origin", "https://github.test/fixture/issues.git"], { cwd: projectRoot, windowsHide: true });
 
-    // The fake tracker is writable inside the disposable checkout, not in a personal or external directory.
     const fakeGh = await createFakeGh(join(projectRoot, ".fixture-gh"));
     const fixtureHome = join(root, "home");
     await mkdir(fixtureHome);
@@ -78,7 +77,6 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
     if (await exists(join(projectRoot, skillRoot, "skills/publish-issues"))) throw new Error("Retired publishing skill installed");
     const hooksInstalled = await exists(join(projectRoot, platform === "claude" ? ".claude/hooks" : ".codex/hooks"));
 
-    // Seed an independent concurrent batch that must stay untouched.
     const foreignDir = join(projectRoot, DRAFTS_DIR, "foreign-11223344");
     await mkdir(foreignDir, { recursive: true });
     await writeFile(join(foreignDir, ".batch.json"), JSON.stringify({ version: 1, id: "foreign-11223344", name: "foreign", repository: "fixture/issues", items: {} }), "utf8");
@@ -96,7 +94,6 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
         createdBatchId = id; reportedLocalExclude = localExclude;
       },
       onBeforeLivePublish: () => {
-        // Check fake-gh call count right after dry-run completed.
         const raw = readFileSync(fakeGh.statePath, "utf8");
         dryRunGhCalls = (JSON.parse(raw) as { calls: unknown[] }).calls.length;
       },
@@ -116,12 +113,10 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
     });
     const codexHome = await prepareCodexHome({ root, baseUrl: codex.baseUrl, trustedProjects: [projectRoot] });
     const codexEnv = isolatedCodexEnvironment(commonEnvironment, codexHome, codex.authToken, fakeGh.bin);
-    // Each second turn starts a fresh native CLI of the other provider in the same fixture checkout.
     for (const [provider, drafting] of [[platform, true], [publisher, false]] as const) {
       const task = drafting ? `Draft fixture-plan for review. ${DRAFT_MARKER}`
         : `Publish batch ${createdBatchId} to fixture/issues. ${PUBLISH_MARKER}`;
       if (provider === "claude") {
-        // Native default permissions, limited to this helper, the selected batch and its two draft files.
         const allow = drafting ? [`Bash(${draftCli} start --name fixture-plan --json)`,
           `Bash(${storageCli} * 01-spec.md 02-child.md)`,
           "Edit(./.harness/issue-drafts/fixture-plan-*/01-spec.md)", "Edit(./.harness/issue-drafts/fixture-plan-*/02-child.md)"]
@@ -178,7 +173,6 @@ export async function runIssueWritersJourney(platform: IssuePlatform): Promise<I
       throw new Error("Cross-provider publication, native links, offline preview or isolated batch effects did not match");
     }
     await runFixtureInstaller(installerWorkspace, "uninstall", ["issue-writers"], { platform: publisher });
-    // Clean uninstall leaves no owned skills behind.
     await runFixtureInstaller(installerWorkspace, "uninstall", ["issue-writers"], { platform });
     for (const skill of ["to-spec", "draft-issues", "publish-issues"]) {
       if (await exists(join(projectRoot, skillRoot, "skills", skill))) {
@@ -212,7 +206,6 @@ function claudeFixtureEnv(parent: NodeJS.ProcessEnv, project: string, config: st
   });
 }
 
-/** Read-only handoff: a new Claude session may only list and preview Pi's selected batch. */
 export async function previewInClaude(root: string, workspace: Parameters<typeof runFixtureInstaller>[0], batchId: string) {
   await validateClaudeCli();
   if (!/^pi-plan-[a-f0-9]{8}$/u.test(batchId)) throw new Error("Invalid fixture batch selection");

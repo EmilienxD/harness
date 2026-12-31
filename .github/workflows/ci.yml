@@ -8,8 +8,6 @@ on:
         type: boolean
         default: false
 
-# Keep checks on demand to reserve the private-repository free allowance for releases.
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

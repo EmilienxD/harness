@@ -1,4 +1,3 @@
-"""Invoke the installation-bound runtime; private input stays on stdin or in a named file."""
 
 import json
 import os

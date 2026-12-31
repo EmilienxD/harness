@@ -503,7 +503,7 @@ def supervise(execution_id: str, specification: Path) -> int:
                 execution_id=execution_id,
             )
         return code
-    except Exception as exc:  # noqa: BLE001 - Record any supervisor failure before exiting.
+    except Exception as exc:  # noqa: BLE001
         uncertain = process is not None and process.poll() is None
         state = "uncertain" if uncertain else "failed"
         with connect() as connection:

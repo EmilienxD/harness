@@ -1,4 +1,3 @@
-"""One detached owner per busy period. No daemon, activity replay or disk-output parsing."""
 
 from __future__ import annotations
 
@@ -20,7 +19,6 @@ EOF = object()
 
 
 def stderr_code(pipe, evidence):
-    """Keep only fixed actionable categories, never persist raw native diagnostics."""
     for data in iter(lambda: pipe.readline(4096), b""):
         line = data.lower()
         for reason, markers in (
@@ -93,14 +91,11 @@ def turn(db, channel, seq, config, native, inputs, grant):
     env["HARNESS_WORKER_SCOPE"] = channel
     if grant:
         env["HARNESS_WORKER_NEST"] = grant
-    # Prompts never enter argv; a single native turn covers a fixed ordered prefix.
     body = (
         inputs[0][1]
         if len(inputs) == 1
         else "\n\n".join(f"[Input {pos}]\n{text}" for pos, text in inputs)
     )
-    # Serialize the brief spawn boundary with cancel. No provider is running
-    # during adapter preflight, and a queued stop must not launch one.
     family = None
     try:
         with ch.transaction(db, write=True):
@@ -200,9 +195,6 @@ def main():
     (channel,) = sys.argv[1:]
     nonce = sys.stdin.buffer.readline(64).decode("ascii").strip()
     with ch.database() as db:
-        # A Windows venv launcher can spawn the interpreter in a second process.
-        # Exchange the bootstrap handle for the actual host's birth identity
-        # under the original one-time start reservation, before any provider I/O.
         with ch.transaction(db, write=True):
             birth = workers.birth_identity(os.getpid())
             if (

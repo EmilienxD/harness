@@ -1,7 +1,3 @@
--- Portable provider-independent interviews and immutable durable per-round submissions.
--- Preserves legacy provider:session aliases, confirmed historical deliveries, drafts, scenes,
--- assets, and archive/restore behavior without treating previews, copies or expired deliveries as consent.
-
 alter table public.grill_sessions drop constraint grill_sessions_provider_check;
 alter table public.grill_sessions
   alter column provider drop not null,
@@ -71,7 +67,6 @@ grant select, insert, update, delete on table public.grill_round_submissions to 
 create function public.grill_preserve_submission() returns trigger
 language plpgsql set search_path = public as $$
 begin
-  -- Allow only clearing legacy_delivery_id when a legacy delivery row is deleted during cleanup.
   if new.id is distinct from old.id
     or new.round_id is distinct from old.round_id
     or new.version is distinct from old.version
@@ -115,8 +110,6 @@ alter table public.grill_rounds
   add column latest_submission_version integer not null default 0 check (latest_submission_version >= 0),
   add column latest_submitted_at timestamptz;
 
--- Backfill confirmed historical submissions ONLY from terminal-acknowledged deliveries.
--- Unsent previews, copies, pending, claimed, failed and expired deliveries are never treated as consent.
 with confirmed as (
   select
     d.id as delivery_id,
@@ -178,7 +171,6 @@ left join public.grill_rounds r on r.session_id = s.id and r.status = 'active';
 revoke all on public.grill_session_summaries from public, anon, authenticated;
 grant select on public.grill_session_summaries to service_role;
 
--- Keep legacy publication commit updating display_provider on first creation without breaking aliases.
 create or replace function public.grill_commit_publication(
   target_publication uuid,
   target_title text,
@@ -242,8 +234,6 @@ $$;
 revoke all on function public.grill_commit_publication(uuid, text, jsonb, jsonb) from public, anon, authenticated;
 grant execute on function public.grill_commit_publication(uuid, text, jsonb, jsonb) to service_role;
 
--- Atomic explicit submission for an active round.
--- Lock order: grill_sessions -> grill_rounds (matches grill_commit_portable_publication to prevent deadlocks).
 create function public.grill_submit_round(
   target_round uuid,
   target_idempotency_key text,
@@ -365,8 +355,6 @@ $$;
 revoke all on function public.grill_submit_round(uuid, text, text, jsonb, jsonb, jsonb, text, jsonb) from public, anon, authenticated;
 grant execute on function public.grill_submit_round(uuid, text, text, jsonb, jsonb, jsonb, text, jsonb) to service_role;
 
--- Atomic portable publication commit with predecessor round & submission version enforcement.
--- Lock order: grill_publications -> grill_sessions -> grill_rounds.
 create function public.grill_commit_portable_publication(
   target_publication uuid,
   target_title text,

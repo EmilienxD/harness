@@ -79,7 +79,6 @@ class Target:
 
     def installation(self, store: ReceiptStore, *, create: bool = False) -> dict[str, Any]:
         if self.platform in (Platform.PI, Platform.ANTIGRAVITY) and self.is_user:
-            # User scope uses different payload paths than a project rooted at the same directory.
             return store.installation(self.scope_root, self.platform.value, create, scope="user")
         return store.installation(self.scope_root, self.platform.value, create)
 
@@ -524,8 +523,6 @@ class CatalogueInstaller:
         files = tool.expand(self.target.platform, scope)
         template = tool.root / "runtime.json.in"
         if any(file.source == template for file in files):
-            # Bind before hashing, shared ownership checks and Pi archive creation.
-            # The installer and the persistent executable can have the same name.
             actions = [action for action in tool.actions if action.type == "uv-tool"]
             if len(actions) != 1 or template.read_bytes().strip() != b'{"runtime": "harness"}':
                 raise InstallError(f"{tool.name}: invalid runtime binding")

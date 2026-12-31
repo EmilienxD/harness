@@ -1,10 +1,3 @@
-"""Platform adapters for Claude Code, ChatGPT, Pi, and Antigravity install layouts.
-
-The rest of the installer deals in logical destination roots and native JSON
-fragments.  This module is the only place that knows where a platform stores
-those things or which placeholders it supports.
-"""
-
 from __future__ import annotations
 
 import copy
@@ -208,19 +201,8 @@ class PiAdapter(PlatformAdapter):
 
 
 class AntigravityAdapter(PlatformAdapter):
-    """Native Antigravity layout.
-
-    Project skills share ``.agents/skills`` with Codex; personal skills live
-    under ``~/.gemini/config/skills``. Hook configuration (for hook packages
-    when supported) uses ``.agents/hooks.json`` and ``~/.gemini/config/hooks.json``.
-    """
-
     def placeholders(self, scope_root: Path, is_user: bool) -> dict[str, str]:
         values = super().placeholders(scope_root, is_user)
-        # Antigravity resolves relative hook command paths against the directory
-        # containing hooks.json (.agents/ for project, ~/.gemini/config/ for user).
-        # Keeping this relative avoids Windows cmd.exe dual-quote pitfalls and
-        # keeps project checkouts relocatable.
         values["${HOOKS_DIR}"] = "hooks"
         return values
 

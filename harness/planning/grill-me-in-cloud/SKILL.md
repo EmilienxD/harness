@@ -40,7 +40,7 @@ Resolve `scripts/grill.py` relative to this `SKILL.md` directory and quote the f
 
 3. **Show the link and wait**
    - Immediately after `publish` succeeds, **in the same assistant turn**, output the concise link line (`Round <round-number> with <questions-count> questions available at <url>`) **and** invoke `wait <interview-id> --round <round-id>` as a single shell command (with a short foreground wait if your shell tool supports backgrounding, so the link is visible immediately while waiting). Never stop after printing the link without starting `wait`.
-   - **Waiting and background handoff**: when your shell tool moves the running `wait` command to a background task, it is still running — end your response cleanly without calling more tools so the runtime notifies and wakes you automatically when `wait` finishes. Keep a single `wait` process; never kill it, poll its status, or launch a second `wait` while one is active.
+   - **Waiting and background handoff**: when your shell tool moves the running `wait` command to a background task, it is still running. End your response cleanly without calling more tools so the runtime notifies and wakes you automatically when `wait` finishes. Keep a single `wait` process; never kill it, poll its status, or launch a second `wait` while one is active.
    - Re-run `wait <interview-id> --round <round-id>` only after the previous `wait` process has exited with **timeout** (exit 10) or **download error** (exit 16), or when resuming in a later turn/session.
    - Treat non-zero outcomes strictly as control states, never as answers:
      - `10` timeout: still pending; re-run `wait` or check with the developer.

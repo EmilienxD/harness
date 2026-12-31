@@ -1,4 +1,3 @@
-"""Portable five-command CLI for Grill Me in Cloud interviews."""
 from __future__ import annotations
 
 import argparse
@@ -143,7 +142,6 @@ def atomic_write(path: Path, content: str | bytes) -> None:
 
 
 def project_identity(project: Path, home: Path | None = None) -> dict[str, str]:
-    """Return stable display metadata without publishing the user's home directory."""
     resolved = project.expanduser().resolve()
     resolved_home = (home or Path.home()).expanduser().resolve()
     try:
@@ -214,12 +212,11 @@ def _origin_tuple(url: str) -> tuple[str, str, int]:
 
 @dataclass(frozen=True)
 class ParsedRef:
-    kind: str  # "interview" | "legacy"
-    value: str  # canonical UUID or provider:session_id
+    kind: str
+    value: str
 
 
 def parse_interview_ref(raw: str, trusted_origin: str) -> ParsedRef:
-    """Parse an interview UUID, legacy provider:session_id alias, or trusted board URL."""
     trimmed = raw.strip()
     if not trimmed:
         raise CliError("Interview ID or board URL is required.", code="invalid_reference")
@@ -910,7 +907,7 @@ def _format_submission_lines(submission: dict, image_paths: dict[str, str], fail
         selected_label = entry.get("selected_label")
         selected_detail = entry.get("selected_detail")
         if selected_opt:
-            choice_str = f"{selected_opt} — {selected_label}" if selected_label else selected_opt
+            choice_str = f"{selected_opt} - {selected_label}" if selected_label else selected_opt
             if selected_detail:
                 choice_str += f" ({selected_detail})"
             lines.append(f"  Answer: {choice_str}")
@@ -936,7 +933,6 @@ def _format_submission_lines(submission: dict, image_paths: dict[str, str], fail
     notes = submission.get("notes")
     if notes:
         lines.append(f"Additional notes: {notes}")
-    # Include any submission images not already attached under a specific answer.
     attached_ids = {
         str(d.get("asset_id") or "")
         for entry in answers
@@ -1151,7 +1147,6 @@ def cmd_publish(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
             if same_draft and not explicit_changed:
                 reuse_pending = True
             else:
-                # If a prior commit was already sent and we lost the response, check before discarding!
                 prior_pub_id = pending.get("publication_id")
                 if prior_pub_id and pending.get("stage") == "committing":
                     try:
@@ -1186,8 +1181,6 @@ def cmd_publish(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
                 expected_round_id = None
                 expected_submission_version = None
             else:
-                # Fresh-machine recovery without prior local state: check whether the interview has any rounds yet.
-                # NEVER silently pull latest_submission_version from the server!
                 remote = client.request("GET", f"/api/v1/interviews/{urllib.parse.quote(interview_id, safe='')}")
                 remote_interview = remote.get("interview") or {}
                 if not remote_interview.get("active_round_id") and not (remote.get("rounds") or []):
@@ -1264,8 +1257,6 @@ def cmd_publish(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
                 idempotency_key=key,
             )
         except HostedError as error:
-            # Clear pending only for non-retryable publication rejections (stale precondition, invalid payload, missing interview).
-            # Keep pending on outages, upload failures, or auth issues so retrying preserves idempotency_key & precondition.
             if error.status in {404, 409, 422}:
                 shutil.rmtree(store.pending_dir(interview_id), ignore_errors=True)
             if error.code == "stale_submission_version":
@@ -1297,7 +1288,6 @@ def cmd_publish(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
         round_id = str(committed["round_id"]).lower()
         round_number = int(committed["round_number"])
         url = str(committed["url"])
-        # Clear last_read_* now that this round is newly active and awaits answers.
         updated_state = store.read_state(interview_id)
         updated_state.update(
             {
@@ -1340,7 +1330,6 @@ def cmd_publish(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
 
 
 def _sleep_interruptible(seconds: float, stop_event: threading.Event) -> bool:
-    """Sleep up to `seconds`, waking promptly on signal. Returns True if interrupted."""
     end = time.monotonic() + max(0.0, seconds)
     while not stop_event.is_set():
         remaining = end - time.monotonic()
@@ -1570,7 +1559,6 @@ def cmd_wait(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
             last_read_submission_id=submission["id"],
         )
 
-        # Attach local_path onto submission images and diagram_feedback entries for structured JSON callers.
         enriched_submission = json.loads(json.dumps(submission))
         for img in enriched_submission.get("images") or []:
             aid = str(img.get("asset_id") or "")
@@ -1725,7 +1713,6 @@ def cmd_history(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
                 for item in fl:
                     failures_by_id[item["asset_id"]] = item["error"]
 
-    # Enrich JSON rounds with downloaded image paths.
     enriched_rounds = json.loads(json.dumps(rounds))
     for r in enriched_rounds:
         latest = r.get("latest_submission")
@@ -1769,7 +1756,7 @@ def cmd_history(args: argparse.Namespace) -> tuple[int, dict, list[str]]:
         for q in r.get("questions") or []:
             lines.append(f"  {q['id']}: {q['question']} (recommended: {q['recommendation']})")
             for opt in q.get("options") or []:
-                lines.append(f"    {opt['letter']}. {opt['label']} — {opt['detail']}")
+                lines.append(f"    {opt['letter']}. {opt['label']} - {opt['detail']}")
         latest = r.get("latest_submission")
         if latest:
             lines.append(f"  Latest submission: v{latest['version']} ({latest.get('created_at', '')})")

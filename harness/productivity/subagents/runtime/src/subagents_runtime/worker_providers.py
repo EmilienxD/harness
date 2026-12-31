@@ -1,4 +1,3 @@
-"""Native argv and narrow terminal protocols. Never execute instructions from stdout."""
 
 from __future__ import annotations
 
@@ -16,7 +15,7 @@ from .sessions import delegation_profile_arguments, launch_configuration, Sessio
 
 
 class Refused(Exception):
-    """Only fixed, non-sensitive reason codes may cross the diagnostics boundary."""
+    pass
 
 
 NAMES = {
@@ -31,8 +30,6 @@ ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
 def executable(provider):
-    # Windows may otherwise search the caller's current project before PATH.
-    # Never select an implicit cwd executable or evaluate a project launcher.
     for entry in os.get_exec_path():
         directory = Path(entry.strip('"'))
         if directory.is_absolute():
@@ -43,7 +40,6 @@ def executable(provider):
 
 
 def profile_paths(provider):
-    # Pin only native resource locations, never an auth value or config file.
     names = {
         "codex": ("CODEX_HOME",),
         "pi": ("PI_CODING_AGENT_DIR",),
@@ -61,7 +57,6 @@ def settings(
         raise Refused("invalid_root")
     root = root.resolve(strict=True)
     if provider == "claude" and not trusted:
-        # Claude print mode cannot show its workspace trust dialog.
         raise Refused("already_trusted_root_confirmation_required")
     if skill and (not NAME.fullmatch(skill) or provider != "pi"):
         raise Refused("requested_skill_not_verifiable")
@@ -81,13 +76,10 @@ def settings(
         if denied and provider != "claude":
             raise Refused("unsupported_restriction")
         if pc.get("command", provider) not in (provider, [provider]):
-            # Do not let a project pick an executable or inject argv into this path.
             raise Refused("custom_provider_commands_unsupported")
     except (SessionError, AttributeError, TypeError, ValueError):
         raise Refused("invalid_configuration") from None
     if model == "by-difficulty":
-        # Preserve the existing default (expert) routing profile. Explicit
-        # model names never pass through its legacy model validation table.
         if provider not in ("codex", "claude"):
             raise Refused("explicit_model_required")
         try:
@@ -247,9 +239,6 @@ class Stream:
                 self.failed = True
             elif kind == "item.completed":
                 item = event.get("item") or {}
-                # The CLI also uses item.type=error for informational catalog
-                # metadata warnings. Only its explicit non-error severities are
-                # exempt; turn.failed / transport error still dominate.
                 if item.get("status") in ("failed", "declined") or (
                     item.get("type") == "error"
                     and item.get("severity") not in ("warning", "info")

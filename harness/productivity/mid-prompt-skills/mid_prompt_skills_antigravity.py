@@ -1,4 +1,3 @@
-"""Antigravity CLI PreInvocation adapter. Never rewrite a prompt or request a tool call."""
 from __future__ import annotations
 
 import hashlib
@@ -20,7 +19,6 @@ LIMIT = 256 * 1024
 
 
 def mentions(prompt: str) -> list[str]:
-    """The native loader owns all leading slash commands, including chained ones."""
     leading = re.match(r"^\s*(?:/[^\s]+(?:\s+|$))*", prompt).end()
     seen = {m[1] for m in MENTION.finditer(prompt[:leading])}
     lines = []
@@ -39,7 +37,7 @@ def mentions(prompt: str) -> list[str]:
     seen.update(EXPANDED.findall(plain))
     plain = EXPANDED.sub(" ", plain)
     if re.search(r"<(?:skill(?:\s|>)|skill-name>|command-message>)|^Base directory for this skill:", plain, re.M):
-        return []  # unknown/partial expanded representation: never scan its body
+        return []
     result = []
     for match in MENTION.finditer(plain):
         name = match[1]
@@ -50,7 +48,6 @@ def mentions(prompt: str) -> list[str]:
 
 
 def current_submission(payload: dict, prompt: str) -> int | None:
-    """A fresh human transcript step, not a stale lastUserInput on a wake/resume."""
     value = payload.get("transcriptPath")
     if not isinstance(value, str) or not Path(value).is_absolute():
         return None
@@ -61,7 +58,7 @@ def current_submission(payload: dict, prompt: str) -> int | None:
         end = stream.seek(0, 2)
         stream.seek(max(0, end - LIMIT))
         if end > LIMIT:
-            stream.readline()  # do not parse a partial record
+            stream.readline()
         lines = stream.read(LIMIT).rstrip().splitlines()
     if not lines:
         return None
@@ -73,8 +70,6 @@ def current_submission(payload: dict, prompt: str) -> int | None:
     if source not in ("USER", "USER_EXPLICIT") or not isinstance(content, str):
         return None
     if content != prompt:
-        # agy ACP adds metadata after the explicit request. Match the entire
-        # first request, never a mention in metadata or an earlier turn.
         request, end, _ = content.partition("</USER_REQUEST>")
         if (source != "USER_EXPLICIT" or not end or not request.startswith("<USER_REQUEST>")
                 or request.removeprefix("<USER_REQUEST>").strip() != prompt.strip()):
@@ -84,7 +79,6 @@ def current_submission(payload: dict, prompt: str) -> int | None:
 
 
 def claim(session: str, step: int) -> bool:
-    """Both installed scopes and concurrent retries share one atomic per-session cursor."""
     root = Path(os.environ.get("HARNESS_STATE_DIR") or Path.home() / ".harness") / "mid-prompt-skills"
     root.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(session.encode()).hexdigest()
@@ -97,7 +91,6 @@ def claim(session: str, step: int) -> bool:
 
 
 def roots(payload: dict, excluded: set[str]) -> list[tuple[Path, bool]]:
-    """Only a dispatched *project* hook may load Markdown from that project."""
     home = Path.home().resolve()
     workspaces = payload.get("workspacePaths")
     if not isinstance(workspaces, list) or len(workspaces) > 1:
@@ -117,11 +110,9 @@ def roots(payload: dict, excluded: set[str]) -> list[tuple[Path, bool]]:
             if not isinstance(entry, str) or not entry.strip():
                 return []
             excluded.add(entry.replace("\\", "/").rstrip("/").split("/")[-1].casefold())
-        # Personal entries cannot shadow a project or CLI-specific winner.
-        # Never follow arbitrary manifest paths or guess a personal tie-break.
         custom_entries = bool(manifest.get("entries"))
     locations = [(home / ".gemini/antigravity-cli/skills", True), (home / ".gemini/skills", True)]
-    hook_config = Path.cwd().resolve()  # native hook process cwd: folder containing hooks.json
+    hook_config = Path.cwd().resolve()
     personal_config = home / ".gemini/config"
     if workspaces:
         value = workspaces[0]
@@ -134,9 +125,6 @@ def roots(payload: dict, excluded: set[str]) -> list[tuple[Path, bool]]:
         if project_config.resolve() != project_config:
             return []
         local = hook_config == project_config
-        # A global registration is not permission to load workspace instructions.
-        # If both copies are installed, defer the whole submission to the local hook
-        # so a global partial match cannot win the cursor and drop its project peer.
         if not local and (project_config / "hooks" / Path(__file__).name).exists():
             return []
         if (project_config / "skills.json").exists() or (workspace / ".gemini/config.json").exists():
@@ -150,8 +138,6 @@ def roots(payload: dict, excluded: set[str]) -> list[tuple[Path, bool]]:
 
 
 def skill(name: str, locations: list[tuple[Path, bool]]) -> tuple[Path, str] | None:
-    # Google documents both CLI-only roots ahead of shared roots, but does not
-    # specify a tie-break between those two. Never guess which same-name file won.
     if len(locations) >= 2 and all((root / name).exists() for root, _ in locations[:2]):
         return None
     for root, readable in locations:
@@ -159,8 +145,6 @@ def skill(name: str, locations: list[tuple[Path, bool]]) -> tuple[Path, str] | N
         if not directory.exists():
             continue
         path = directory / "SKILL.md"
-        # Older/versioned, missing, or inaccessible higher-precedence entries must not
-        # silently fall through. Never follow project symlinks out to a private file.
         if (not readable or root.resolve() != root or path.resolve() != path
                 or not path.is_file() or path.stat().st_size > LIMIT):
             return None
@@ -168,8 +152,6 @@ def skill(name: str, locations: list[tuple[Path, bool]]) -> tuple[Path, str] | N
         fields, body = split_frontmatter(text)
         if not fields or not fields.get("description") or fields.get("name", name) != name or not body.strip():
             return None
-        # The shared parser handles common scalar frontmatter, not arbitrary YAML.
-        # Reject quoted/merged/duplicate top-level keys rather than missing an opt-out.
         lines = text.splitlines()
         closing_line = next((i for i in range(1, len(lines)) if lines[i].rstrip() == "---"), 0)
         header = lines[1:closing_line]
@@ -198,11 +180,9 @@ def handle(payload: dict) -> dict:
     locations = roots(payload, excluded)
     steps = []
     for name in names:
-        # Only the two CLI-specific roots override native manifest exclusions.
         eligible = locations[:2] if name.casefold() in excluded else locations
         if resolved := skill(name, eligible):
             path, body = resolved
-            # Keep skill text at user authority; no hook-generated system privilege.
             steps.append({"userMessage": (
                 f'<skill name="{name}" location={quoteattr(str(path))}>\n'
                 f"Base directory for this skill: {path.parent}\n\n{body.strip()}\n</skill>"

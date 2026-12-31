@@ -32,7 +32,7 @@ WAITING_MSG = (
 
 EXPLAIN = (
     "This is intentional, not an error. If you need to start another subagent later, "
-    "do so normally—the same redirection will be applied automatically. "
+    "do so normally; the same redirection will be applied automatically. "
 )
 
 
@@ -52,7 +52,6 @@ def block(reason: str) -> None:
     logger.debug("Delivering via block: %.100s...", reason)
     emit_json_output({"decision": "block", "reason": reason})
     sys.exit(0)
-
 
 
 def run_subagent(agent: str, prompt: str, timeout: float | None = None) -> tuple[bool, str]:
@@ -232,7 +231,6 @@ def pre_tool_use(payload: dict) -> None:
         )
 
 
-
 def cleanup(max_age_s: int = CLEANUP_AFTER_S) -> None:
     d = jobs_root()
     if not d.is_dir():
@@ -319,7 +317,6 @@ def _rerun_deferred(deferred: dict, cfg: dict) -> None:
     )
 
 
-
 def stop(payload: dict) -> None:
     logger.debug("stop-wait hook triggered")
     session_id = payload.get("session_id")
@@ -357,7 +354,6 @@ def _wait(session_id: str | None) -> str | None:
 
     logger.warning("Timed out waiting for %d subagent(s): %s", len(running), running)
     return None
-
 
 
 HANDLERS = {

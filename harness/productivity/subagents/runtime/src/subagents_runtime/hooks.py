@@ -402,7 +402,7 @@ def main() -> int:
         output = handle(payload, provider)
         if output is not None:
             print(json.dumps(output))
-    except Exception as exc:  # noqa: BLE001 - Provider entrypoint converts failures to event-specific decisions.
+    except Exception as exc:  # noqa: BLE001
         reason = f"Subagents hook failed ({type(exc).__name__}): {exc}"
         if provider == "chatgpt":
             event = str(payload.get("hook_event_name") or "UserPromptSubmit") if isinstance(payload, dict) else "UserPromptSubmit"

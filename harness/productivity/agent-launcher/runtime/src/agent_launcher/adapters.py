@@ -301,8 +301,6 @@ class AntigravityAdapter(ProviderAdapter):
     launcher_name = "agh"
     default_command = ("agy",)
     supported_options = frozenset({"settings"})
-    # Subcommands dispatch to their own parsers. In particular, acp does not
-    # accept interactive --model / --effort flags, even on the same binary.
     subcommands = frozenset({
         "acp", "agent", "agents", "agentview", "changelog", "conversations", "help",
         "install", "login", "logout", "mcp", "mic-serve", "models", "plugin", "plugins",
@@ -336,7 +334,6 @@ class AntigravityAdapter(ProviderAdapter):
         return "".join(f"{key} {json.dumps(value, ensure_ascii=False)}\n" for key, value in zip(flags[::2], flags[1::2]))
 
     def _parse_argv(self, argv: Sequence[str]) -> tuple[list[str], str | None]:
-        # A prompt or another option's value can literally be "--model".
         flags = []
         first_operand = None
         tokens = iter(argv)
@@ -356,7 +353,6 @@ class AntigravityAdapter(ProviderAdapter):
         self, command: tuple[str, ...], options: LaunchOptions, arguments: Sequence[str], path: Path | None
     ) -> Iterator[list[str]]:
         flags, operand = self._parse_argv([*command[1:], *arguments])
-        # Also recognize subcommands following an executable shim's fixed arguments.
         _, user_operand = self._parse_argv(arguments)
         if operand in self.subcommands or user_operand in self.subcommands or any(
             arg in {"--help", "-h", "--version"} for arg in flags

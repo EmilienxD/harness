@@ -158,8 +158,6 @@ def prompt_input(cfg: dict, prompt: str) -> str | None:
 _VALUELESS_FLAGS = {"-p", "--print", "--verbose", "--help", "-h", "--version"}
 
 
-
-
 def jobs_dir() -> Path:
     d = jobs_root()
     d.mkdir(parents=True, exist_ok=True)
@@ -232,8 +230,6 @@ def deliver_report(job_ids: list[str]) -> str:
     return "\n\n---\n\n".join(chunks)
 
 
-
-
 def is_deferrable(cfg: dict) -> bool:
     return build_backend(cfg) == "clauder"
 
@@ -254,7 +250,7 @@ def defer_job(agent: str, prompt: str, session_id: str | None) -> str | None:
     except OSError as e:
         logger.error("Could not defer subagent for later: %s", e)
         return None
-    logger.info("Deferred subagent %s (job %s) — clauder not available", agent, job_id)
+    logger.info("Deferred subagent %s (job %s): clauder not available", agent, job_id)
     return job_id
 
 

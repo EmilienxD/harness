@@ -1,5 +1,3 @@
-"""Public worker controls, real OS lifecycles; this synthetic CLI is not native-provider evidence."""
-
 import json
 import os
 from pathlib import Path
@@ -50,7 +48,6 @@ try{
         encoding="utf-8",
     )
     if os.name == "nt":
-        # Windows npm's cmd shape: product resolves directly to Node, not cmd.exe.
         (bin / "codex.cmd").write_text(
             '@echo off\n& "%_prog%" "%dp0%\\fake.js" %*\n', encoding="utf-8"
         )

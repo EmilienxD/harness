@@ -97,7 +97,6 @@ async function handle(request: Request, path: string, method: string): Promise<R
       durable_submissions: 1,
     });
 
-  // Portable interview routes
   if (path === "interviews" && method === "POST") return createInterview(request);
   if (path === "interviews" && method === "GET") return listInterviews(request);
 
@@ -120,7 +119,6 @@ async function handle(request: Request, path: string, method: string): Promise<R
   if (interviewMatch && method === "GET") return readInterview(request, decodeURIComponent(interviewMatch[1] ?? ""));
   if (interviewMatch && method === "DELETE") return deleteInterviewByRef(decodeURIComponent(interviewMatch[1] ?? ""));
 
-  // Round status & durable submissions
   const roundStatusMatch = /^rounds\/([0-9a-f-]+)\/status$/u.exec(path);
   if (roundStatusMatch && method === "GET") return roundStatus(roundStatusMatch[1] ?? "");
 
@@ -432,7 +430,6 @@ async function deleteSessionRecord(session: {
     if (storageError) return problem(500, "delete_failed", "The session's stored assets could not be deleted.");
   }
 
-  // Delete in strict topological order to satisfy all foreign keys between sessions, rounds, and publications.
   if (publicationIds.length) {
     const { error: unlinkError } = await supabaseAdmin
       .from("grill_publications")
@@ -584,7 +581,6 @@ async function submitRound(request: Request, roundId: string): Promise<Response>
     return problem(400, "missing_idempotency_key", "A valid Idempotency-Key header or submission_key is required.");
 
   const expectedRevisions = parsed.data.expected_diagram_revisions ?? {};
-  // Check idempotent replay first so retries of a lost successful response always return the original submission.
   const { data: existing, error: existingError } = await supabaseAdmin
     .from("grill_round_submissions")
     .select("id,round_id,version,prompt,answers,notes,diagram_revisions,images,source,created_at")
@@ -811,7 +807,6 @@ async function preparePortablePublication(request: Request, ref: string): Promis
   return publicationResponse(publication);
 }
 
-/** The CLI decodes HTML entities while discovering assets, so the stored markup may still encode them. */
 function referenceVariants(reference: string): string[] {
   if (!reference.includes("&")) return [reference];
   return [reference, ...["&amp;", "&#38;", "&#x26;"].map((entity) => reference.split("&").join(entity))];
@@ -1128,8 +1123,6 @@ async function promptOperation(request: Request, roundId: string, operation: str
   if (result.missingImages)
     return problem(409, "diagram_export_required", "A changed diagram needs its saved image. Retry review.");
   if (operation === "prompt-preview") {
-    // Freeze reviewed image references before displaying the prompt, including history copies.
-    // Note: this copy snapshot is NEVER evidence of submission.
     if (result.images.length) {
       const { data, error } = await supabaseAdmin.rpc("grill_snapshot_diagrams", {
         target_round: roundId,

@@ -1,4 +1,3 @@
-"""Receipt-scoped, explicit controls; only start and follow may launch processes."""
 
 import json
 import math
@@ -87,8 +86,6 @@ def run(a):
     try:
         code = 0
         if a.action == "start" and os.environ.get("HARNESS_WORKER_SCOPE") is not None:
-            # Authorize a nested destination before reading its configuration or
-            # an input file. Recheck transactionally when recording the launch.
             with ch.database() as db, ch.transaction(db):
                 workers.authorize_nested(
                     db,

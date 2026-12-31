@@ -1,4 +1,3 @@
-"""Explicit inspection and snapshot of the old session ledger; never open a provider."""
 
 from __future__ import annotations
 
@@ -36,8 +35,6 @@ def run(args):
             "No legacy session database at this state root; nothing created."
         )
     try:
-        # storage.connect() also migrates legacy schemas and reconciles inboxes.
-        # This command must do neither, including against a future schema.
         with contextlib.closing(
             sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
         ) as db:
@@ -71,8 +68,6 @@ def run(args):
                 raise ValueError(
                     "Export requires a new file; existing files are never replaced."
                 )
-            # Work alongside the requested file. Publish only a completed database,
-            # without a race that could replace another export. Exclusive private temp.
             fd, tmp = tempfile.mkstemp(
                 prefix=".harness-legacy-", dir=destination.parent
             )

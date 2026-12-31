@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Antigravity PreInvocation/Stop adapter for session-scoped desktop notifications.
-
-Reuses the shared OS notification backends in `desktop_notification.py`.
-`/enable-desktop-notification [--disable]` is intercepted in `PreInvocation`
-with `terminationBehavior: "terminate"` so toggling costs zero model turns.
-`Stop` delivers at most one notification on final top-level settlement
-(`fullyIdle == true`, top-level conversation, excluding custom-hook stops) and
-never blocks turn completion if OS notification delivery fails.
-"""
 
 from __future__ import annotations
 
@@ -106,12 +97,6 @@ def parse_command(payload: dict[str, Any]) -> str | None:
 
 
 def _read_transcript_summary(transcript_path: Any) -> tuple[int | None, str | None, str | None]:
-    """Read only the bounded tail of transcript_full.jsonl without retaining it.
-
-    Returns `(latest_step_index, latest_response_id, latest_response_text)` where
-    `latest_response_text` is only taken from a model response after the latest
-    user input so an aborted or empty turn never recycles an older turn's reply.
-    """
     if not isinstance(transcript_path, str) or not transcript_path.strip():
         return None, None, None
     path = Path(transcript_path)
@@ -122,7 +107,7 @@ def _read_transcript_summary(transcript_path: Any) -> tuple[int | None, str | No
         with path.open("rb") as handle:
             if size > TRANSCRIPT_TAIL_BYTES:
                 handle.seek(size - TRANSCRIPT_TAIL_BYTES)
-                handle.readline()  # discard partial leading line
+                handle.readline()
             chunk = handle.read().decode("utf-8", errors="replace")
     except OSError:
         return None, None, None
@@ -152,7 +137,6 @@ def _read_transcript_summary(transcript_path: Any) -> tuple[int | None, str | No
                 latest_user_step = max(latest_user_step, step)
             else:
                 latest_user_step += 1
-            # Reset response candidate when a newer user input appears.
             latest_response_text = None
             latest_response_id = None
         elif rec_type == "PLANNER_RESPONSE" and record.get("source") == "MODEL":
@@ -211,7 +195,6 @@ def handle(payload: Any) -> dict[str, Any]:
         if not isinstance(conv_id, str) or not conv_id.strip():
             return _terminate("Cannot enable notifications: conversation ID is unavailable.")
         if not _is_top_level(payload):
-            # Ignore child/subagent invocations so subagents cannot toggle parent or child state.
             return {}
         if arg not in {"", "--disable"}:
             return _terminate(f"Usage: {COMMAND} [--disable]")
@@ -241,7 +224,6 @@ def handle(payload: Any) -> dict[str, Any]:
     if termination_reason == "TERMINAL_CUSTOM_HOOK":
         return {}
 
-    # Wait until all background commands, subagents, and asynchronous tasks have settled.
     if payload.get("fullyIdle") is not True:
         return {}
 
@@ -282,7 +264,6 @@ def main() -> int:
         if isinstance(payload, dict) and parse_command(payload) is not None:
             output = _terminate(f"Desktop notification command failed: {exc}")
         else:
-            # A notification failure must never block or continue the turn.
             print(f"Desktop notification failed: {exc}", file=sys.stderr)
             output = {}
     print(json.dumps(output, ensure_ascii=True))

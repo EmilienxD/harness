@@ -144,7 +144,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     expect(round1.round_number).toBe(1);
     expect(round1.url).toContain(`/?interview=${interviewId}`);
 
-    // Lightweight status poll while pending must be tiny and return pending.
     const pendingStatusResp = await request.get(`/api/v1/rounds/${round1.round_id}/status`, { headers: AUTH });
     expect(pendingStatusResp.ok()).toBeTruthy();
     expect((await pendingStatusResp.body()).byteLength).toBeLessThan(512);
@@ -160,7 +159,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     const card = page.locator("article.question:visible");
     await expect(card.getByRole("heading", { name: "Choose durable submission transport" })).toBeVisible();
 
-    // Verify existing media interactions (image, interactive init_js, editable diagram) still work.
     await expect(card.locator('img[alt="Sample artifact"]')).toBeVisible();
     await card.getByRole("button", { name: "Test interactive", exact: true }).click();
     await expect(card.getByRole("button", { name: "Interactive works", exact: true })).toBeVisible();
@@ -173,7 +171,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     await expect.poll(async () => (await scenes()).length).toBe(1);
     const originalScene = (await scenes())[0];
 
-    // Edit diagram, answer Q1 partially (leave Q2 unanswered), add Notes.
     const selectAll = async (editor: Locator) => {
       await editor.locator(".excalidraw").click({ position: { x: 12, y: 180 } });
       await page.keyboard.press("ControlOrMeta+a");
@@ -191,7 +188,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
       .getByRole("textbox", { name: "Additional notes", exact: true })
       .fill("Partial answers only; Q2 stays open.");
 
-    // Preview with changed diagram, copy, close, reload: independent client MUST still see pending!
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
     const review = page.getByRole("dialog", { name: "Prompt review" });
     await expect(review).toBeVisible();
@@ -210,7 +206,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     expect(stillPending.state).toBe("pending");
     expect(stillPending.submission_version).toBe(0);
 
-    // Explicit submission with ZERO agent presence.
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
     await expect(review).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`review-before-submit-${testInfo.project.name}.png`) });
@@ -223,12 +218,10 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
     await expect(card.getByText("Submitted v1", { exact: true })).toBeVisible();
 
-    // Durable confirmation survives full page reload.
     await page.reload();
     await expect(card.getByText("Submitted v1", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`board-submitted-${testInfo.project.name}.png`) });
 
-    // Independent client reads status and repeated reads return exact v1 + pinned diagram PNG.
     const submittedStatus = await (
       await request.get(`/api/v1/rounds/${round1.round_id}/status`, { headers: AUTH })
     ).json();
@@ -257,7 +250,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     const v1PngBytes = await v1PngResp.body();
     expect(createHash("sha256").update(v1PngBytes).digest("hex")).toBe(v1Image.sha256);
 
-    // Edit Q1 AND edit the diagram WITHOUT resubmitting: v1 must stay untouched!
     await card.getByRole("radio").nth(1).check();
     await card
       .getByRole("textbox", { name: "Add context or write your own answer" })
@@ -281,7 +273,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     expect(v1StillExact.submission.prompt).toBe(read1.submission.prompt);
     expect(await (await request.get(v1Image.url, { headers: AUTH })).body()).toEqual(v1PngBytes);
 
-    // Confirmed resubmission creates v2 while preserving v1 and its pinned PNG immutably.
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Resubmit answers", exact: true }).click();
@@ -297,7 +288,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     expect(v2.submission.version).toBe(2);
     expect(v2.submission.answers[0].selected_option).toBe("B");
     expect(v2.submission.images[0].asset_id).not.toBe(v1Image.asset_id);
-    // v1 still returns the exact earlier prompt and pinned PNG bytes.
     const v1AfterV2 = await (
       await request.get(`/api/v1/rounds/${round1.round_id}/submissions/1`, { headers: AUTH })
     ).json();
@@ -305,7 +295,6 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     expect(v1AfterV2.submission.images[0].asset_id).toBe(v1Image.asset_id);
     expect(await (await request.get(v1Image.url, { headers: AUTH })).body()).toEqual(v1PngBytes);
 
-    // Advance to Round 2 and verify Round 1 is strictly read-only.
     const round2 = await publishPortableRound(request, interviewId, {
       expected_round_id: round1.round_id,
       expected_submission_version: 2,
@@ -381,13 +370,11 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
     await expect(cardA.getByRole("heading", { name: "Pick a branch" })).toBeVisible();
     await expect(cardB.getByRole("heading", { name: "Pick a branch" })).toBeVisible();
 
-    // Tab A selects A and opens Review prompt.
     await cardA.getByRole("radio").first().check();
     await cardA.getByRole("button", { name: "Review prompt", exact: true }).click();
     const reviewA = page.getByRole("dialog", { name: "Prompt review" });
     await expect(reviewA.locator("pre")).toContainText("Q1: A.");
 
-    // Tab B changes Q1 to B and saves to the real database.
     await cardB.getByRole("radio").nth(1).check();
     await expect
       .poll(async () => {
@@ -396,19 +383,16 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
       })
       .toBe("B");
 
-    // Tab A submits its stale review -> rejected with stale_prompt, shows Refresh review, disables Submit!
     await reviewA.getByRole("button", { name: "Submit answers", exact: true }).click();
     await expect(reviewA.getByRole("alert")).toContainText("changed since you opened review");
     const refreshBtn = reviewA.getByRole("button", { name: "Refresh review", exact: true });
     await expect(refreshBtn).toBeVisible();
     await expect(reviewA.getByRole("button", { name: "Submit answers", exact: true })).toBeDisabled();
 
-    // Refresh review brings in Tab B's change and re-enables Submit.
     await refreshBtn.click();
     await expect(reviewA.locator("pre")).toContainText("Q1: B.");
     await expect(reviewA.getByRole("button", { name: "Submit answers", exact: true })).toBeEnabled();
 
-    // Lost successful response: let the first POST succeed on the REAL server, then return 503 to the browser!
     let droppedOnce = false;
     await page.route(`**/api/v1/rounds/${round1.round_id}/submissions`, async (route) => {
       if (route.request().method() === "POST" && !droppedOnce) {
@@ -426,11 +410,9 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
 
     await reviewA.getByRole("button", { name: "Submit answers", exact: true }).click();
     await expect(reviewA.getByRole("alert")).toContainText("Simulated lost response.");
-    // Transient failure is clearly distinct from stale review (no Refresh review button, Submit stays enabled).
     await expect(reviewA.getByRole("button", { name: "Refresh review", exact: true })).toHaveCount(0);
     await expect(reviewA.getByRole("button", { name: "Submit answers", exact: true })).toBeEnabled();
 
-    // Retrying reuses the SAME Idempotency-Key -> returns v1 (created: false), NO extra version!
     await reviewA.getByRole("button", { name: "Submit answers", exact: true }).click();
     await expect(reviewA.getByRole("status")).toContainText("Saved on board (v1)");
     const subsAfterRetry = await (
@@ -439,7 +421,6 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
     expect(subsAfterRetry.submissions).toHaveLength(1);
     expect(subsAfterRetry.latest_submission_version).toBe(1);
 
-    // Rapid double-click on confirmed resubmission creates only ONE v2.
     await reviewA.getByRole("button", { name: "Resubmit answers", exact: true }).click();
     const confirmBtn = page.getByRole("alertdialog").getByRole("button", { name: "Submit revision", exact: true });
     await confirmBtn.dblclick();
@@ -486,7 +467,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
       payload: roundPayload("Round 1"),
     });
 
-    // Submit v1 on Round 1.
     expect(
       (
         await request.put(`/api/v1/rounds/${round1.round_id}/answers/Q1`, {
@@ -506,7 +486,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     const sub1 = (await sub1Resp.json()).submission;
     expect(sub1.version).toBe(1);
 
-    // Agent prepares Round 2 bound to (R1, v1).
     const stalePrep = await preparePortableRound(request, interviewId, {
       expected_round_id: round1.round_id,
       expected_submission_version: 1,
@@ -516,7 +495,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     expect(stalePrep.response.ok()).toBeTruthy();
     const stalePubId = (await stalePrep.response.json()).publication.id as string;
 
-    // Developer edits Q1 and submits v2 BEFORE agent commits!
     expect(
       (
         await request.put(`/api/v1/rounds/${round1.round_id}/answers/Q1`, {
@@ -535,7 +513,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     expect(sub2Resp.status()).toBe(201);
     expect((await sub2Resp.json()).submission.version).toBe(2);
 
-    // Stale prepared commit MUST be rejected atomically!
     const rejectedCommit = await commitPublication(request, stalePubId, stalePrep.idempotencyKey);
     expect(rejectedCommit.status()).toBe(409);
     const rejectedBody = await rejectedCommit.json();
@@ -543,7 +520,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     expect(rejectedBody.error.details.latest_submission_version).toBe(2);
     expect(rejectedBody.error.details.active_round_id).toBe(round1.round_id);
 
-    // Agent reads v2 and publishes Round 2 bound to (R1, v2) -> succeeds!
     const round2 = await publishPortableRound(request, interviewId, {
       expected_round_id: round1.round_id,
       expected_submission_version: 2,
@@ -552,7 +528,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     });
     expect(round2.round_number).toBe(2);
 
-    // Submit v1 on Round 2.
     expect(
       (
         await request.put(`/api/v1/rounds/${round2.round_id}/answers/Q1`, {
@@ -573,7 +548,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
       ).status(),
     ).toBe(201);
 
-    // Competing publishers prepare two different Round 3 publications against (R2, v1).
     const prepA = await preparePortableRound(request, interviewId, {
       expected_round_id: round2.round_id,
       expected_submission_version: 1,
@@ -591,7 +565,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     const pubA = (await prepA.response.json()).publication.id as string;
     const pubB = (await prepB.response.json()).publication.id as string;
 
-    // Commit concurrently against real Postgres!
     const [resA, resB] = await Promise.all([
       commitPublication(request, pubA, prepA.idempotencyKey),
       commitPublication(request, pubB, prepB.idempotencyKey),
@@ -607,7 +580,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     expect(winner.body.round_number).toBe(3);
     expect(loser.body.error.code).toBe("stale_predecessor");
 
-    // Retrying the winner returns the exact same Round 3 result; retrying the loser still fails!
     const winnerRetry = await commitPublication(request, winner.pubId, winner.key);
     expect(winnerRetry.status()).toBe(200);
     expect((await winnerRetry.json()).round_id).toBe(winner.body.round_id);
@@ -616,7 +588,6 @@ test("database transaction concurrency: corrected feedback rejects stale prepare
     expect(loserRetry.status()).toBe(409);
     expect((await loserRetry.json()).error.code).toBe("stale_predecessor");
 
-    // Verify Round 2 status now reports superseded pointing to Round 3.
     const r2Status = await (await request.get(`/api/v1/rounds/${round2.round_id}/status`, { headers: AUTH })).json();
     expect(r2Status.state).toBe("superseded");
     expect(r2Status.active_round_id).toBe(winner.body.round_id);
@@ -639,7 +610,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
   const ids: string[] = [];
   const anonymous = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
   try {
-    // Unknown provider and missing provider must never gate access.
     const unknown = await createInterview(request, {
       title: "Unknown provider interview",
       provider: "custom-future-cli",
@@ -686,7 +656,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
       },
     });
 
-    // Submit answer on unknown-provider interview and verify history recovery.
     expect(
       (
         await request.put(`/api/v1/rounds/${uRound.round_id}/answers/Q1`, {
@@ -707,7 +676,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
       ).status(),
     ).toBe(201);
 
-    // Unauthorized reads and writes fail with 401.
     for (const check of [
       () => anonymous.get("/api/v1/interviews"),
       () => anonymous.post("/api/v1/interviews", { data: { title: "Denied" } }),
@@ -725,7 +693,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
       expect((await check()).status()).toBe(401);
     }
 
-    // Discovery lists both isolated interviews in the same project with accurate states.
     const listed = await (
       await request.get(`/api/v1/interviews?project=${encodeURIComponent(project)}`, { headers: AUTH })
     ).json();
@@ -737,7 +704,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
     expect(foundMissing.state).toBe("awaiting_answers");
     expect(foundMissing.provider).toBeNull();
 
-    // History recovers questions, options, chosen label/detail, and notes without local state.
     const history = await (
       await request.get(`/api/v1/interviews/${unknown.interview.id}/history`, { headers: AUTH })
     ).json();
@@ -747,7 +713,6 @@ test("unknown and missing providers, project isolation, discovery, history recov
     expect(history.rounds[0].latest_submission.answers[0].selected_detail).toBe("Isolated local workspace");
     expect(history.rounds[0].latest_submission.answers[0].note).toBe("Keep per interview");
 
-    // Finish & restore lifecycle works and is visible on round status.
     expect(
       (await request.post(`/api/v1/interviews/${missing.interview.id}/finish`, { headers: AUTH, data: {} })).ok(),
     ).toBeTruthy();
@@ -765,13 +730,11 @@ test("unknown and missing providers, project isolation, discovery, history recov
     expect(restoredStatus.state).toBe("pending");
     expect(restoredStatus.finished).toBe(false);
 
-    // Browser renders generic fallback icon cleanly for both unknown and missing providers.
     await authenticateBrowser(page, request);
     await page.goto(`/?interview=${encodeURIComponent(missing.interview.id)}`);
     await expect(page.getByRole("heading", { name: "Independent interview in same project" })).toBeVisible();
     await expect(page.locator('img[src="/provider-generic.svg"]').first()).toBeVisible();
 
-    // Retired relay, delivery, presence, and legacy publication endpoints are gone (404).
     for (const retired of [
       () => request.post("/api/v1/aboard/sync", { headers: AUTH, data: {} }),
       () => request.post("/api/v1/pi/sync", { headers: AUTH, data: {} }),

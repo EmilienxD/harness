@@ -1,4 +1,3 @@
-"""Verify native resource discovery and selection in the very Pi process receiving the turn."""
 
 from .worker_providers import Refused, Stream
 

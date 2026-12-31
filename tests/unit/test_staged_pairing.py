@@ -1,4 +1,3 @@
-"""Staged skill operations through two real installations, not a second channel implementation."""
 import json
 import os
 from pathlib import Path
@@ -52,7 +51,6 @@ def test_nested_routes_recovery_and_mismatches(runtime, tmp_path):
     child = call(1, connect, "connect", data=parent["invitation"])
     call(1, connect, "connect", data=parent["invitation"], status=3)
     assert [m["body"] for m in child["messages"]] == ["brief B", "update before claim"]
-    # A has two children. B has both A as parent and C as its own child.
     second = call(0, tool, "invite", data="different A -> C")
     call(2, connect, "connect", data=second["invitation"])
     nested = call(1, tool, "invite", data="different B -> C")
@@ -63,8 +61,6 @@ def test_nested_routes_recovery_and_mismatches(runtime, tmp_path):
     call(1, reply, "send", nested["channel"], child["receipt"], data="wrong destination", status=1)
     call(1, reply, "send", child["channel"], Path(child["receipt"]).name, data="guessed filename", status=1)
     call(0, reply, "send", child["channel"], child["channel"], data="public id only", status=1)
-    # Even a plausible receipt filename + public channel ID is not authority:
-    # the runtime must validate the contained participant before returning history.
     forged = Path(child["receipt"]).with_name("channel-child-" + "0" * 32 + ".json")
     forged.write_text(json.dumps({"channel": child["channel"], "participant": "not-a-credential"}))
     call(1, connect, "recover", forged, status=3)
@@ -75,8 +71,6 @@ def test_nested_routes_recovery_and_mismatches(runtime, tmp_path):
     assert [m["body"] for m in call(0, tool, "read", *pair(second))["messages"]] == ["different A -> C"]
     assert [m["body"] for m in call(1, tool, "read", *pair(nested))["messages"]] == [
         "different B -> C", "private to leaf", "private to B"]
-    # Cancelling transport waiting (including forced termination) and manual out-of-band
-    # communication do not acknowledge the peer or mutate history.
     with subprocess.Popen([sys.executable, "skills/subagents-toolkit/scripts/partner.py", "wait",
                            *pair(parent), "--after", "3", "--timeout", "0.5"],
                           cwd=parties[0], env=env, stdout=subprocess.PIPE) as waiter:

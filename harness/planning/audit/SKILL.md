@@ -14,7 +14,7 @@ Keep repository files untouched: never edit tracked source, tests, docs, config,
 
 ## Interpret natural instructions
 
-Treat everything accompanying the invocation as optional natural-language guidance—no flags or fixed syntax:
+Treat everything accompanying the invocation as optional natural-language guidance (no flags or fixed syntax):
 
 - **Scope**: Limit the audit strictly to named files, directories, packages, or areas; respect explicit exclusions. Default to the current codebase.
 - **Focus**: Apply any named lenses below, combine them, or follow an arbitrary developer-described concern directly instead of forcing a preset. Default to `general`.
@@ -42,7 +42,7 @@ Before deep inspection, capture the repository baseline:
 - ISO date (`YYYY-MM-DD`) and repository name/root.
 - Branch name or detached `HEAD` state, exact `HEAD` commit SHA (or note if uncommitted / outside Git), and pre-audit working-tree state (`git status --short`: clean or summary of pre-existing modified/staged/untracked files).
 
-Survey the requested scope cheaply with lightweight file listings and searches—defer deep file reads until auditing or delegation—to identify languages, entry points, major subsystems, tests, config, and excluded noise (dependency caches, build outputs, generated artifacts, vendored code—excluded unless relevant to the focus).
+Survey the requested scope cheaply with lightweight file listings and searches (defer deep file reads until auditing or delegation) to identify languages, entry points, major subsystems, tests, config, and excluded noise (dependency caches, build outputs, generated artifacts, and vendored code, excluded unless relevant to the focus).
 
 Done when: baseline metadata is recorded, scope and exclusions are clear, and major areas are mapped.
 
@@ -50,7 +50,7 @@ Done when: baseline metadata is recorded, scope and exclusions are clear, and ma
 
 Honor explicit developer delegation preferences first, disclosing any environment or structural limitation.
 
-Otherwise, decide between auditing solo and dispatching a small number of substantial explorer assignments based on codebase complexity, genuinely independent areas, context pressure, and available delegation tools—not a fixed file-count threshold. Keep cohesive areas together rather than slicing work thinly to reach an arbitrary count.
+Otherwise, decide between auditing solo and dispatching a small number of substantial explorer assignments based on codebase complexity, genuinely independent areas, context pressure, and available delegation tools, not a fixed file-count threshold. Keep cohesive areas together rather than slicing work thinly to reach an arbitrary count.
 
 ## 3. Delegate, wait, and account for every assignment
 
@@ -58,7 +58,7 @@ When delegating:
 
 1. **Dispatch distinct responsibilities**: Launch explorers in parallel when supported. Give each explorer an exclusive primary area (directory, package, subsystem, layer, or explicit file set) so the requested scope is covered once; give shared root config and cross-cutting integration surfaces their own assignment rather than duplicating them across explorers.
 2. **Allow cross-boundary dependency following**: Instruct explorers to read and follow relevant dependencies across partition boundaries **inside the requested scope** whenever needed to verify contracts, callers, or data flow, while anchoring primary reporting to their own area and flagging cross-boundary issues for synthesis.
-3. **Brief each explorer**: Include its primary responsibility, overall audit scope and exclusions, methodological focus and developer instructions, cross-boundary reading permission, and the required finding details (exact location, concrete evidence, practical impact, severity, confidence, repair difficulty, recommendation, how to confirm and validate, plus uncertainties/coverage gaps—or an explicit "no material findings" result).
+3. **Brief each explorer**: Include its primary responsibility, overall audit scope and exclusions, methodological focus and developer instructions, cross-boundary reading permission, and the required finding details (exact location, concrete evidence, practical impact, severity, confidence, repair difficulty, recommendation, how to confirm and validate, plus uncertainties/coverage gaps, or an explicit "no material findings" result).
 4. **Wait without concurrent auditing**: Once explorers are dispatched, wait until every explorer settles. Do not audit files, run preparation tools, or synthesize partial reports while explorers are running. Collect results using your environment's actual subagent/delegation mechanism (awaiting returned tool results, completion notifications, or durable inbox replies) rather than assuming a single turn-ending convention.
 5. **Account for failed or incomplete explorers**: Verify every dispatched assignment produced a usable result. After settlement, if any explorer failed, timed out, returned empty/unusable output, or left part of its area uncovered, either inspect that uncovered area directly (or re-dispatch cleanly) or explicitly disclose the exact uncovered scope under Coverage and Limitations. Never drop an assignment silently.
 
@@ -93,7 +93,7 @@ No findings is a valid outcome: when no material issues exist in scope, say so p
 Make every report completely self-contained so a fresh reader with no chat transcript can act on any single finding:
 
 ```markdown
-# Codebase Audit — <Short Scope/Focus Title>
+# Codebase Audit - <Short Scope/Focus Title>
 
 - **Date:** YYYY-MM-DD
 - **Repository:** <repo name> (`<repo root>`)
@@ -107,7 +107,7 @@ Make every report completely self-contained so a fresh reader with no chat trans
 - **Coverage:** <areas inspected; any failed/incomplete explorer assignments recovered or left uncovered>
 - **Limitations:** <uninspected areas, runtime/external checks not performed, residual uncertainty>
 
-> **Report validity:** Checkboxes below are local tracking conveniences, never proof of remediation. The live codebase always outranks this report—re-verify against current code before acting.
+> **Report validity:** Checkboxes below are local tracking conveniences, never proof of remediation. The live codebase always outranks this report; re-verify against current code before acting.
 
 ## Executive summary
 
@@ -115,9 +115,7 @@ Make every report completely self-contained so a fresh reader with no chat trans
 
 ## Findings
 
-<!-- When there are no material findings, omit the finding block below and state plainly that no material findings were identified in scope. -->
-
-### AUD-001 — <Concise finding title>
+### AUD-001 - <Concise finding title>
 
 - [ ] `AUD-001` · **Severity:** Critical | High | Medium | Low | Informational · **Confidence:** High | Medium | Low · **Repair difficulty:** Low | Medium | High
 - **Location:** [`path/to/file.ext:line`](../../path/to/file.ext#Lline)
@@ -132,10 +130,11 @@ Make every report completely self-contained so a fresh reader with no chat trans
 
 ## Recommended order
 
-1. `AUD-001` — <Priority rationale based on severity, dependencies, and repair difficulty>
+1. `AUD-001` - <Priority rationale based on severity, dependencies, and repair difficulty>
 ```
 
 Formatting rules:
+- When there are no material findings, omit the finding block under `## Findings` and state plainly that no material findings were identified in scope.
 - Use stable report-local IDs (`AUD-001`, `AUD-002`, …) in priority order and a Markdown checkbox (`- [ ]`) on each finding.
 - In saved reports under `.harness/audits/<file>.md`, link each location with the repo-relative path as label and `../../<repo-relative-path>#L<line>` (or `#L<start>-L<end>`) as target so links resolve directly from `.harness/audits/`. In unsaved chat reports, link directly to the repo-relative path or workspace link format.
 - `Repair difficulty` always means estimated effort to fix safely.

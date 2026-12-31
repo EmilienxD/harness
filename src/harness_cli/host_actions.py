@@ -337,8 +337,6 @@ def is_current(action: HostAction) -> bool:
                 _verify_wheel(action)
                 if direct.get("url") != Path(source).resolve().as_uri():
                     return False
-                # uv does not record an archive hash for local wheels. Verify the
-                # actual pure-Python payload rather than treating a path as a version.
                 site = Path(distribution.locate_file("")).resolve()
                 with zipfile.ZipFile(source) as wheel:
                     for member in wheel.infolist():

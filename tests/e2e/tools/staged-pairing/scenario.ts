@@ -17,15 +17,13 @@ function endpoint(value: unknown, depth = 0): Endpoint {
       try {
         const data = JSON.parse(line);
         if (typeof data?.channel === "string" && !("participant" in data)) return data;
-        // Codex code-mode shells may serialize a result envelope around the
-        // actual output. Walk only that output, not inputs or metadata.
         if (depth < 3 && typeof data?.output === "string") {
           const exit = data.exit_code ?? data.exitCode;
           if (exit !== undefined && exit !== 0 && exit !== "0") continue;
           if (data.session_id != null || data.sessionId != null) continue;
           return endpoint(data.output, depth + 1);
         }
-      } catch { /* provider stderr may share this stream */ }
+      } catch {}
     }
   }
   throw new Error("Runtime tool output has no successful channel result");
@@ -86,8 +84,6 @@ export function codexRoute(turns: Map<string, Turn>, project: string, request: O
     try { json = endpoint(results[0]!.output); }
     catch {
       const out = fields(results[0]!.output).join(" ").toLowerCase();
-      // Report known failure classes only; never print the tool output, which
-      // can contain private receipt paths and invitation material.
       const reason = out.includes("rejected") || out.includes("denied") || out.includes("permissionerror") ? "rejected"
         : /process (?:still )?running|session_id[\s"\\]*:[\s"\\]*\d/u.test(out) ? "helper did not settle within the shell yield"
         : out.includes("staged persistent runtime is unavailable") ? "installed runtime unavailable"
@@ -108,7 +104,6 @@ export function piRoute(turns: Map<string, Turn>, shell: string, request: OpenAi
   const pos = request.input.map(m => m.role === "user" && !!marker(m.content)).lastIndexOf(true);
   const name = marker(request.input[pos]?.content), turn = name && turns.get(name);
   if (!name || !turn || request.model !== "pi-e2e") throw new OpenAiProtocolError("$.input", "unknown pairing turn");
-  // Only live context, no provider transcripts. On a new session there is no preceding answer.
   const prior = request.input.slice(0, pos).reverse().find(m => m.role === "assistant" && Array.isArray(m.content));
   const previous = prior && (prior.content as {text?: string}[]).map(b => b.text ?? "").join("");
   const step = turn.step?.(previous), id = "call_pair_" + name;

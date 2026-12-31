@@ -219,7 +219,7 @@ class TerminalUI:
         return max(1, min(size.columns - 2, 96)), max(6, size.lines)
 
     def _write(self, lines: Sequence[str]) -> None:
-        body = "\n".join(lines).replace("—", ":")
+        body = "\n".join(lines).replace("\u2014", ":")
         if self.live:
             body = "\x1b[H" + "\x1b[K\n".join(body.split("\n")) + "\x1b[K\x1b[J"
         self.output.write(body + "\n")
@@ -227,7 +227,7 @@ class TerminalUI:
 
     def _write_prompt(self, lines: Sequence[str], previous_height: int = 0) -> int:
 
-        rendered_body = "\n".join(lines).replace("—", ":")
+        rendered_body = "\n".join(lines).replace("\u2014", ":")
         body = rendered_body
         if self.live and previous_height:
             body = f"\x1b[{previous_height}A\x1b[J" + body
@@ -304,7 +304,7 @@ class TerminalUI:
         ]
         for line in lines:
             codes = self._TONES.get(getattr(line, "tone", ""), ())
-            for wrapped in textwrap.wrap(line.replace("—", ":"), max(1, width - 4)) or [""]:
+            for wrapped in textwrap.wrap(line.replace("\u2014", ":"), max(1, width - 4)) or [""]:
                 rendered.append(self._paint("│", self.DIM) + "  " + self._paint(wrapped, *codes))
         rendered.append(self._paint("│", self.DIM))
         self._write_prompt(rendered)
@@ -356,7 +356,7 @@ class TerminalUI:
                 return None
 
     def outro(self, message: str) -> None:
-        self._write_prompt([self._paint("└", self.GREEN) + "  " + message.replace("—", ":")])
+        self._write_prompt([self._paint("└", self.GREEN) + "  " + message.replace("\u2014", ":")])
 
     def cancelled(self, message: str = "Installation cancelled.") -> None:
         self._write_prompt([self._paint("■", self.RED) + "  " + self._paint(message, self.RED)])

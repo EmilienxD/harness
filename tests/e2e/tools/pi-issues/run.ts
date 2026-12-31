@@ -64,7 +64,6 @@ export async function runPiIssueReaders(scope: "project" | "user", mode: "json" 
     scenarioCatalogHash: createHash("sha256").update("pi-issue-readers:v2").digest("hex"),
     transition: (request) => {
       const userText = request.input.filter((item) => item.role === "user").map((item) => text(item.content)).join("\n");
-      // Verify no stale pre-inference hook or Pi extension injected context into user prompts.
       if (/^# (Address|Review) context$/m.test(userText) || userText.includes("GitHub issue source material")) {
         throw new Error("Pi issue-readers received unexpected pre-inference injected context");
       }
@@ -179,7 +178,6 @@ export async function runPiIssueReaders(scope: "project" | "user", mode: "json" 
     }
     assert.equal(commands.some((entry) => entry.name === "address-this" || entry.name === "review-this"), false);
 
-    // 1. Address workflow prepares context explicitly and implements target.txt.
     const addressPrompt = `/skill:address-this 42 ${addressMarker}`;
     const run = mode === "json" ? await fixture.runJson({ prompt: addressPrompt }) : await rpc.prompt(addressPrompt);
     assert.equal(run.status, "success");
@@ -187,13 +185,11 @@ export async function runPiIssueReaders(scope: "project" | "user", mode: "json" 
     assert.equal(await readFile(join(project, "target.txt"), "utf8"), "after\n");
     assert.equal(fixture.assertions().inferenceRequests, 3);
 
-    // 2. Review workflow pins dirty working-tree target and loads issue #42 via its own bundled script.
     const review = await fixture.runJson({ prompt: `/skill:review-this https://github.com/fixture/issues/issues/42 ${reviewMarker}` });
     assert.equal(review.status, "success");
     assert.equal(review.toolExecutions.some((tool) => tool.isError), false);
     assert.equal(fixture.assertions().inferenceRequests, 5);
 
-    // 3. Interactive dirty address succeeds and reports dirty state; strict automated check rejects dirty checkout.
     const dirtyRun = await fixture.rpc().prompt(`/skill:address-this 42 ${dirtyMarker}`);
     assert.equal(dirtyRun.status, "success");
     assert.equal(dirtyRun.toolExecutions.some((tool) => tool.isError), false);
@@ -207,14 +203,12 @@ export async function runPiIssueReaders(scope: "project" | "user", mode: "json" 
     const state = JSON.parse(await readFile(gh.statePath, "utf8")) as { calls: string[][] };
     assert.equal(state.calls.filter((call) => call[0] === "api").length, 3);
 
-    // 4. GitHub failure exits non-zero rather than masquerading as empty context.
     await writeFile(join(gh.bin, "fake-gh.cjs"), "process.exitCode = 1;\n");
     await assert.rejects(
       execFileAsync(python, [reviewScript, "review", "42"], { cwd: project, env: fixture.workspace.env, windowsHide: true }),
       (error: { code?: number }) => error.code === 2,
     );
 
-    // 5. Clean uninstall removes both standalone skills and leaves settings untouched.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-readers"], { scope });
     await assert.rejects(access(addressSkill));
     await assert.rejects(access(reviewSkill));
@@ -337,7 +331,6 @@ export async function runPiIssueWriters(scope: "project" | "user",
         if (userText.includes(reviewMarker)) {
           if (lastTurn.includes(reviewMarker)) return done("options", "Publish or preview this batch?");
           if (lastTurn.endsWith("Yes.")) return done("clarify", "Which would you like: publication on GitHub or an offline preview?");
-          // Choose a reviewed digest from this conversation's tool history, never from fixture memory.
           const revised = userText.includes(secondPreview);
           const dryId = revised ? "call_pi_iw_revised" : "call_pi_iw_dry";
           const dryOut = result(dryId);
@@ -425,7 +418,6 @@ export async function runPiIssueWriters(scope: "project" | "user",
     }
     assert.equal(commands.some((entry) => ["publish-issues", "skill:publish-issues"].includes(entry.name)), false);
 
-    // 1. Default conversational /skill:to-spec creates zero drafts.
     const checkoutStatus = () => execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: project, env: fixture.workspace.env, windowsHide: true });
     const beforeSpec = (await checkoutStatus()).stdout;
     const specRun = await fixture.runJson({ prompt: `/skill:to-spec fixture ${specMarker}` });
@@ -434,7 +426,6 @@ export async function runPiIssueWriters(scope: "project" | "user",
     assert.equal((await checkoutStatus()).stdout, beforeSpec);
     assert.equal(existsSync(join(project, ".harness", "issue-drafts")), false);
 
-    // 2. /skill:draft-issues starts a portable batch and writes spec + child.
     const gitignoreBefore = await readFile(join(project, ".gitignore"), "utf8");
     const draftRun = await rpc.prompt(`/skill:draft-issues fixture plan ${draftMarker}`);
     assert.equal(draftRun.status, "success");
@@ -442,13 +433,11 @@ export async function runPiIssueWriters(scope: "project" | "user",
     assert.equal(await readFile(join(project, ".gitignore"), "utf8"), gitignoreBefore);
     assert.ok((await readFile(join(project, ".git", "info", "exclude"), "utf8")).includes(".harness/issue-drafts/"));
 
-    // Seed a concurrent batch beside it to verify isolation.
     const foreignDir = join(project, ".harness", "issue-drafts", "foreign-aabbccdd");
     await mkdir(foreignDir, { recursive: true });
     await writeFile(join(foreignDir, ".batch.json"), JSON.stringify({ version: 1, id: "foreign-aabbccdd", name: "foreign", repository: "fixture/issues", items: {} }));
     await writeFile(join(foreignDir, "01-foreign.md"), "# Foreign\n\n> [AI]-afk\n\nKeep untouched.\n");
 
-    // A fresh Pi session continues without new drafts; all GitHub effects go to the fixture.
     const calls = () => (JSON.parse(readFileSync(gh.statePath, "utf8")) as { calls: unknown[] }).calls.length;
     const batchDir = join(project, createdBatchRelPath);
     const draftFile = join(batchDir, "01-spec.md");
@@ -474,7 +463,6 @@ export async function runPiIssueWriters(scope: "project" | "user",
       assert.equal(preview.toolExecutions.length, 1);
       assert.equal(calls(), 0);
       assert.equal(await readFile(draftFile, "utf8"), original);
-      // A real developer edit between turns invalidates the first approval.
       await writeFile(draftFile, original + "\nEdited after preview.\n");
       const stale = await review.prompt(approval);
       assert.equal(stale.status, "success");
@@ -508,7 +496,6 @@ export async function runPiIssueWriters(scope: "project" | "user",
     assert.equal(existsSync(join(foreignDir, "01-foreign.md")), true);
 
     if (scope === "project") {
-      // An independently initialized checkout with existing local rules that do not ignore the planned Markdown.
       const nested = join(project, "refusal-checkout");
       const drafts = join(nested, ".harness", "issue-drafts");
       const dir = join(drafts, blockedId);
@@ -520,12 +507,11 @@ export async function runPiIssueWriters(scope: "project" | "user",
       const refused = await fixture.runJson({ prompt: `/skill:draft-issues Save an issue in batch ${blockedId} in refusal-checkout. ${refusalMarker}` });
       assert.equal(refused.status, "success");
       assert.deepEqual(refused.toolExecutions.map(tool => tool.name), [shell]);
-      assert.deepEqual(await readdir(dir), [".batch.json"]); // no private Markdown written
+      assert.deepEqual(await readdir(dir), [".batch.json"]);
       assert.equal(await readFile(join(drafts, ".gitignore"), "utf8"), "personal-rule.log\n");
       assert.equal(calls(), callsBefore);
     }
 
-    // 4. Uninstall issue-writers cleanly while preserving standalone issue-readers.
     await runFixtureInstaller(fixture.workspace, "uninstall", ["issue-writers"], { scope });
     await assert.rejects(access(toSpecSkill));
     await assert.rejects(access(draftSkill));

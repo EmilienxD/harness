@@ -221,7 +221,7 @@ def handle(request: object) -> dict[str, Any]:
         if operation is None:
             raise BridgeError(f"unknown Pi bridge operation {request.get('operation')!r}")
         return {"version": PROTOCOL, "ok": True, **operation(request)}
-    except Exception as exc:  # noqa: BLE001 - The extension needs a protocol answer for every failure.
+    except Exception as exc:  # noqa: BLE001
         return {"version": PROTOCOL, "ok": False, "error": runtime_message(str(exc)) or type(exc).__name__}
 
 

@@ -179,7 +179,7 @@ def save(payload: dict) -> str:
     title = f"Report {session_id}"
     generated = session_title(str(payload.get("transcript_path") or ""), session_id)
     if generated:
-        title += f" — {generated}"
+        title += f" - {generated}"
     ok, result = gh_create_issue(title[:256], body)
     if not ok:
         return f"Copy failed: {result}. Retry copy-message-as-issue."

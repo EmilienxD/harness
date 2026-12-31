@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Antigravity PreToolUse adapter reusing the shared command-guard policy core.
-
-Antigravity user/workspace hooks fail open on non-zero exit codes, missing
-binaries, timeouts, or invalid JSON responses. Every evaluable internal or
-policy error therefore exits 0 with an explicit native deny response.
-"""
 
 from __future__ import annotations
 
@@ -30,14 +24,12 @@ def _resolve_root(payload: dict[str, Any]) -> Path:
             if isinstance(entry, str) and entry.strip():
                 return Path(entry).resolve()
     current = Path.cwd().resolve()
-    # Antigravity runs project hooks with cwd set to the .agents/ directory.
     if current.name == ".agents":
         return current.parent
     return current
 
 
 def evaluate(payload: Any) -> dict[str, str]:
-    """Translate an Antigravity PreToolUse payload into a native hook response."""
     if not isinstance(payload, dict):
         return _deny("Command guard could not check this action (ValueError): hook input must be a JSON object")
 
@@ -61,8 +53,6 @@ def evaluate(payload: Any) -> dict[str, str]:
     reason = core.denial_reason(command, root)
     if reason:
         return _deny(reason)
-    # Empty JSON object passes evaluation through to normal permission checks
-    # without auto-approving the command.
     return {}
 
 

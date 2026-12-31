@@ -323,7 +323,6 @@ def guard_tool(payload: dict[str, Any]) -> int:
     return 0
 
 
-
 def _block_prompt(message: str) -> int:
     if PROVIDER == CHATGPT:
         print(json.dumps({"decision": "block", "reason": message}))
@@ -449,7 +448,6 @@ def draft_command(root: Path, verb: str, argument: str) -> tuple[str, dict[str, 
     return "\n".join(lines), ({"approved" if verb == "approve" else "rejected": done} if done else {})
 
 
-
 def _notice_path(root: Path, session_id: str) -> Path:
     configured = os.environ.get("HARNESS_STATE_DIR")
     state = Path(configured).expanduser() if configured else Path.home() / ".harness"
@@ -513,7 +511,7 @@ def handle_prompt(payload: dict[str, Any]) -> int:
         try:
             notices = _notice_path(root, str(payload.get("session_id") or "unknown"))
             notice = _flush_notice(notices)
-        except Exception:  # noqa: BLE001 - a damaged notice never blocks a prompt
+        except Exception:  # noqa: BLE001
             notice = None
         try:
             pending = _pending_notice(root)

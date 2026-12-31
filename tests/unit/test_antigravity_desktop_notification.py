@@ -1,5 +1,3 @@
-"""Antigravity session-scoped desktop notification hook & installer tests."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -94,11 +92,9 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
         {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "response_id": "r1", "content": "All done."},
     ])
 
-    # Disabled by default -> no notification
     assert ag_hook.handle(_stop(conversation_id="conv-main", transcript_path=tr)) == {}
     assert sent == []
 
-    # Enable for conv-main -> terminates with zero model turns and injects model-visible systemMessage
     enable_out = ag_hook.handle(_pre_invocation("/enable-desktop-notification", conversation_id="conv-main"))
     assert enable_out["terminationBehavior"] == "terminate"
     assert len(enable_out["injectSteps"]) == 2
@@ -107,19 +103,15 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
     assert "already intercepted and handled" in sys_msg
     assert "SKILL.md" in sys_msg
 
-    # Stop right after custom-hook termination -> no notification
     assert ag_hook.handle(_stop(conversation_id="conv-main", termination_reason="TERMINAL_CUSTOM_HOOK")) == {}
     assert sent == []
 
-    # Unrelated conversation -> no notification
     assert ag_hook.handle(_stop(conversation_id="conv-other", transcript_path=tr)) == {}
     assert sent == []
 
-    # Forked conversation (new conversationId) -> no notification
     assert ag_hook.handle(_stop(conversation_id="conv-fork-of-main", transcript_path=tr)) == {}
     assert sent == []
 
-    # Child subagent of conv-main -> no notification
     assert ag_hook.handle(_stop(
         conversation_id="conv-child-1",
         root_conversation_id="conv-main",
@@ -127,22 +119,18 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
     )) == {}
     assert sent == []
 
-    # Child cannot toggle notifications either
     assert ag_hook.handle(_pre_invocation(
         "/enable-desktop-notification --disable",
         conversation_id="conv-child-1",
         root_conversation_id="conv-main",
     )) == {}
 
-    # Final top-level settlement on conv-main -> delivers exactly once with preview
     assert ag_hook.handle(_stop(conversation_id="conv-main", transcript_path=tr)) == {}
     assert sent == [("Antigravity: demo-repo", "All done.")]
 
-    # Duplicate Stop for exact same settled response_id -> suppressed
     assert ag_hook.handle(_stop(conversation_id="conv-main", transcript_path=tr)) == {}
     assert len(sent) == 1
 
-    # Resume same conversationId on a new turn -> still enabled and notifies once
     tr2 = _write_transcript(tmp_path / "tr2.jsonl", [
         {"step_index": 0, "type": "USER_INPUT", "content": "hi"},
         {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "response_id": "r1", "content": "All done."},
@@ -153,7 +141,6 @@ def test_disabled_by_default_and_isolated_across_unrelated_child_and_forked_conv
     assert sent[-1] == ("Antigravity: demo-repo", "Second reply.")
     assert len(sent) == 2
 
-    # Disable for conv-main -> stops future notifications and suppresses later SKILL.md read
     dis_out = ag_hook.handle(_pre_invocation("/enable-desktop-notification --disable", conversation_id="conv-main"))
     assert dis_out["terminationBehavior"] == "terminate"
     assert len(dis_out["injectSteps"]) == 2
@@ -180,11 +167,9 @@ def test_pending_background_task_and_continuation_wait_for_final_fully_idle_sett
         {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "response_id": "r-bg", "content": "Waiting for task."},
     ])
 
-    # Waiting Grill-like command / non-daemon background task -> fullyIdle=False -> NO notification
     assert ag_hook.handle(_stop(conversation_id="conv-bg", fully_idle=False, transcript_path=tr)) == {}
     assert sent == []
 
-    # Continuation completes and becomes fullyIdle=True -> notifies once
     tr_final = _write_transcript(tmp_path / "bg_final.jsonl", [
         {"step_index": 0, "type": "USER_INPUT", "content": "run grill"},
         {"step_index": 2, "source": "MODEL", "type": "PLANNER_RESPONSE", "response_id": "r-final", "content": "Background job completed cleanly."},
@@ -208,19 +193,15 @@ def test_errors_cancellations_limits_and_missing_transcript_are_distinguishable(
 
     ag_hook.handle(_pre_invocation("/enable-desktop-notification", conversation_id="conv-err"))
 
-    # Error termination
     ag_hook.handle(_stop(conversation_id="conv-err", termination_reason="ERROR", error="rate limit exceeded"))
     assert sent[-1] == ("Antigravity: demo-repo", "Turn failed: rate limit exceeded")
 
-    # User cancellation
     ag_hook.handle(_stop(conversation_id="conv-err", termination_reason="USER_CANCELED"))
     assert sent[-1] == ("Antigravity: demo-repo", "Turn canceled.")
 
-    # Max invocations limit
     ag_hook.handle(_stop(conversation_id="conv-err", termination_reason="MAX_INVOCATIONS"))
     assert sent[-1] == ("Antigravity: demo-repo", "Turn stopped (MAX_INVOCATIONS).")
 
-    # Honest fallback when transcript missing and cwd missing
     ag_hook.handle(_stop(conversation_id="conv-err", cwd="", transcript_path=tmp_path / "missing.jsonl"))
     assert sent[-1] == ("Antigravity: conv-err", "Turn completed.")
 
@@ -228,24 +209,20 @@ def test_errors_cancellations_limits_and_missing_transcript_are_distinguishable(
 def test_nonblocking_notifier_failure_and_usage_errors(ag_hook, monkeypatch, capsys):
     monkeypatch.setattr(ag_hook, "backend_available", lambda: True)
 
-    # Invalid argument rejected with zero model turns
     bad = ag_hook.handle(_pre_invocation("/enable-desktop-notification --bogus"))
     assert bad["terminationBehavior"] == "terminate"
     assert len(bad["injectSteps"]) == 2
     assert "Usage:" in bad["injectSteps"][0]["errorMessage"]["userMessage"]
     assert "already intercepted and handled" in bad["injectSteps"][1]["systemMessage"]["systemMessage"]
 
-    # Normal prompt passes through untouched (and invocationNum > 0 passes through)
     assert ag_hook.handle(_pre_invocation("Explain /enable-desktop-notification")) == {}
     assert ag_hook.handle(_pre_invocation("/enable-desktop-notification", invocation_num=1)) == {}
 
-    # Missing backend refused cleanly
     monkeypatch.setattr(ag_hook, "backend_available", lambda: False)
     no_be = ag_hook.handle(_pre_invocation("/enable-desktop-notification"))
     assert no_be["terminationBehavior"] == "terminate"
     assert "no desktop notification backend" in no_be["injectSteps"][0]["errorMessage"]["userMessage"]
 
-    # Notifier delivery error on Stop never blocks or returns continue
     monkeypatch.setattr(ag_hook, "backend_available", lambda: True)
     ag_hook.handle(_pre_invocation("/enable-desktop-notification", conversation_id="conv-fail"))
 
@@ -262,7 +239,6 @@ def test_nonblocking_notifier_failure_and_usage_errors(ag_hook, monkeypatch, cap
 
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_scoped_install_upgrade_and_removal_beside_both_guards(scope, antigravity_env, capsys):
-    # Install all three Antigravity hook packages together
     assert main([
         "install",
         "command-guard",
@@ -285,7 +261,6 @@ def test_scoped_install_upgrade_and_removal_beside_both_guards(scope, antigravit
     assert (antigravity_env.skills_root(scope) / "enable-desktop-notification/SKILL.md").is_file()
     assert not (antigravity_env.skills_root(scope) / "enable-desktop-notification/agents/openai.yaml").exists()
 
-    # Subprocess smoke of installed hook from hooks.json directory
     hooks_parent = hooks_json.parent
     proc = subprocess.run(
         [sys.executable, "hooks/enable_desktop_notification_antigravity.py"],
@@ -297,14 +272,12 @@ def test_scoped_install_upgrade_and_removal_beside_both_guards(scope, antigravit
     )
     assert json.loads(proc.stdout)["terminationBehavior"] == "terminate"
 
-    # Remove enable-desktop-notification while keeping both guards intact
     assert main(["uninstall", "enable-desktop-notification", *antigravity_env.cli_args(scope)]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     after = json.loads(hooks_json.read_text(encoding="utf-8"))
     assert set(after.keys()) == {"harness-command-guard", "harness-prefer-fewer-comments"}
     assert not (antigravity_env.skills_root(scope) / "enable-desktop-notification").exists()
 
-    # Remove remaining guards cleanly
     assert main(["uninstall", "command-guard", "prefer-fewer-comments", *antigravity_env.cli_args(scope)]) == 0
     assert json.loads(capsys.readouterr().out)["ok"] is True
     assert json.loads(hooks_json.read_text(encoding="utf-8")) == {}

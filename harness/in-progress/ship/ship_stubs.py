@@ -1,4 +1,3 @@
-"""Check Python test identities and bodies against a first criteria commit."""
 from __future__ import annotations
 
 import argparse

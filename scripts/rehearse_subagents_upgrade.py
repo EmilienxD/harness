@@ -1,9 +1,3 @@
-"""Rehearse release -> local wheel -> rollback -> retry in a fresh disposable installation.
-
-No developer settings, model endpoints, provider authentication, prompts or native children.
-Requires git, uv, npm, Pi, Codex and network access to the ordinary public dependencies/release pin.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -22,7 +16,7 @@ from pathlib import Path
 from subagents_candidate import PROVIDERS, SKILLS, VERSION, build
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = "b005042577d08941c116b52d06910bd964439087"  # last installer before the channel work
+BASE = "b005042577d08941c116b52d06910bd964439087"
 PIN = "383e3c05e5ac182b001fd6d670f6cadb7e6e93d5"
 WIN = os.name == "nt"
 BIN = "Scripts" if WIN else "bin"
@@ -86,7 +80,6 @@ def seed(state, project):
 
 
 def codex_discovery(env, project, expected):
-    """Native metadata discovery only; no thread, turn, credential, trust prompt or model."""
     codex = Path(env["HOME"]) / "codex-fixture"
     codex.mkdir(exist_ok=True)
     env = {
@@ -215,7 +208,6 @@ def rehearsal(root, *, pinned=False):
             timeout=180,
         )
         if (r.returncode == 0) != ok:
-            # This runner uses synthetic installer data only. Do not log partner output.
             if "partner.py" in str(cmd):
                 raise AssertionError("installed channel helper failed")
             raise RuntimeError(
@@ -351,8 +343,6 @@ def rehearsal(root, *, pinned=False):
         "old public runtime pin, pending + ready ledger, native IDs, inbox and distinct defaults: verified",
         flush=True,
     )
-    # A conflict in the second target is a controlled interruption; even the
-    # already reconciled first target must revert, including its uv product.
     collision = project / ".agents/skills/connect-agent/SKILL.md"
     collision.parent.mkdir(parents=True)
     collision.write_bytes(b"unmanaged fixture")
@@ -367,7 +357,7 @@ def rehearsal(root, *, pinned=False):
     unchanged()
     collision.rename(
         root / "preserved-unmanaged.md"
-    )  # simulated developer decision, never --overwrite
+    )
     install("upgrade", PROVIDERS[:3])
     install("install", ["antigravity"])
     assert VERSION in run(native, "--version") and not old_pi_toolkit.exists()
@@ -420,10 +410,8 @@ def rehearsal(root, *, pinned=False):
         "failed upgrade + retry, mixed project receipts, read-only export: verified",
         flush=True,
     )
-    # Complete rollback, not a conversion: the original installer selects the
-    # actual old pin. Remove preview-only provider first so shared files are free.
     install("uninstall", ["antigravity"])
-    check(pr, codex=True)  # Codex still owns both skill and its metadata.
+    check(pr, codex=True)
     install("uninstall", PROVIDERS[:3])
     assert not native.exists() and transport.is_file()
     install("install", PROVIDERS[:3], old_version=True)
@@ -445,8 +433,6 @@ def rehearsal(root, *, pinned=False):
         check(p, codex=codex, pi=pi)
     assert install("upgrade", PROVIDERS, scope="user")["summary"]["changes"] == 0
 
-    # Exercise the actual installed project and user helpers without an editor,
-    # MCP, provider authentication, terminal spawn or transcript ingestion.
     def partner(path, *args, data=None):
         return json.loads(
             run(sys.executable, path / "scripts/partner.py", *args, data=data)
@@ -506,7 +492,6 @@ def rehearsal(root, *, pinned=False):
     assert not (pi_modules / "harness-pi-subagents/package.json").exists()
     assert (pi_modules / "harness-pi-prefer-fewer-comments/package.json").is_file()
     unchanged()
-    # A plain checkout must deliver the same skills with its local runtime.
     source_project = root / "plain-source-override"
     source_project.mkdir()
     for op in ("install", "uninstall"):

@@ -118,7 +118,6 @@ export async function runPiGrill(options: {
     const users = request.input.filter((item) => item.role === "user").map((item) => contentText(item.content));
     const lastUser = users.at(-1) ?? "";
 
-    // Unrelated turn must not invoke Grill or generate any board traffic.
     if (lastUser.includes("[E2E:unrelated-turn]")) {
       return {
         scenario: "pi-grill-portable",
@@ -174,7 +173,6 @@ export async function runPiGrill(options: {
       },
     });
 
-    // Step 0: start portable interview
     if (step === 0) {
       return callShell("call_grill_start", "start-interview", cliCmd(`start --title "Harness Pi portable E2E" --provider pi --json`));
     }
@@ -203,7 +201,6 @@ export async function runPiGrill(options: {
     if (step === 4) {
       const pub1 = JSON.parse(contentText(outputs[3]!.output).trim());
       round1Id = pub1.round_id;
-      // Submit v1 asynchronously just as a human developer would from a browser (no presence or Aboard!).
       if (!submittedV1) {
         submittedV1 = true;
         setTimeout(() => {
@@ -221,7 +218,6 @@ export async function runPiGrill(options: {
         const downloaded = await readFile(wait1.submission.images[0].local_path);
         assert.equal(createHash("sha256").update(downloaded).digest("hex"), diagramSha);
       }
-      // Now simulate the developer submitting a corrected v2 BEFORE the agent publishes Round 2!
       if (!submittedV2) {
         submittedV2 = true;
         await submitBoardAnswer(round1Id, "A", "Corrected v2 choice", false);
@@ -232,7 +228,6 @@ export async function runPiGrill(options: {
       return callWrite("call_grill_round2", "write-round2-json", round1File, JSON.stringify(round2Payload));
     }
     if (step === 6) {
-      // Publishing against stale v1 MUST fail with stale_submission_version (exit 15); then refresh via wait --after-version 1.
       const cmd =
         process.platform === "win32"
           ? `${cliCmd(`publish ${quoteArg(createdInterviewId)} --after-round ${quoteArg(round1Id)} --after-version 1 --json`)} > $null 2>&1; if ($LASTEXITCODE -ne 15) { throw "Expected exit 15, got $LASTEXITCODE" }; ${cliCmd(`wait ${quoteArg(createdInterviewId)} --round ${quoteArg(round1Id)} --after-version 1 --timeout 10 --json`)}`
@@ -244,7 +239,6 @@ export async function runPiGrill(options: {
       const wait2 = JSON.parse(rawOut.slice(rawOut.indexOf("{"), rawOut.lastIndexOf("}") + 1));
       assert.equal(wait2.state, "submitted");
       assert.equal(wait2.submission.version, 2);
-      // Now publish Round 2 against v2!
       return callShell("call_grill_pub2", "publish-round2", cliCmd(`publish ${quoteArg(createdInterviewId)} --after-round ${quoteArg(round1Id)} --after-version 2 --json`));
     }
     if (step === 8) {
@@ -289,11 +283,9 @@ export async function runPiGrill(options: {
     installedCli = join(platformRoot, "skills", "grill-me-in-cloud", "scripts", "grill.py");
     await access(installedSkill);
     await access(installedCli);
-    // Portable package installs zero Pi extensions and zero pi-transport dependency!
     await assert.rejects(access(join(platformRoot, "npm", "node_modules", "harness-pi-grill-me-in-cloud")));
     await assert.rejects(access(join(platformRoot, "npm", "node_modules", "harness-pi-pi-transport")));
 
-    // Verify native /skill:grill-me-in-cloud discovery and zero Grill traffic on an unrelated turn.
     const beforeUnrelated = board?.requestCount ?? 0;
     if (options.mode === "json") {
       const unrelated = await fixture.runJson({ sessionId, prompt: "[E2E:unrelated-turn] Say hello." });
