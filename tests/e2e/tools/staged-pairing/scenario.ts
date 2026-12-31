@@ -11,12 +11,20 @@ function fields(value: unknown): string[] {
   return typeof value === "string" ? [value] : Array.isArray(value) ? value.flatMap(fields) :
     value && typeof value === "object" ? Object.values(value).flatMap(fields) : [];
 }
-function endpoint(value: unknown): Endpoint {
+function endpoint(value: unknown, depth = 0): Endpoint {
   for (const text of fields(value)) {
     for (const line of text.split(/\r?\n/)) {
       try {
         const data = JSON.parse(line);
         if (typeof data?.channel === "string" && !("participant" in data)) return data;
+        // Codex code-mode shells may serialize a result envelope around the
+        // actual output. Walk only that output, not inputs or metadata.
+        if (depth < 3 && typeof data?.output === "string") {
+          const exit = data.exit_code ?? data.exitCode;
+          if (exit !== undefined && exit !== 0 && exit !== "0") continue;
+          if (data.session_id != null || data.sessionId != null) continue;
+          return endpoint(data.output, depth + 1);
+        }
       } catch { /* provider stderr may share this stream */ }
     }
   }
@@ -61,9 +69,9 @@ export function codexRoute(turns: Map<string, Turn>, project: string, request: O
   if (calls.length !== results.length || calls.length > (step ? 1 : 0)) throw new OpenAiProtocolError("$.input", "unexpected Codex pairing tools");
   const id = "call_pair_" + name;
   if (step) {
-    const input = JSON.stringify({cmd:step.command, workdir:project, login:false, yield_time_ms:10_000, max_output_tokens:2000});
+    const input = JSON.stringify({cmd:step.command, workdir:project, login:false, yield_time_ms:15_000, max_output_tokens:4000});
     const tool = request.codeMode ? "exec" : "exec_command";
-    const source = `const r = await tools.exec_command(${input}); text(r.output);`;
+    const source = `const r = await tools.exec_command(${input}); text(JSON.stringify(r));`;
     if (!calls.length) {
       if (!request.codeMode && !request.tools.some(t => t.name === tool)) throw new OpenAiProtocolError("$.tools", "Codex shell unavailable");
       return {scenario:"codex-pairing", checkpoint:name, output:request.codeMode
@@ -78,7 +86,14 @@ export function codexRoute(turns: Map<string, Turn>, project: string, request: O
     try { json = endpoint(results[0]!.output); }
     catch {
       const out = fields(results[0]!.output).join(" ").toLowerCase();
-      const reason = out.includes("rejected") || out.includes("denied") ? "rejected" : "no successful helper result";
+      // Report known failure classes only; never print the tool output, which
+      // can contain private receipt paths and invitation material.
+      const reason = out.includes("rejected") || out.includes("denied") || out.includes("permissionerror") ? "rejected"
+        : /process (?:still )?running|session_id[\s"\\]*:[\s"\\]*\d/u.test(out) ? "helper did not settle within the shell yield"
+        : out.includes("staged persistent runtime is unavailable") ? "installed runtime unavailable"
+        : out.includes("unable to use this local receipt or installation") ? "helper reported local path or permission failure"
+        : out.includes("exit code") || out.includes("exit_code") ? "shell returned without a successful helper result"
+        : "no successful helper result";
       throw new OpenAiProtocolError("$.input", "Codex native shell: " + reason);
 
     }

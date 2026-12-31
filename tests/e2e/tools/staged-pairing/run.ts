@@ -95,7 +95,8 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
       await mkdir(codexHome); await mkdir(state,{recursive:true});
       await writeFile(join(codexHome,"config.toml"), [
         'model = "codex-e2e"', 'model_provider = "fixture"', 'sandbox_mode = "workspace-write"',
-        'approval_policy = "never"', '[sandbox_workspace_write]', 'network_access = false',
+        'approval_policy = "never"', ...(win ? ['windows.sandbox = "unelevated"'] : []),
+        '[sandbox_workspace_write]', 'network_access = false',
         "writable_roots = ["+JSON.stringify(state)+"]", '[shell_environment_policy]', 'inherit = "all"',
         '[model_providers.fixture]', 'name = "Harness loopback"', 'wire_api = "responses"',
         'env_key = "PAIR_KEY"', "base_url = "+JSON.stringify(codex.baseUrl),
@@ -111,10 +112,16 @@ export async function runStagedPairing(installed?: "project" | "user", parentPro
           HTTPS_PROXY:"http://127.0.0.1:1",HTTP_PROXY:"http://127.0.0.1:1",ALL_PROXY:"http://127.0.0.1:1"};
         const prompt = (instruction === "/subagents-toolkit" ? "$subagents-toolkit" : instruction) + " [PAIR:"+name+"]";
         const args = codexSession ? ["exec","resume","--json","--skip-git-repo-check",codexSession,prompt]
-          : ["exec","--json","--skip-git-repo-check",prompt];
-        const r = await runCodex(args, project,env,45_000);
+          : ["exec","--json","--sandbox","workspace-write","--skip-git-repo-check",prompt];
+        // Native Windows sandbox initialization can take more than a minute.
+        // Keep the timeout bounded and distinguish process timeout from tool denial.
+        const startedAt = Date.now();
+        const r = await runCodex(args, project,env,240_000);
+        const observed = JSON.stringify(codex.assertions().observations.map(o=>o.checkpoint ?? o.diagnostic));
+        if (r.timedOut)
+          throw new Error(`Codex pairing timed out at ${name} after ${Date.now()-startedAt} ms; ${observed}`);
         if (r.code !== 0 || !codex.assertions().checkpoints.includes(name+"-done"))
-          throw new Error("Codex pairing failed at "+name+"; "+JSON.stringify(codex.assertions().observations.map(o=>o.checkpoint ?? o.diagnostic)));
+          throw new Error(`Codex pairing failed at ${name} (exit ${r.code}, ${Date.now()-startedAt} ms); ${observed}`);
         const events = r.stdout.trim().split(/\r?\n/).map(x=>JSON.parse(x));
         const started = events.find(e=>e.type === "thread.started");
         assert.ok(started?.thread_id);
