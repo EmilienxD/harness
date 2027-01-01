@@ -121,7 +121,7 @@ test("round notes autosave, survive reload, flush for review, and freeze with hi
     expect(sessions.sessions.find((item: { id: string }) => item.id === interviewId).answered_count).toBe(1);
     const reviewDialog = page.getByRole("dialog", { name: "Prompt review" });
     await reviewDialog.getByRole("button", { name: "Submit answers", exact: true }).click();
-    await expect(reviewDialog.getByRole("status")).toContainText("Saved on board (v1)");
+    await expect(reviewDialog.getByRole("status")).toContainText("Saved on board");
     const second = await publish({ roundId: first.round_id, version: 1 });
     const frozen = await request.put(`/api/v1/rounds/${first.round_id}/answers/Notes`, {
       headers,

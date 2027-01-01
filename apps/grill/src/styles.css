@@ -323,6 +323,19 @@ kbd {
 .session-row__summary > * {
   white-space: nowrap;
 }
+.session-row__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 11px/1.2 var(--font-head);
+  letter-spacing: 0.02em;
+}
+.session-row__status.is-submitted {
+  color: #0e7a48;
+}
+.session-row__status.is-modified {
+  color: #9a5400;
+}
 .session-row__project {
   display: flex;
   align-items: center;
@@ -500,6 +513,10 @@ kbd {
   outline: none;
   box-shadow: var(--focus);
 }
+.content__badges .session-id-badge {
+  margin-left: auto;
+  order: 3;
+}
 .content__badges .save-badge {
   top: 1px;
   flex: none;
@@ -509,6 +526,9 @@ kbd {
   .session-id-badge {
     max-width: 120px;
     flex: 0 1 auto;
+  }
+  .content__badges .session-id-badge {
+    margin-left: 0;
   }
   .content__badges .save-badge {
     position: static;
@@ -786,12 +806,21 @@ kbd {
   text-transform: uppercase;
   white-space: nowrap;
 }
+.round-submitted-badge.is-modified {
+  color: #9a5400;
+  background: #fff3e0;
+  border-color: color-mix(in srgb, #d97706 45%, transparent);
+}
 .round-label {
   flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 999px;
   color: var(--ink-soft);
-  font: 650 10px/1 var(--font-head);
-  letter-spacing: 0.13em;
+  background: var(--paper-2);
+  font: 700 10px/1 var(--font-head);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .question h2 {
   max-width: 760px;
@@ -1362,6 +1391,12 @@ kbd {
   margin-right: auto;
   color: #0e7a48;
   font: 700 12px/1.3 var(--font-head);
+}
+.modal__status.is-modified {
+  color: #9a5400;
+}
+.modal__status.is-readonly {
+  color: var(--ink-soft);
 }
 .modal__message {
   margin-right: auto;

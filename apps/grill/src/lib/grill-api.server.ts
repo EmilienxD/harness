@@ -14,6 +14,12 @@ import { parseInterviewReference } from "@/lib/grill-url";
 import { extractAuthoredDiagrams } from "./grill-diagrams";
 import { diagramChanged, summarizeDiagram } from "./diagram-feedback";
 import type { DiagramScene } from "./diagram-scene";
+import {
+  roundHasUnsubmittedChanges,
+  type ComparisonDraft,
+  type ComparisonScene,
+  type SubmissionComparisonSnapshot,
+} from "./submission-status";
 
 export { canonicalInterviewUrl, canonicalSessionUrl, DEFAULT_GRILL_URL, parseInterviewReference } from "./grill-url";
 export const BUCKET = "grill-assets";
@@ -84,6 +90,97 @@ export async function resolveInterviewRef(rawRef: string): Promise<SessionRow | 
   return error || !data ? null : (data as SessionRow);
 }
 
+export async function loadSessionsUnsubmittedChanges(
+  items: Array<{ roundId: string; submissionId: string }>,
+): Promise<Map<string, boolean>> {
+  const result = new Map<string, boolean>();
+  if (!items.length) return result;
+  const roundIds = [...new Set(items.map((item) => item.roundId))];
+  const submissionIds = [...new Set(items.map((item) => item.submissionId))];
+  const [subRes, draftRes, sceneRes] = await Promise.all([
+    supabaseAdmin
+      .from("grill_round_submissions")
+      .select("id,round_id,answers,notes,images,source,created_at")
+      .in("id", submissionIds),
+    supabaseAdmin
+      .from("grill_answer_drafts")
+      .select("round_id,question_id,selected_option,note,state,updated_at")
+      .in("round_id", roundIds),
+    supabaseAdmin
+      .from("grill_diagram_scenes")
+      .select("round_id,question_id,diagram_id,revision,baseline,scene")
+      .in("round_id", roundIds),
+  ]);
+  if (subRes.error || draftRes.error || sceneRes.error) return result;
+  const submissionById = new Map(
+    (subRes.data ?? []).map((row) => [row.id as string, row as unknown as SubmissionComparisonSnapshot]),
+  );
+  const draftsByRound = new Map<string, ComparisonDraft[]>();
+  for (const row of draftRes.data ?? []) {
+    const rid = row.round_id as string;
+    const list = draftsByRound.get(rid) ?? [];
+    list.push(row as unknown as ComparisonDraft);
+    draftsByRound.set(rid, list);
+  }
+  const scenesByRound = new Map<string, ComparisonScene[]>();
+  for (const row of sceneRes.data ?? []) {
+    const rid = row.round_id as string;
+    const list = scenesByRound.get(rid) ?? [];
+    list.push(row as unknown as ComparisonScene);
+    scenesByRound.set(rid, list);
+  }
+  for (const item of items) {
+    const submission = submissionById.get(item.submissionId);
+    if (!submission) {
+      result.set(item.roundId, false);
+      continue;
+    }
+    result.set(
+      item.roundId,
+      roundHasUnsubmittedChanges({
+        submission,
+        drafts: draftsByRound.get(item.roundId) ?? [],
+        scenes: scenesByRound.get(item.roundId) ?? [],
+      }),
+    );
+  }
+  return result;
+}
+
+export async function loadRoundHasUnsubmittedChanges(
+  roundId: string,
+  submissionId: string | null | undefined,
+  existingDrafts?: ComparisonDraft[],
+  existingScenes?: ComparisonScene[],
+): Promise<boolean> {
+  if (!submissionId) return false;
+  const [subRes, draftRes, sceneRes] = await Promise.all([
+    supabaseAdmin
+      .from("grill_round_submissions")
+      .select("answers,notes,images,source,created_at")
+      .eq("id", submissionId)
+      .maybeSingle(),
+    existingDrafts
+      ? Promise.resolve({ data: existingDrafts, error: null })
+      : supabaseAdmin
+          .from("grill_answer_drafts")
+          .select("question_id,selected_option,note,state,updated_at")
+          .eq("round_id", roundId),
+    existingScenes
+      ? Promise.resolve({ data: existingScenes, error: null })
+      : supabaseAdmin
+          .from("grill_diagram_scenes")
+          .select("question_id,diagram_id,revision,baseline,scene")
+          .eq("round_id", roundId),
+  ]);
+  if (subRes.error || !subRes.data || draftRes.error || sceneRes.error) return false;
+  return roundHasUnsubmittedChanges({
+    submission: subRes.data as unknown as SubmissionComparisonSnapshot,
+    drafts: (draftRes.data ?? []) as unknown as ComparisonDraft[],
+    scenes: (sceneRes.data ?? []) as unknown as ComparisonScene[],
+  });
+}
+
 export async function getRound(roundId: string, cachedContent = false) {
   const query = supabaseAdmin.from("grill_rounds");
   const { data: round, error } = cachedContent
@@ -106,9 +203,15 @@ export async function getRound(roundId: string, cachedContent = false) {
           .eq("round_id", roundId),
   ]);
   if (answerResult.error || assetResult.error) throw new Error("Round updates could not be loaded. Retry shortly.");
+  const answers = answerResult.data ?? [];
+  const hasUnsubmittedChanges =
+    round.status === "active" && round.latest_submission_id
+      ? await loadRoundHasUnsubmittedChanges(roundId, round.latest_submission_id as string, answers)
+      : false;
   return {
     ...round,
-    answers: answerResult.data ?? [],
+    answers,
+    has_unsubmitted_changes: hasUnsubmittedChanges,
     ...(cachedContent ? {} : { assets: assetResult.data ?? [] }),
   };
 }
@@ -120,8 +223,15 @@ export async function promptForRound(roundId: string) {
     { data: scenes, error: sceneError },
     { data: images, error: imageError },
   ] = await Promise.all([
-    supabaseAdmin.from("grill_rounds").select("id,session_id,status,payload").eq("id", roundId).maybeSingle(),
-    supabaseAdmin.from("grill_answer_drafts").select("question_id,selected_option,note,state").eq("round_id", roundId),
+    supabaseAdmin
+      .from("grill_rounds")
+      .select("id,session_id,status,payload,latest_submission_id")
+      .eq("id", roundId)
+      .maybeSingle(),
+    supabaseAdmin
+      .from("grill_answer_drafts")
+      .select("question_id,selected_option,note,state,updated_at")
+      .eq("round_id", roundId),
     supabaseAdmin
       .from("grill_diagram_scenes")
       .select("question_id,diagram_id,scene,baseline,revision")
@@ -228,6 +338,15 @@ export async function promptForRound(roundId: string) {
     submissionImages[index]!.reference_end = start + image.reference.length;
   }
   const notes = queuedByQuestion.get(NOTES_ID)?.note?.trim() || null;
+  const hasUnsubmittedChanges =
+    round.status === "active" && round.latest_submission_id
+      ? await loadRoundHasUnsubmittedChanges(
+          roundId,
+          round.latest_submission_id as string,
+          (answers ?? []) as ComparisonDraft[],
+          (scenes ?? []) as unknown as ComparisonScene[],
+        )
+      : false;
   return {
     round,
     prompt,
@@ -238,6 +357,7 @@ export async function promptForRound(roundId: string) {
     notes,
     rawDrafts,
     missingImages,
+    hasUnsubmittedChanges,
   };
 }
 

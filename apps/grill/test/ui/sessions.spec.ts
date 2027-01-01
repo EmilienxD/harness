@@ -341,3 +341,197 @@ test("a failed session switch retries even when the database revision stays unch
   await expect(page.getByRole("heading", { name: "Question for b" })).toBeVisible({ timeout: 10_000 });
   await expect(page.locator(".banner")).toHaveCount(0);
 });
+
+test("submitted and modified active round badges, compact round pill, no-rounds label, and read-only historical modal", async ({
+  page,
+}) => {
+  const emptySession = {
+    ...session("empty"),
+    provider: null,
+    provider_session_id: null,
+    display_provider: null,
+    display_title: null,
+    active_round_id: null,
+    active_round_number: null,
+    answered_count: 0,
+    question_count: 0,
+  };
+  const submittedSession = {
+    ...session("sub"),
+    provider: null,
+    provider_session_id: null,
+    display_provider: "antigravity",
+    display_title: "Checkout flow",
+    active_round_id: "round-sub-2",
+    active_round_number: 2,
+    answered_count: 1,
+    question_count: 1,
+    active_submission_id: "sub-2-1",
+    active_submission_version: 1,
+    active_has_unsubmitted_changes: false,
+  };
+  let modified = false;
+  let selectedOption = "A";
+
+  await page.route("**/api/v1/**", async (route) => {
+    const req = route.request();
+    const apiPath = new URL(req.url()).pathname.replace("/api/v1/", "");
+    if (apiPath === "changes") return route.fulfill({ json: { content: modified ? "2" : "1" } });
+    if (apiPath === "sessions") {
+      return route.fulfill({
+        json: {
+          sessions: [{ ...submittedSession, active_has_unsubmitted_changes: modified }, emptySession],
+        },
+      });
+    }
+    if (apiPath === "interviews/sub") {
+      return route.fulfill({
+        json: {
+          session: { ...submittedSession, active_has_unsubmitted_changes: modified },
+          rounds: [
+            { id: "round-sub-1", number: 1, status: "superseded", latest_submission_version: 1 },
+            { id: "round-sub-2", number: 2, status: "active", latest_submission_version: 1 },
+          ],
+        },
+      });
+    }
+    if (apiPath === "rounds/round-sub-1") {
+      return route.fulfill({
+        json: {
+          round: {
+            ...round("sub-1"),
+            id: "round-sub-1",
+            session_id: "sub",
+            number: 1,
+            status: "superseded",
+            latest_submission_version: 1,
+            has_unsubmitted_changes: false,
+            answers: [
+              {
+                question_id: "Q1",
+                selected_option: "A",
+                note: null,
+                state: "queued",
+                updated_at: "2026-12-31T10:00:00Z",
+                queued_at: "2026-12-31T10:00:00Z",
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (apiPath === "rounds/round-sub-2") {
+      return route.fulfill({
+        json: {
+          round: {
+            id: "round-sub-2",
+            session_id: "sub",
+            number: 2,
+            status: "active",
+            latest_submission_version: 1,
+            has_unsubmitted_changes: modified,
+            payload: {
+              questions: [
+                {
+                  id: "Q1",
+                  question: "Active question",
+                  explanation_html: "<p>Context</p>",
+                  recommendation: "A",
+                  options: [
+                    { letter: "A", label: "First option", detail: "Details A" },
+                    { letter: "B", label: "Second option", detail: "Details B" },
+                  ],
+                },
+              ],
+            },
+            answers: [
+              {
+                question_id: "Q1",
+                selected_option: selectedOption,
+                note: null,
+                state: "queued",
+                updated_at: "2026-12-31T11:00:00Z",
+                queued_at: "2026-12-31T11:00:00Z",
+              },
+            ],
+          },
+        },
+      });
+    }
+    if (apiPath === "rounds/round-sub-2/answers/Q1" && req.method() === "PUT") {
+      const body = JSON.parse(req.postData() ?? "{}") as { selected_option: string | null };
+      selectedOption = body.selected_option ?? "A";
+      modified = selectedOption !== "A";
+      return route.fulfill({
+        json: {
+          ok: true,
+          state: "queued",
+          has_unsubmitted_changes: modified,
+          answer: {
+            question_id: "Q1",
+            selected_option: selectedOption,
+            note: null,
+            state: "queued",
+            updated_at: "2026-12-31T11:05:00Z",
+            queued_at: "2026-12-31T11:05:00Z",
+          },
+        },
+      });
+    }
+    if (apiPath === "rounds/round-sub-2/prompt-preview" || apiPath === "rounds/round-sub-1/prompt-preview") {
+      return route.fulfill({
+        json: {
+          snapshot_id: `snap-${modified ? "mod" : "clean"}`,
+          prompt: `Q1: ${selectedOption}.`,
+          diagram_revisions: {},
+          has_unsubmitted_changes: apiPath.includes("round-sub-2") ? modified : false,
+        },
+      });
+    }
+    if (apiPath === "rounds/round-sub-2/submissions" && req.method() === "POST") {
+      modified = false;
+      return route.fulfill({
+        json: { submission: { id: "sub-2-2", version: 2 }, created: true },
+      });
+    }
+    if (apiPath.endsWith("/scenes")) return route.fulfill({ json: { scenes: [] } });
+    throw new Error(`Unexpected API request: ${req.method()} ${apiPath}`);
+  });
+
+  await page.goto("/?interview=sub");
+  const activeCard = page.locator(".round-card.is-active article.question:visible");
+  await expect(activeCard.getByRole("heading", { name: "Active question" })).toBeVisible();
+  await expect(activeCard.locator(".round-submitted-badge")).toHaveText("Submitted");
+  await expect(activeCard.locator(".round-label")).toContainText("R2");
+  await expect(page.locator(".round-card:not(.is-active) .round-submitted-badge")).toHaveCount(0);
+
+  const show = page.getByRole("button", { name: "Show sessions", exact: true });
+  if (await show.isVisible()) await show.click();
+  await expect(page.locator(".session-row").nth(0).locator(".session-row__status")).toHaveText("Submitted");
+  await expect(page.locator(".session-row").nth(1)).toContainText("Grill session");
+  await expect(page.locator(".session-row").nth(1)).toContainText("No rounds");
+  const hide = page.getByRole("button", { name: "Hide sessions", exact: true });
+  if ((await hide.isVisible()) && !(await page.locator(".shell").evaluate((el) => window.innerWidth >= 901))) {
+    await hide.click();
+  }
+
+  await activeCard.locator('label.option[data-option="B"]').click();
+  await expect(activeCard.locator(".round-submitted-badge")).toHaveText("Modified");
+
+  await activeCard.getByRole("button", { name: "Review prompt", exact: true }).click();
+  const review = page.getByRole("dialog", { name: "Prompt review" });
+  await expect(review.getByRole("status")).toContainText("Modified since last submission");
+  await review.getByRole("button", { name: "Resubmit answers", exact: true }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("already has submitted answers");
+  await expect(confirm).not.toContainText("v1");
+  await confirm.getByRole("button", { name: "Resubmit answers", exact: true }).click();
+  await expect(review.getByRole("status")).toContainText("Saved on board");
+  await expect(review.getByRole("status")).not.toContainText("v2");
+  await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
+
+  const historicalCard = page.locator(".round-card:not(.is-active) article.question:visible");
+  await historicalCard.getByRole("button", { name: "Review prompt", exact: true }).click();
+  await expect(review.getByRole("status")).toContainText("Read only");
+  await expect(review.getByRole("button", { name: /Submit answers|Resubmit answers/ })).toHaveCount(0);
+});

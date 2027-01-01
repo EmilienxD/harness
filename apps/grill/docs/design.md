@@ -73,7 +73,7 @@ Motion is quick and functional:
 
 Keep control transitions near 120ms. Honor reduced-motion preferences: remove the question transition and all animation or transition supplied inside agent-authored explanations. Loading feedback may remain when needed to communicate ongoing work.
 
-Show errors near the action that caused them when possible; use the page banner for loading or session-level failures. Temporary success feedback should be concise, such as a copied icon, a brief saved label, or a submitted-version status. Never describe a saved submission as agent receipt.
+Show errors near the action that caused them when possible; use the page banner for loading or session-level failures. Temporary success feedback should be concise, such as a copied icon, a brief saved label, or a submitted/modified status. Never describe a saved submission as agent receipt.
 
 ## Explanation content
 

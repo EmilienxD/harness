@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   Lock,
   PanelLeft,
+  Pencil,
   RefreshCw,
   Send,
   Trash2,
@@ -53,6 +54,7 @@ type SessionSummary = {
   active_submission_id?: string | null;
   active_submission_version?: number;
   active_submitted_at?: string | null;
+  active_has_unsubmitted_changes?: boolean;
 };
 type RoundSummary = {
   id: string;
@@ -62,6 +64,7 @@ type RoundSummary = {
   latest_submission_id?: string | null;
   latest_submission_version?: number;
   latest_submitted_at?: string | null;
+  has_unsubmitted_changes?: boolean;
 };
 type Answer = AnswerDraft & { updated_at: string; queued_at: string | null };
 type AnswerBody = { selected_option: string | null; note: string | null };
@@ -78,6 +81,7 @@ type Round = {
   latest_submission_id?: string | null;
   latest_submission_version?: number;
   latest_submitted_at?: string | null;
+  has_unsubmitted_changes?: boolean;
 };
 type SessionDetail = {
   session: SessionSummary;
@@ -241,7 +245,7 @@ function ProviderIcon({ provider, labelled = false }: { provider: string | null 
 function sessionTitle(session: SessionSummary): string {
   if (session.display_title) return session.display_title;
   const display = resolveProviderDisplay(sessionProvider(session));
-  return display.id ? `${display.name} session` : "Grill interview";
+  return display.id ? `${display.name} session` : "Grill session";
 }
 
 function preferredSession(sessions: SessionSummary[]): SessionSummary | undefined {
@@ -297,18 +301,33 @@ function SessionRailSection({
               ) : null}
             </span>
             <span className="session-row__summary">
-              <span>Round {session.active_round_number ?? "-"}</span>
-              <span aria-hidden="true">•</span>
-              <span>
-                {session.answered_count}/{session.question_count} answered
-              </span>
-              {(session.active_submission_version ?? 0) > 0 && (
+              {session.active_round_number === null ? (
+                <span>No rounds</span>
+              ) : (
                 <>
+                  <span>Round {session.active_round_number}</span>
                   <span aria-hidden="true">•</span>
-                  <em>Submitted v{session.active_submission_version}</em>
+                  <span>
+                    {session.answered_count}/{session.question_count} answered
+                  </span>
                 </>
               )}
             </span>
+            {(session.active_submission_version ?? 0) > 0 && (
+              <span
+                className={`session-row__status ${session.active_has_unsubmitted_changes ? "is-modified" : "is-submitted"}`}
+              >
+                {session.active_has_unsubmitted_changes ? (
+                  <>
+                    <Pencil size={11} aria-hidden="true" /> Modified
+                  </>
+                ) : (
+                  <>
+                    <Check size={12} aria-hidden="true" /> Submitted
+                  </>
+                )}
+              </span>
+            )}
             {session.finished_at && (
               <span className="session-row__retention">Deletes in {daysUntilPurge(session)} days</span>
             )}
@@ -369,6 +388,7 @@ function GrillBoard() {
     snapshotId: string;
     prompt: string;
     diagramRevisions: Record<string, string>;
+    hasUnsubmittedChanges: boolean;
   } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SessionSummary | null>(null);
   const [finishTarget, setFinishTarget] = useState<SessionSummary | null>(null);
@@ -704,7 +724,10 @@ function GrillBoard() {
     writes.current.pending += 1;
     writes.current.generation += 1;
     try {
-      const { answer } = await api<{ answer: Answer | null }>(`rounds/${roundId}/answers/${questionId}`, {
+      const { answer, has_unsubmitted_changes } = await api<{
+        answer: Answer | null;
+        has_unsubmitted_changes?: boolean;
+      }>(`rounds/${roundId}/answers/${questionId}`, {
         method: "PUT",
         body: JSON.stringify({ ...body, state: "queued" }),
         keepalive,
@@ -712,10 +735,20 @@ function GrillBoard() {
       const merge = (round: Round): Round => ({
         ...round,
         answers: [...round.answers.filter((item) => item.question_id !== questionId), ...(answer ? [answer] : [])],
+        ...(has_unsubmitted_changes === undefined ? {} : { has_unsubmitted_changes }),
       });
       const cached = cache.current.get(roundId);
       if (cached) cache.current.set(roundId, merge(cached));
       setRounds((current) => current.map((item) => (item.id === roundId ? merge(item) : item)));
+      if (has_unsubmitted_changes !== undefined) {
+        setSessions((current) =>
+          current.map((item) =>
+            item.active_round_id === roundId
+              ? { ...item, active_has_unsubmitted_changes: has_unsubmitted_changes }
+              : item,
+          ),
+        );
+      }
     } finally {
       writes.current.pending -= 1;
       writes.current.generation += 1;
@@ -911,6 +944,7 @@ function GrillBoard() {
                                 snapshot_id: string;
                                 prompt: string;
                                 diagram_revisions: Record<string, string>;
+                                has_unsubmitted_changes?: boolean;
                               }>(`rounds/${item.id}/prompt-preview`, {
                                 method: "POST",
                                 body: "{}",
@@ -920,6 +954,8 @@ function GrillBoard() {
                                 snapshotId: result.snapshot_id,
                                 prompt: result.prompt,
                                 diagramRevisions: result.diagram_revisions ?? {},
+                                hasUnsubmittedChanges:
+                                  result.has_unsubmitted_changes ?? Boolean(item.has_unsubmitted_changes),
                               });
                             }}
                           />
@@ -934,12 +970,14 @@ function GrillBoard() {
                       prompt={review.prompt}
                       snapshotId={review.snapshotId}
                       diagramRevisions={review.diagramRevisions}
+                      hasUnsubmittedChanges={review.hasUnsubmittedChanges}
                       onClose={closeReview}
                       onRefresh={async () => {
                         const result = await api<{
                           snapshot_id: string;
                           prompt: string;
                           diagram_revisions: Record<string, string>;
+                          has_unsubmitted_changes?: boolean;
                         }>(`rounds/${reviewed.id}/prompt-preview`, {
                           method: "POST",
                           body: "{}",
@@ -949,6 +987,8 @@ function GrillBoard() {
                           snapshotId: result.snapshot_id,
                           prompt: result.prompt,
                           diagramRevisions: result.diagram_revisions ?? {},
+                          hasUnsubmittedChanges:
+                            result.has_unsubmitted_changes ?? Boolean(reviewed.has_unsubmitted_changes),
                         });
                         await reloadRound(reviewed.id);
                       }}
@@ -1076,9 +1116,15 @@ function DeleteSessionModal({
         <div>
           <dt>Progress</dt>
           <dd>
-            Round {session.active_round_number ?? "-"}
-            <span aria-hidden="true"> · </span>
-            {session.answered_count}/{session.question_count} answered
+            {session.active_round_number === null ? (
+              "No rounds"
+            ) : (
+              <>
+                Round {session.active_round_number}
+                <span aria-hidden="true"> · </span>
+                {session.answered_count}/{session.question_count} answered
+              </>
+            )}
           </dd>
         </div>
         {session.finished_at && (
@@ -1653,16 +1699,31 @@ function QuestionCard({
         <div className="question__top">
           <div className="qid-slot">{hidden ? null : map}</div>
           <div className="question__meta">
-            {(round.latest_submission_version ?? 0) > 0 && (
+            {!readOnly && (round.latest_submission_version ?? 0) > 0 && (
               <span
-                className="round-submitted-badge"
+                className={`round-submitted-badge ${round.has_unsubmitted_changes ? "is-modified" : ""}`}
                 role="status"
-                title={`Answers saved on board (version ${round.latest_submission_version}).`}
+                title={
+                  round.has_unsubmitted_changes
+                    ? "Answers changed since your last submission. Review and resubmit to update."
+                    : "Submitted answers are saved on the board."
+                }
               >
-                <Check size={12} aria-hidden="true" /> Submitted v{round.latest_submission_version}
+                {round.has_unsubmitted_changes ? (
+                  <>
+                    <Pencil size={11} aria-hidden="true" /> Modified
+                  </>
+                ) : (
+                  <>
+                    <Check size={12} aria-hidden="true" /> Submitted
+                  </>
+                )}
               </span>
             )}
-            <span className="round-label">Round {round.number}</span>
+            <span className="round-label" title={`Round ${round.number}`}>
+              <span aria-hidden="true">R{round.number}</span>
+              <span className="visually-hidden">Round {round.number}</span>
+            </span>
           </div>
         </div>
         <h2>{question.question}</h2>
@@ -1914,12 +1975,22 @@ function Explanation({
   );
 }
 
+function answersSignature(answers: Answer[]): string {
+  return JSON.stringify(
+    answers
+      .filter((item) => item.state === "queued")
+      .map((item) => [item.question_id, item.selected_option ?? null, item.note?.trim() ?? ""])
+      .sort((left, right) => String(left[0]).localeCompare(String(right[0]))),
+  );
+}
+
 function PromptModal({
   snapshotId,
   diagramRevisions,
   round,
   session,
   prompt,
+  hasUnsubmittedChanges,
   onClose,
   onRefresh,
   onReload,
@@ -1929,6 +2000,7 @@ function PromptModal({
   round: Round;
   session: SessionSummary;
   prompt: string;
+  hasUnsubmittedChanges: boolean;
   onClose: () => void;
   onRefresh: () => Promise<void>;
   onReload: () => Promise<void>;
@@ -1941,6 +2013,9 @@ function PromptModal({
     null,
   );
   const [submittedVersion, setSubmittedVersion] = useState<number>(round.latest_submission_version ?? 0);
+  const [modified, setModified] = useState<boolean>(hasUnsubmittedChanges);
+  const latestAnswers = useRef<string>(answersSignature(round.answers));
+  const openedAnswers = useRef<string>(answersSignature(round.answers));
   const intentKey = useRef<string>(crypto.randomUUID());
   const submitLock = useRef(false);
   const shortcuts = useShortcuts();
@@ -1950,6 +2025,10 @@ function PromptModal({
     const serverVersion = round.latest_submission_version ?? 0;
     if (serverVersion > submittedVersion) setSubmittedVersion(serverVersion);
   }, [round.latest_submission_version, submittedVersion]);
+
+  useEffect(() => {
+    setModified(hasUnsubmittedChanges);
+  }, [hasUnsubmittedChanges, snapshotId]);
 
   const alreadySubmitted = submittedVersion > 0;
 
@@ -1996,13 +2075,22 @@ function PromptModal({
     setErrorState(null);
     try {
       await onRefresh();
+      openedAnswers.current = answersSignature(round.answers);
       intentKey.current = crypto.randomUUID();
     } catch (cause) {
       setErrorState({ kind: "transient", message: (cause as Error).message });
     } finally {
       setBusy("");
     }
-  }, [onRefresh]);
+  }, [onRefresh, round.answers]);
+
+  useEffect(() => {
+    latestAnswers.current = answersSignature(round.answers);
+  }, [round.answers]);
+
+  useEffect(() => {
+    openedAnswers.current = latestAnswers.current;
+  }, [snapshotId]);
 
   const submitAnswers = useCallback(async () => {
     if (submitLock.current) return;
@@ -2022,6 +2110,7 @@ function PromptModal({
         },
       );
       setSubmittedVersion(result.submission.version);
+      setModified(false);
       intentKey.current = crypto.randomUUID();
       confirmSubmit();
       await onReload().catch(() => undefined);
@@ -2043,6 +2132,22 @@ function PromptModal({
       setBusy("");
     }
   }, [confirmSubmit, diagramRevisions, onReload, prompt, round.id]);
+
+  const handlePrimaryAction = useCallback(() => {
+    if (alreadySubmitted) {
+      if (answersSignature(round.answers) !== openedAnswers.current) {
+        setErrorState({
+          kind: "stale",
+          message:
+            "Answers changed since you opened review. Refresh review to check the latest answers before submitting.",
+        });
+        return;
+      }
+      setConfirmingResubmit(true);
+      return;
+    }
+    void submitAnswers();
+  }, [alreadySubmitted, round.answers, submitAnswers]);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -2106,60 +2211,70 @@ function PromptModal({
         </div>
         <pre>{prompt || "Nothing is answered yet."}</pre>
         <div className="modal__foot">
-          {errorState ? (
+          {readOnly ? (
+            <span className="modal__status is-readonly" role="status">
+              <Lock size={13} aria-hidden="true" />
+              Read only
+            </span>
+          ) : errorState ? (
             <span className={`modal__message ${errorState.kind === "stale" ? "is-stale" : ""}`} role="alert">
               {errorState.message}
+            </span>
+          ) : alreadySubmitted && modified ? (
+            <span className="modal__status is-modified" role="status">
+              <Pencil size={13} aria-hidden="true" />
+              Modified since last submission
             </span>
           ) : alreadySubmitted ? (
             <span className="modal__status" role="status">
               <Check size={14} aria-hidden="true" />
-              Saved on board (v{submittedVersion})
+              Saved on board
             </span>
           ) : null}
-          <div className="modal__actions">
-            {errorState?.kind === "stale" && (
+          {!readOnly && (
+            <div className="modal__actions">
+              {errorState?.kind === "stale" && (
+                <button
+                  type="button"
+                  className="submit is-ghost modal__send"
+                  disabled={Boolean(busy)}
+                  onClick={() => void refreshReview()}
+                >
+                  {busy === "refresh" ? <LoaderCircle className="spin" size={14} /> : <RefreshCw size={14} />} Refresh
+                  review
+                </button>
+              )}
               <button
                 type="button"
-                className="submit is-ghost modal__send"
-                disabled={Boolean(busy)}
-                onClick={() => void refreshReview()}
-              >
-                {busy === "refresh" ? <LoaderCircle className="spin" size={14} /> : <RefreshCw size={14} />} Refresh
-                review
-              </button>
-            )}
-            <button
-              type="button"
-              className="submit modal__send"
-              disabled={!prompt || readOnly || Boolean(busy) || errorState?.kind === "stale"}
-              title={
-                readOnly
-                  ? "Historical rounds are read-only"
-                  : errorState?.kind === "stale"
+                className="submit modal__send"
+                disabled={!prompt || Boolean(busy) || errorState?.kind === "stale"}
+                title={
+                  errorState?.kind === "stale"
                     ? "Refresh review before submitting"
                     : alreadySubmitted
-                      ? "Submit revised answers to the board"
+                      ? "Update submitted answers on the board"
                       : "Save reviewed answers on the board"
-              }
-              onClick={() => (alreadySubmitted ? setConfirmingResubmit(true) : void submitAnswers())}
-            >
-              {busy === "submit" ? (
-                <LoaderCircle className="spin" size={14} />
-              ) : justSubmitted ? (
-                <Check size={14} />
-              ) : (
-                <Send size={14} />
-              )}{" "}
-              {alreadySubmitted ? "Resubmit answers" : "Submit answers"}
-            </button>
-          </div>
+                }
+                onClick={handlePrimaryAction}
+              >
+                {busy === "submit" ? (
+                  <LoaderCircle className="spin" size={14} />
+                ) : justSubmitted ? (
+                  <Check size={14} />
+                ) : (
+                  <Send size={14} />
+                )}{" "}
+                {alreadySubmitted ? "Resubmit answers" : "Submit answers"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
       {confirmingResubmit && (
         <ConfirmModal
           title="Resubmit answers for this round?"
           cancelLabel="Cancel resubmission"
-          confirmLabel="Submit revision"
+          confirmLabel="Resubmit answers"
           tone="neutral"
           onCancel={() => setConfirmingResubmit(false)}
           onConfirm={async () => {
@@ -2168,8 +2283,8 @@ function PromptModal({
           }}
         >
           <p className="delete-modal__note">
-            Round {round.number} already has submitted answers (v{submittedVersion}) saved on the board. Resubmitting
-            saves a new version (v{submittedVersion + 1}) while preserving earlier versions.
+            Round {round.number} already has submitted answers saved on the board. Resubmitting updates the saved
+            answers with your current changes.
           </p>
         </ConfirmModal>
       )}

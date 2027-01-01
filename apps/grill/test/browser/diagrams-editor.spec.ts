@@ -227,7 +227,7 @@ test("published diagrams share inline/fullscreen edits, isolate navigation, scro
     const review = page.getByRole("dialog", { name: "Prompt review" });
     await expect(review).toBeVisible();
     await review.getByRole("button", { name: "Submit answers", exact: true }).click();
-    await expect(review.getByRole("status")).toContainText("Saved on board (v1)");
+    await expect(review.getByRole("status")).toContainText("Saved on board");
     await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
     await publish({ roundId: round1Id, version: 1 });
     await page.reload();

@@ -18,6 +18,8 @@ import {
   fingerprint,
   getRound,
   json,
+  loadRoundHasUnsubmittedChanges,
+  loadSessionsUnsubmittedChanges,
   problem,
   promptForRound,
   readJson,
@@ -702,7 +704,12 @@ async function listSessions(): Promise<Response> {
     )
     .order("last_activity_at", { ascending: false });
   if (error) return problem(500, "database_error", "Sessions could not be loaded.");
-  const sessions = (data ?? []).map((session) => ({
+  const rows = data ?? [];
+  const submittedActive = rows
+    .filter((row) => Boolean(row.active_round_id) && Boolean(row.active_submission_id))
+    .map((row) => ({ roundId: row.active_round_id as string, submissionId: row.active_submission_id as string }));
+  const modifiedByRound = await loadSessionsUnsubmittedChanges(submittedActive);
+  const sessions = rows.map((session) => ({
     id: session.id,
     provider: session.provider,
     provider_session_id: session.provider_session_id,
@@ -720,6 +727,9 @@ async function listSessions(): Promise<Response> {
     active_submission_id: session.active_submission_id ?? null,
     active_submission_version: session.active_submission_version ?? 0,
     active_submitted_at: session.active_submitted_at ?? null,
+    active_has_unsubmitted_changes: session.active_round_id
+      ? (modifiedByRound.get(session.active_round_id as string) ?? false)
+      : false,
   }));
   return json({ sessions });
 }
@@ -1100,7 +1110,20 @@ async function saveAnswer(request: Request, roundId: string, questionId: string)
     answer = data;
   }
   await touchSession(round.session_id as string);
-  return json({ ok: true, state: empty ? "unanswered" : parsed.data.state, answer });
+  const { data: roundMeta } = await supabaseAdmin
+    .from("grill_rounds")
+    .select("latest_submission_id")
+    .eq("id", roundId)
+    .maybeSingle();
+  const hasUnsubmittedChanges = roundMeta?.latest_submission_id
+    ? await loadRoundHasUnsubmittedChanges(roundId, roundMeta.latest_submission_id as string)
+    : false;
+  return json({
+    ok: true,
+    state: empty ? "unanswered" : parsed.data.state,
+    answer,
+    has_unsubmitted_changes: hasUnsubmittedChanges,
+  });
 }
 
 async function promptOperation(request: Request, roundId: string, operation: string): Promise<Response> {
@@ -1135,7 +1158,12 @@ async function promptOperation(request: Request, roundId: string, operation: str
       if (error || !data?.[0])
         return problem(409, "snapshot_failed", "The diagram changed during review. Retry review.");
     }
-    return json({ snapshot_id: snapshotId, prompt: result.prompt, diagram_revisions: result.diagramRevisions });
+    return json({
+      snapshot_id: snapshotId,
+      prompt: result.prompt,
+      diagram_revisions: result.diagramRevisions,
+      has_unsubmitted_changes: result.hasUnsubmittedChanges,
+    });
   }
   if (result.round.status !== "active") return problem(409, "stale_round", "Historical rounds are read-only.");
   const parsed = z

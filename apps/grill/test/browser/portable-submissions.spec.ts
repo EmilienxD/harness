@@ -212,14 +212,14 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     const submitBtn = review.getByRole("button", { name: "Submit answers", exact: true });
     await expect(submitBtn).toBeEnabled();
     await submitBtn.click();
-    await expect(review.getByRole("status")).toContainText("Saved on board (v1)");
+    await expect(review.getByRole("status")).toContainText("Saved on board");
     await page.screenshot({ path: testInfo.outputPath(`review-after-submit-${testInfo.project.name}.png`) });
 
     await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
-    await expect(card.getByText("Submitted v1", { exact: true })).toBeVisible();
+    await expect(card.getByText("Submitted", { exact: true })).toBeVisible();
 
     await page.reload();
-    await expect(card.getByText("Submitted v1", { exact: true })).toBeVisible();
+    await expect(card.getByText("Submitted", { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`board-submitted-${testInfo.project.name}.png`) });
 
     const submittedStatus = await (
@@ -275,11 +275,12 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
 
     await card.getByRole("button", { name: "Review prompt", exact: true }).click();
     await expect(review).toBeVisible();
+    await expect(review.getByRole("status")).toContainText("Modified since last submission");
     await review.getByRole("button", { name: "Resubmit answers", exact: true }).click();
     const confirmDialog = page.getByRole("alertdialog");
     await expect(confirmDialog).toBeVisible();
-    await confirmDialog.getByRole("button", { name: "Submit revision", exact: true }).click();
-    await expect(review.getByRole("status")).toContainText("Saved on board (v2)");
+    await confirmDialog.getByRole("button", { name: "Resubmit answers", exact: true }).click();
+    await expect(review.getByRole("status")).toContainText("Saved on board");
     await review.getByRole("button", { name: "Back to questions", exact: true }).last().click();
 
     const v2 = await (
@@ -325,7 +326,8 @@ test("portable submit flow on desktop and mobile: preview/copy stay pending, sub
     await expect(historicalCard.getByRole("radio").first()).toBeDisabled();
     await historicalCard.getByRole("button", { name: "Review prompt", exact: true }).click();
     await expect(review).toBeVisible();
-    await expect(review.getByRole("button", { name: /Submit answers|Resubmit answers/ })).toBeDisabled();
+    await expect(review.getByRole("status")).toContainText("Read only");
+    await expect(review.getByRole("button", { name: /Submit answers|Resubmit answers/ })).toHaveCount(0);
     await expect(review.getByRole("button", { name: "Copy prompt", exact: true })).toBeEnabled();
   } finally {
     if (interviewId) await request.delete(`/api/v1/interviews/${interviewId}`, { headers: AUTH });
@@ -414,7 +416,7 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
     await expect(reviewA.getByRole("button", { name: "Submit answers", exact: true })).toBeEnabled();
 
     await reviewA.getByRole("button", { name: "Submit answers", exact: true }).click();
-    await expect(reviewA.getByRole("status")).toContainText("Saved on board (v1)");
+    await expect(reviewA.getByRole("status")).toContainText("Saved on board");
     const subsAfterRetry = await (
       await request.get(`/api/v1/rounds/${round1.round_id}/submissions`, { headers: AUTH })
     ).json();
@@ -422,9 +424,9 @@ test("two tabs stale review, transient lost-response retry, and rapid double-cli
     expect(subsAfterRetry.latest_submission_version).toBe(1);
 
     await reviewA.getByRole("button", { name: "Resubmit answers", exact: true }).click();
-    const confirmBtn = page.getByRole("alertdialog").getByRole("button", { name: "Submit revision", exact: true });
+    const confirmBtn = page.getByRole("alertdialog").getByRole("button", { name: "Resubmit answers", exact: true });
     await confirmBtn.dblclick();
-    await expect(reviewA.getByRole("status")).toContainText("Saved on board (v2)");
+    await expect(reviewA.getByRole("status")).toContainText("Saved on board");
     const subsAfterDblClick = await (
       await request.get(`/api/v1/rounds/${round1.round_id}/submissions`, { headers: AUTH })
     ).json();
