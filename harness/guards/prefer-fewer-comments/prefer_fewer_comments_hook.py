@@ -33,9 +33,11 @@ DEFAULT_LIMITS = {
     "min-lines-for-ratio": 20,
 }
 
-EDIT_TOOLS = {"Write", "Edit", "MultiEdit"}
+EDIT_TOOLS = {"Write", "write", "Edit", "MultiEdit", "StrReplace", "search_replace"}
+WRITE_TOOLS = {"Write", "write"}
 PATCH_TOOLS = {"apply_patch"}
-SHELL_TOOLS = {"Bash", "PowerShell", "exec_command", "shell"}
+SHELL_TOOLS = {"Bash", "PowerShell", "Shell", "exec_command", "shell", "run_terminal_command"}
+MAX_FALLBACK_BYTES = 2 * 1024 * 1024
 
 
 
@@ -404,18 +406,42 @@ def patch_changes(patch: str) -> list[tuple[str, str, set[int]]]:
     return changes
 
 
-def changes(event: dict[str, Any]) -> list[tuple[str, str, set[int]]]:
-    name = event.get("tool_name")
+def _is_cursor_schema(event: dict[str, Any]) -> bool:
+    return "cursor_version" in event or "conversation_id" in event
+
+
+def _tool_input(event: dict[str, Any]) -> dict[str, Any] | None:
     tool_input = event.get("tool_input")
-    if not isinstance(tool_input, dict):
+    if tool_input is None and "toolInput" in event:
+        tool_input = event.get("toolInput")
+    return tool_input if isinstance(tool_input, dict) else None
+
+
+def _read_disk_fallback(path: str, tool_cwd: Path | None) -> str | None:
+    base = tool_cwd if tool_cwd is not None else Path.cwd()
+    target = Path(path) if Path(path).is_absolute() else base / path
+    try:
+        if not target.is_file() or target.stat().st_size > MAX_FALLBACK_BYTES:
+            return None
+        return target.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+
+
+def changes(event: dict[str, Any], tool_cwd: Path | None = None) -> list[tuple[str, str, set[int]]]:
+    name = event.get("tool_name") or event.get("toolName")
+    tool_input = _tool_input(event)
+    if tool_input is None:
         return []
 
     if name in EDIT_TOOLS:
         path = tool_input.get("file_path") or tool_input.get("path")
         if not isinstance(path, str) or not path:
             return []
-        if name == "Write":
+        if name in WRITE_TOOLS:
             content = tool_input.get("content")
+            if content is None:
+                content = tool_input.get("contents")
             return [(path, content, every_line(content))] if isinstance(content, str) else []
         edits = tool_input.get("edits") if name == "MultiEdit" else [tool_input]
         if not isinstance(edits, list):
@@ -428,9 +454,15 @@ def changes(event: dict[str, Any]) -> list[tuple[str, str, set[int]]]:
             old = edit.get("old_string")
             if isinstance(new, str) and new:
                 found.append((path, new, added_indices(old if isinstance(old, str) else "", new)))
+        if not found and name in {"StrReplace", "search_replace"} and "new_string" not in tool_input:
+            disk_text = _read_disk_fallback(path, tool_cwd)
+            if disk_text:
+                found.append((path, disk_text, every_line(disk_text)))
         return found
 
     command = tool_input.get("command")
+    if command is None and "cmd" in tool_input:
+        command = tool_input.get("cmd")
     if not isinstance(command, str) or not command:
         return []
     if name in PATCH_TOOLS or "*** Begin Patch" in command:
@@ -546,7 +578,29 @@ def rules_sources(root: Path) -> list[Path]:
 
 
 
+def _grok_root(event: dict[str, Any]) -> Path:
+    for key in ("workspaceRoot", "workspace_root"):
+        value = event.get(key)
+        if isinstance(value, str) and value.strip():
+            return Path(value).resolve()
+    roots = event.get("workspace_roots")
+    if isinstance(roots, list):
+        for entry in roots:
+            if isinstance(entry, str) and entry.strip():
+                return Path(entry).resolve()
+    cwd = event.get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        return Path(cwd).resolve()
+    for env_key in ("GROK_WORKSPACE_ROOT", "CURSOR_PROJECT_DIR"):
+        env_value = os.environ.get(env_key)
+        if isinstance(env_value, str) and env_value.strip():
+            return Path(env_value).resolve()
+    return Path.cwd().resolve()
+
+
 def project_root(event: dict[str, Any]) -> Path:
+    if "--grok" in sys.argv[1:]:
+        return _grok_root(event)
     root = os.environ.get("CLAUDE_PROJECT_DIR") if "--chatgpt" not in sys.argv else None
     return Path(root).resolve() if root else Path.cwd().resolve()
 
@@ -564,7 +618,7 @@ def normalise(path_text: str, root: Path) -> str:
 
 
 def marker_path(event: dict[str, Any]) -> Path | None:
-    session = str(event.get("session_id") or "")
+    session = str(event.get("session_id") or event.get("sessionId") or event.get("conversation_id") or "")
     safe = "".join(character for character in session if character.isalnum() or character in "-_")
     if not safe:
         return None
@@ -664,7 +718,10 @@ def build_message(reported: list[tuple[str, list[str]]], limits: dict[str, float
     )
 
 
-def emit(event_name: str, message: str) -> None:
+def emit(event_name: str, message: str, *, cursor_schema: bool = False) -> None:
+    if cursor_schema:
+        print(json.dumps({"additional_context": message[:MESSAGE_LIMIT]}))
+        return
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": event_name,
@@ -674,22 +731,45 @@ def emit(event_name: str, message: str) -> None:
 
 
 def main() -> int:
+    grok = "--grok" in sys.argv[1:]
+
+    def finish_empty() -> int:
+        if grok:
+            print(json.dumps({}))
+        return 0
+
     try:
         if callable(getattr(sys.stdin, "reconfigure", None)):
             sys.stdin.reconfigure(encoding="utf-8", errors="strict")
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
-        return 0
+        return finish_empty()
     if not isinstance(event, dict):
-        return 0
+        return finish_empty()
 
-    found = changes(event)
-    if not found:
-        return 0
+    tool_input = _tool_input(event)
+    if tool_input is None:
+        return finish_empty()
 
     root = project_root(event)
-    tool_input = event["tool_input"]
-    tool_cwd = root / (tool_input.get("workdir") or tool_input.get("cwd") or event.get("cwd") or ".")
+    raw_cwd = next(
+        (
+            value
+            for value in (
+                tool_input.get("workdir"),
+                tool_input.get("working_directory"),
+                tool_input.get("cwd"),
+                event.get("cwd"),
+            )
+            if isinstance(value, str) and value
+        ),
+        ".",
+    )
+    tool_cwd = root / raw_cwd
+    found = changes(event, tool_cwd=tool_cwd)
+    if not found:
+        return finish_empty()
+
     limits = dict(DEFAULT_LIMITS)
     patterns: list[tuple[bool, re.Pattern[str]]] = []
     for source in rules_sources(root):
@@ -717,15 +797,15 @@ def main() -> int:
             reported.append((relative, items))
 
     if not reported:
-        return 0
+        return finish_empty()
 
-    event_name = event.get("hook_event_name")
+    event_name = event.get("hook_event_name") or event.get("hookEventName")
     if event_name not in ("PostToolUse", "PostToolUseFailure"):
         event_name = "PostToolUse"
 
     first = "delivered" not in reminded
     mark_reminded(marker, reminded, [path for path, _ in reported] + ["delivered"], now)
-    emit(event_name, build_message(reported, limits, first))
+    emit(event_name, build_message(reported, limits, first), cursor_schema=grok and _is_cursor_schema(event))
     return 0
 
 

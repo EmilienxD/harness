@@ -29,7 +29,7 @@ The session is done when the frontier is empty: every branch of the design tree 
 Resolve `scripts/grill.py` relative to this `SKILL.md` directory and quote the full script path so paths with spaces work on every OS. Run it with `python` on Windows or `python3` on macOS/Linux (`python "<skill-dir>/scripts/grill.py" <command>`). Every `grill.py` command talks to the hosted board over the network and stores private state outside the project checkout, so invoke it with network/unsandboxed access when your shell tool supports sandbox bypass. Run `--help` on any command for flags.
 
 1. **Start or recover an interview**
-   - **New interview**: run `start --title "<concise human title>"` (optionally pass `--provider <name>` such as `antigravity`, `claude`, `codex`, `pi`). This returns the interview ID, board URL, and stable private paths outside the checkout (`Round JSON`, `Assets directory`, `Assets URL prefix: assets/`).
+   - **New interview**: run `start --title "<concise human title>"` (optionally pass `--provider <name>` such as `antigravity`, `claude`, `codex`, `grok`, `pi`). This returns the interview ID, board URL, and stable private paths outside the checkout (`Round JSON`, `Assets directory`, `Assets URL prefix: assets/`).
    - **Resume or continue an existing interview**: when given an interview ID or board URL, run `history <id-or-url>` to recover prior questions, choices, notes, and edited diagrams, and `wait <id-or-url>` to retrieve the latest submitted answers (or wait if still pending). When no ID or URL was given, run `list` to identify interviews by project, title, ID, round, and state without guessing.
 
 2. **Draft and publish a round**

@@ -1,5 +1,5 @@
 name = "grill-me-in-cloud"
-version = "3.1.0"
+version = "3.1.1"
 description = "Publishes visual design interviews to a persistent hosted board"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/workflows/grill-me-in-cloud.md"
 requires = []
@@ -15,6 +15,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

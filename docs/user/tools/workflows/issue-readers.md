@@ -1,6 +1,6 @@
 # Issue readers
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Implement a request or GitHub issue end to end (`address-this`), or review a pinned change before it lands (`review-this`). Install with `harness install issue-readers`. See [installation and scope](../../getting-started.md).
 
@@ -19,6 +19,7 @@ Both skills are developer-invoked only; agents do not trigger them automatically
 | ChatGPT | `$address-this <issue or request>` | `$review-this <target or focus>` |
 | Pi | `/skill:address-this <issue or request>` | `/skill:review-this <target or focus>` |
 | Antigravity | `/address-this <issue or request>` | `/review-this <target or focus>` |
+| Grok Build | `/address-this <issue or request>` | `/review-this <target or focus>` |
 
 There are no provider hooks, settings fragments, or Pi extensions required.
 

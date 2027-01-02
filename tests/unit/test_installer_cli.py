@@ -464,6 +464,7 @@ def test_info_json_exposes_dependency_and_platform_contract(capsys):
         "chatgpt": {"status": "supported"},
         "pi": {"status": "supported"},
         "antigravity": {"status": "supported"},
+        "grok": {"status": "supported"},
     }
     assert package["dependencies"] == []
     assert package["actions"] == ["uv-tool"]
@@ -592,7 +593,7 @@ def test_json_usage_errors_are_distinct_and_do_no_work(capsys):
 
 
 def test_argparse_errors_are_json_when_requested(capsys):
-    assert main(["install", "caveman", "--platform", "cursor", "--json"]) == 2
+    assert main(["install", "caveman", "--platform", "unknown-agent", "--json"]) == 2
 
     captured = capsys.readouterr()
     assert captured.err == ""
@@ -601,6 +602,22 @@ def test_argparse_errors_are_json_when_requested(capsys):
     assert result["ok"] is False
     assert result["error"]["type"] == "usage"
     assert "invalid choice" in result["error"]["message"]
+
+
+def test_cursor_platform_alias_resolves_to_grok_and_deduplicates(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HARNESS_STATE_DIR", str(tmp_path / "state"))
+
+    assert main(["list", "--root", str(tmp_path), "--platform", "cursor", "--json"]) == 0
+    single = json.loads(capsys.readouterr().out)
+    assert single["ok"] is True
+    assert single["platforms"] == ["grok"]
+
+    assert main([
+        "list", "--root", str(tmp_path), "--platform", "grok", "--platform", "cursor", "--json",
+    ]) == 0
+    deduped = json.loads(capsys.readouterr().out)
+    assert deduped["ok"] is True
+    assert deduped["platforms"] == ["grok"]
 
 
 def test_install_dry_run_reports_plan_without_writing(tmp_path, monkeypatch, capsys):

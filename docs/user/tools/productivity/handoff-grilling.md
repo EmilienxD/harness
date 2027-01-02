@@ -1,6 +1,6 @@
 # Handoff grilling
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Write a detailed, self-contained handoff document that preserves the decisions, rationale, rejected alternatives, and evidence from a `grill-me` design session.
 
@@ -27,6 +27,7 @@ Use `handoff-grilling` when a deep design interview (`grill-me`) needs to contin
 | --- | --- |
 | Claude Code | `/handoff-grilling [next-session focus]` |
 | Antigravity | `/handoff-grilling [next-session focus]` |
+| Grok Build | `/handoff-grilling [next-session focus]` |
 | ChatGPT | `$handoff-grilling [next-session focus]` |
 | Pi | `/skill:handoff-grilling [next-session focus]` |
 

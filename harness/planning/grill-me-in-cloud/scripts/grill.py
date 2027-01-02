@@ -1791,7 +1791,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_start = sub.add_parser("start", help="Create a new interview and private working paths outside the checkout.")
     p_start.add_argument("--title", required=True, help="Human title for the interview.")
-    p_start.add_argument("--provider", default=None, help="Optional display provider (e.g. antigravity, claude, codex, pi).")
+    p_start.add_argument("--provider", default=None, help="Optional display provider (e.g. antigravity, claude, codex, grok, pi).")
     p_start.add_argument("--project", default=None, help="Project directory (defaults to current working directory).")
     p_start.add_argument("--json", action="store_true", help="Emit JSON output.")
 

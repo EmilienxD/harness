@@ -48,7 +48,7 @@ export async function DocumentationPage({ slug }: { slug: string }) {
                     alt={platform}
                     width={28}
                     height={28}
-                    className={platform === "ChatGPT" ? "provider-logo__monochrome" : undefined}
+                    className={platform === "ChatGPT" || platform === "Grok Build" ? "provider-logo__monochrome" : undefined}
                   />
                 </span>
               ))}

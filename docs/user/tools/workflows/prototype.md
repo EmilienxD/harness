@@ -1,6 +1,6 @@
 # Prototype
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install prototype`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Name the decision the prototype should inform, or let the agent infer it from th
 | ChatGPT | `$prototype [design question]` |
 | Pi | `/skill:prototype [design question]` |
 | Antigravity | `/prototype [design question]` |
+| Grok Build | `/prototype [design question]` |
 
 ## What happens
 
@@ -27,7 +28,7 @@ The agent frames one question and chooses a logic or UI prototype. It builds the
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The agent follows any user or project prototype instructions first. Otherwise, it checks for uncommitted work and pauses for you to clean the working tree before creating and switching to a new `proto/<prototype-name>` branch. Available browser tooling determines UI verification depth; missing capabilities are reported.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The agent follows any user or project prototype instructions first. Otherwise, it checks for uncommitted work and pauses for you to clean the working tree before creating and switching to a new `proto/<prototype-name>` branch. Available browser tooling determines UI verification depth; missing capabilities are reported.
 
 ## Example
 

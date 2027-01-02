@@ -44,3 +44,8 @@ Leave the file empty to pass all arguments to `agy` unchanged.
 - **ACP hosts:** For an ACP host, prefer native `agy acp`. `agh acp` also forwards stdio without injecting interactive flags. Hosts that recognize native launches by executable name may not track transcripts from the wrapper.
 
 See Google's [CLI reference](https://antigravity.google/docs/cli/reference/) and [CLI changelog](https://antigravity.google/docs/changelog/?tab=cli) for supported native flags.
+
+## Unsupported platforms
+
+- **Pi:** Not required for Pi; this package provides Claude Code, Codex, and Antigravity launchers.
+- **Grok Build:** Grok Build support is not implemented yet (temporarily unsupported).

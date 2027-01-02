@@ -25,13 +25,25 @@ NAMES = {
     "pi": "pi",
     "agy": "agy",
     "antigravity": "agy",
+    "grok": "grok",
+    "cursor": "grok",
 }
 ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
 def executable(provider):
-    for entry in os.get_exec_path():
-        directory = Path(entry.strip('"'))
+    candidates = [Path(entry.strip('"')) for entry in os.get_exec_path()]
+    if provider == "grok":
+        grok_home = os.environ.get("GROK_HOME")
+        if grok_home:
+            candidates.append(Path(grok_home) / "bin")
+        home = (
+            os.environ.get("USERPROFILE" if os.name == "nt" else "HOME")
+            or os.environ.get("HOME")
+        )
+        if home:
+            candidates.append(Path(home) / ".grok" / "bin")
+    for directory in candidates:
         if directory.is_absolute():
             path = shutil.which(str(directory / provider))
             if path:
@@ -45,6 +57,7 @@ def profile_paths(provider):
         "pi": ("PI_CODING_AGENT_DIR",),
         "claude": ("CLAUDE_CONFIG_DIR",),
         "agy": ("XDG_CONFIG_HOME", "LOCALAPPDATA", "APPDATA"),
+        "grok": ("GROK_HOME",),
     }[provider]
     return {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", *names)}
 
@@ -62,9 +75,17 @@ def settings(
         raise Refused("requested_skill_not_verifiable")
     try:
         config = launch_configuration(root)
-        pc = config.get("providers", {}).get(
-            {"codex": "chatgpt", "agy": "antigravity"}.get(provider, provider), {}
-        )
+        providers_cfg = config.get("providers", {})
+        if provider == "grok":
+            pc = (
+                providers_cfg["grok"]
+                if "grok" in providers_cfg
+                else providers_cfg.get("cursor", {})
+            )
+        else:
+            pc = providers_cfg.get(
+                {"codex": "chatgpt", "agy": "antigravity"}.get(provider, provider), {}
+            )
         profile = pc.get("delegations", {}).get("general", {})
         model = model if model is not None else profile.get("model")
         effort = effort if effort is not None else profile.get("effort")
@@ -73,7 +94,7 @@ def settings(
             isinstance(s, str) and s.strip() for s in denied
         ):
             raise Refused("invalid_configuration")
-        if denied and provider != "claude":
+        if denied and provider not in ("claude", "grok"):
             raise Refused("unsupported_restriction")
         if pc.get("command", provider) not in (provider, [provider]):
             raise Refused("custom_provider_commands_unsupported")
@@ -137,6 +158,8 @@ def command(config, channel, native):
                 {"none": "off", "ultra": "max"}.get(config["effort"], config["effort"]),
             ]
             if provider == "pi"
+            else ["--reasoning-effort", config["effort"]]
+            if provider == "grok"
             else ["--effort", config["effort"]]
         )
     if provider == "codex":
@@ -168,6 +191,26 @@ def command(config, channel, native):
             *opts,
             *deny,
         ]
+    elif provider == "grok":
+        deny = (
+            ["--disallowed-tools", ",".join(config["denied"])]
+            if config["denied"]
+            else []
+        )
+        argv = [
+            "--no-leader",
+            "--no-memory",
+            "--no-subagents",
+            "--always-approve",
+            "--output-format",
+            "streaming-json",
+            "--cwd",
+            config["root"],
+            *(["-r", requested] if native else []),
+            *opts,
+            *deny,
+            "-p",
+        ]
     else:
         directory = channels._root() / "native" / channel
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -179,7 +222,7 @@ def command(config, channel, native):
             session = ["--session", str(paths[0])]
         argv = ["--mode", "rpc", "--session-dir", str(directory), *session, *opts]
     return native_command([exe, *argv]), (
-        None if provider == "codex" and not native else requested
+        None if provider in ("codex", "grok") and not native else requested
     )
 
 
@@ -189,6 +232,7 @@ class Stream:
         self.native = self.answer = None
         self.done = self.failed = False
         self.events = 0
+        self._parts = []
 
     def identify(self, value):
         if (
@@ -278,6 +322,35 @@ class Stream:
                     raise Refused("invalid_stream")
                 self.done = True
                 self.failed |= bool(event.get("aborted"))
+        elif self.provider == "grok":
+            if kind == "error":
+                self.failed = True
+            elif kind == "text" and not self.done:
+                data = event.get("data")
+                if isinstance(data, str):
+                    self._parts.append(data)
+            elif kind == "tool_call" and not self.done:
+                self._parts.clear()
+                if event.get("status") in ("failed", "declined", "cancelled"):
+                    self.failed = True
+            elif kind == "tool_call_update":
+                raw_output = event.get("rawOutput")
+                if event.get("status") in ("failed", "declined", "cancelled") or (
+                    isinstance(raw_output, dict)
+                    and raw_output.get("rejected") is True
+                ):
+                    self.failed = True
+            elif kind == "end":
+                if self.done:
+                    raise Refused("invalid_stream")
+                self.identify(event.get("sessionId"))
+                self.done = True
+                self.failed |= event.get("stopReason") not in (
+                    None,
+                    "end_turn",
+                    "stop_sequence",
+                )
+                self.answer = "".join(self._parts)
 
     def finish(self, code, resume=False):
         if self.failed or code != 0:

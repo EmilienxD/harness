@@ -1,6 +1,6 @@
 # Issue writers
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Turn a conversation, request, or plan into editable local Markdown specifications and GitHub issue drafts, preview them offline, and publish with verified native GitHub links when ready. Install with `harness install issue-writers`. See [Get started](../../getting-started.md) for provider options.
 
@@ -19,6 +19,7 @@ Both skills are developer-invoked only and install standalone with no provider h
 | ChatGPT | `$to-spec [focus or draft request]` | `$draft-issues [request, plan, or batch]` |
 | Pi | `/skill:to-spec [focus or draft request]` | `/skill:draft-issues [request, plan, or batch]` |
 | Antigravity | `/to-spec [focus or draft request]` | `/draft-issues [request, plan, or batch]` |
+| Grok Build | `/to-spec [focus or draft request]` | `/draft-issues [request, plan, or batch]` |
 
 After creating editable drafts, either skill can preview, publish, or keep editing. Ask for "draft only" to stop before publication.
 

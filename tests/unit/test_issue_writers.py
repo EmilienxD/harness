@@ -818,7 +818,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
 
     current_catalogue = {name: replace(tool, requires=()) for name, tool in discover().items()}
     assert "pi-issue-workflows" not in current_catalogue
-    assert current_catalogue["issue-writers"].version == "4.0.0"
+    assert current_catalogue["issue-writers"].version == "4.0.1"
 
     previous_catalogue = dict(current_catalogue)
     previous_catalogue["issue-writers"] = replace(_stage_previous_2_3_14(tmp_path), requires=())
@@ -884,7 +884,7 @@ def test_upgrade_from_2_3_14_retires_hooks_and_pi_workflows_and_preserves_user_s
     store = ReceiptStore.load(state / "receipts.json")
     pkgs = store.installation(project, platform.value)["packages"]
     assert set(pkgs) == {"issue-writers", "issue-readers"}
-    assert pkgs["issue-writers"]["version"] == "4.0.0"
+    assert pkgs["issue-writers"]["version"] == "4.0.1"
 
     assert (skills_root / "address-this/SKILL.md").is_file()
     assert (skills_root / "review-this/SKILL.md").is_file()
@@ -980,6 +980,7 @@ def test_upgrade_3_1_shared_project_skills_and_interrupted_publication(tmp_path,
 @pytest.mark.parametrize(("provider", "skill_root"), [
     ("claude", ".claude/skills"), ("chatgpt", ".agents/skills"),
     ("pi", ".pi/skills"), ("antigravity", ".agents/skills"),
+    ("grok", ".agents/skills"),
 ])
 def test_two_fresh_standalone_publishers(tmp_path, monkeypatch, provider, skill_root):
     repo = init_git_repo(tmp_path / "project")

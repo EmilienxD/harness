@@ -1,5 +1,5 @@
 name = "web-toolkit"
-version = "1.6.0"
+version = "1.6.1"
 description = "Skill for local web search and page fetching through the Web Toolkit CLI"
 requires = ["git", "uv"]
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/web-toolkit.md"
@@ -14,6 +14,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

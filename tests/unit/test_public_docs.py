@@ -13,6 +13,7 @@ CANONICAL_PROVIDERS = {
     "ChatGPT": "chatgpt.svg",
     "Pi": "pi.svg",
     "Antigravity": "antigravity.svg",
+    "Grok Build": "grok.svg",
 }
 
 

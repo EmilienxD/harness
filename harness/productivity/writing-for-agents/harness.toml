@@ -1,5 +1,5 @@
 name = "writing-for-agents"
-version = "1.2.0"
+version = "1.2.1"
 description = "Guidance for writing predictable documents consumed by agents"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/productivity/writing-for-agents/SKILL.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

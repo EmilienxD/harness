@@ -1,6 +1,6 @@
 # Set up a Git worktree maker
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install setup-git-worktree-maker`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Run from inside a Git working tree. Arguments describe setup needs, not a branch
 | ChatGPT | `$setup-git-worktree-maker [setup requirements]` |
 | Pi | `/skill:setup-git-worktree-maker [setup requirements]` |
 | Antigravity | `/setup-git-worktree-maker [setup requirements]` |
+| Grok Build | `/setup-git-worktree-maker [setup requirements]` |
 
 ## What happens
 
@@ -29,7 +30,7 @@ The resulting command accepts or prompts for a branch, creates a numbered siblin
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. Requires Git and a working checkout. The generated script, alias, copied paths, and optional `Create Git Worktree` VS Code task depend on the approved plan. Keep personal authentication and native session state out of copied assets.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. Requires Git and a working checkout. The generated script, alias, copied paths, and optional `Create Git Worktree` VS Code task depend on the approved plan. Keep personal authentication and native session state out of copied assets.
 
 ## Example
 

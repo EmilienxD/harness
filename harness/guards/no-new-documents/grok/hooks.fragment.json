@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|StrReplace|Bash|Shell|PowerShell|write|search_replace|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} \"${HOOKS_DIR}/no_new_documents_hook.py\" --grok",
+            "timeout": 15,
+            "failClosed": true
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} \"${HOOKS_DIR}/no_new_documents_hook.py\" --grok",
+            "timeout": 15,
+            "failClosed": true
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|StrReplace|Bash|Shell|PowerShell|write|search_replace|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} \"${HOOKS_DIR}/no_new_documents_hook.py\" --grok",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

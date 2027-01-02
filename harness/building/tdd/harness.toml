@@ -1,5 +1,5 @@
 name = "tdd"
-version = "2.0.0"
+version = "2.0.1"
 description = "Developer-invoked test-driven development through behavior-focused red-green vertical slices"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/building/tdd/SKILL.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

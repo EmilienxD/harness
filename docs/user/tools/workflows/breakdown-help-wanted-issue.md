@@ -1,6 +1,6 @@
 # Break down a help wanted issue
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install breakdown-help-wanted-issue`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Pass a description, spec path, issue number, or GitHub URL. With no argument, it
 | ChatGPT | `$breakdown-help-wanted-issue [request]` |
 | Pi | `/skill:breakdown-help-wanted-issue [request]` |
 | Antigravity | `/breakdown-help-wanted-issue [request]` |
+| Grok Build | `/breakdown-help-wanted-issue [request]` |
 
 ## What happens
 
@@ -27,7 +28,7 @@ The agent reads the request and relevant references, checks project context, exp
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. `git` and authenticated `gh` are required for the default `[AI]-help-wanted` issue lookup and reading GitHub issues. If no issue is found or the lookup fails, provide the request directly. The package installs no project files or configuration.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. `git` and authenticated `gh` are required for the default `[AI]-help-wanted` issue lookup and reading GitHub issues. If no issue is found or the lookup fails, provide the request directly. The package installs no project files or configuration.
 
 ## Example
 

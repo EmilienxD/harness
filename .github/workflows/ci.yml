@@ -110,6 +110,19 @@ jobs:
         shell: bash
         run: printf 'HARNESS_PYTHON=%s\n' "$(python -c 'import sys; print(sys.executable)')" >> "$GITHUB_ENV"
       - run: npm install --global @anthropic-ai/claude-code@2.1.270 @openai/codex@0.167.2 @earendil-works/pi-coding-agent@1.4.0
+      - name: Install Grok Build CLI (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          curl -fsSL https://x.ai/cli/unified/install.sh | bash -s 2.0.31
+          printf '%s\n' "$HOME/.grok/bin" >> "$GITHUB_PATH"
+      - name: Install Grok Build CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:GROK_VERSION = "2.0.31"
+          irm https://x.ai/cli/unified/install.ps1 | iex
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $env:USERPROFILE ".grok\bin")
       - run: npm ci
       - run: npm run check
       - run: npm test

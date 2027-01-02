@@ -1,5 +1,5 @@
 name = "command-guard"
-version = "2.3.0"
+version = "2.4.0"
 description = "Cross-platform PreToolUse guard that denies configured dangerous Bash and PowerShell commands"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/guards/command-guard.md"
 
@@ -20,11 +20,16 @@ status = "supported"
 status = "supported"
 fragment = "antigravity/hooks.fragment.json"
 
+[platforms.grok]
+status = "supported"
+fragment = "grok/hooks.fragment.json"
+companion_fragment = "grok/cursor.hooks.fragment.json"
+
 [[files]]
 src = "command_guard_hook.py"
 dest = "command_guard_hook.py"
 root = "hooks"
-platforms = ["claude", "chatgpt", "antigravity"]
+platforms = ["claude", "chatgpt", "antigravity", "grok"]
 executable = true
 
 [[files]]
@@ -57,7 +62,7 @@ platforms = ["pi"]
 src = "command-guard.toml"
 dest = ".harness/guards/command-guard.toml"
 root = "workspace"
-platforms = ["claude", "chatgpt", "antigravity"]
+platforms = ["claude", "chatgpt", "antigravity", "grok"]
 starter = true
 
 [[files]]

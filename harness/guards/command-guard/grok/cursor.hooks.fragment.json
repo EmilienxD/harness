@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "${PYTHON} \"${HOOKS_DIR}/command_guard_hook.py\" --grok",
+        "matcher": "Shell|Bash|PowerShell",
+        "timeout": 15,
+        "failClosed": true
+      }
+    ]
+  }
+}

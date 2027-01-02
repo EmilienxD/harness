@@ -1,6 +1,6 @@
 # Prefer Fewer Comments
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Encourage concise comments and docstrings in newly written code.
 
@@ -16,7 +16,7 @@ This is a guardrail for supported agent tool calls, not a security sandbox.
 harness install prefer-fewer-comments
 ```
 
-Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted).
+Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, `--platform grok` (alias `cursor`) for Grok Build, or choose another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted; in the Grok Build Terminal UI, run `/hooks-trust` to approve project hooks).
 
 ## Configure the policy
 
@@ -50,4 +50,5 @@ When newly added commentary exceeds the configured budget, the guard reports adv
 - Feedback is advisory and does not revert or block edits.
 - Shell writes and unsupported custom tools may not receive feedback.
 - On Antigravity, the guard tracks native `write_file` and `edit_file` calls using before-and-after file snapshots and appends advice to the tool result. Shell writes through `run_command`, MCP tools, and other unsupported tools are outside native Antigravity coverage.
+- On Grok Build, the guard registers `PostToolUse` in `.grok/hooks/harness.json` for the Terminal UI (requiring `/hooks-trust` at project scope) and `postToolUse` in `.cursor/hooks.json` for Agents Window, covering `Write`/`write`, `Edit`/`MultiEdit`/`StrReplace`/`search_replace`, and supported shell writes (`Bash`/`Shell`/`PowerShell`/`run_terminal_command`). When Agents Window omits diff strings on `StrReplace`, the hook falls back to inspecting the file on disk.
 - Start your session in the project whose policy you want to use.

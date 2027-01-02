@@ -30,6 +30,8 @@ def test_catalogue_declares_shared_three_provider_runtime_and_claude_skill():
     assert tool.support_for("chatgpt").status is SupportStatus.SUPPORTED
     assert tool.support_for("pi").status is SupportStatus.UNSUPPORTED
     assert tool.support_for("antigravity").status is SupportStatus.SUPPORTED
+    assert tool.support_for("grok").status is SupportStatus.UNSUPPORTED
+    assert "temporarily unsupported" in tool.support_for("grok").reason
     local = discover(local=tool.root.parents[2])["agent-launcher"]
     for platform in ("claude", "chatgpt", "pi"):
         assert local.support_for(platform) == tool.support_for(platform)

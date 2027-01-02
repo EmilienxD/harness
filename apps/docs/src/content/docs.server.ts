@@ -13,6 +13,7 @@ export const providerLogos: Record<string, string> = {
   ChatGPT: "/providers/chatgpt.svg",
   Pi: "/providers/pi.svg",
   Antigravity: "/providers/antigravity.svg",
+  "Grok Build": "/providers/grok.svg",
 };
 
 const providerAliases: Record<string, string> = {
@@ -25,6 +26,14 @@ const providerAliases: Record<string, string> = {
   Pi: "Pi",
   Antigravity: "Antigravity",
   "Antigravity CLI": "Antigravity",
+  "Grok Build": "Grok Build",
+  Grok: "Grok Build",
+  grok: "Grok Build",
+  "grok build": "Grok Build",
+  Cursor: "Grok Build",
+  cursor: "Grok Build",
+  "Cursor / Grok Build": "Grok Build",
+  "cursor / grok build": "Grok Build",
 };
 
 function assertNoEmDash(text: string, location: string) {

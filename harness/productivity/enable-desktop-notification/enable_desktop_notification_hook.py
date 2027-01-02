@@ -11,19 +11,54 @@ from desktop_notification import backend_available, send_notification
 
 
 COMMAND = "/enable-desktop-notification"
-PRODUCTS = {"claude": "Claude Code", "chatgpt": "Codex"}
+PRODUCTS = {"claude": "Claude Code", "chatgpt": "Codex", "grok": "Grok Build"}
+
+
+def _is_cursor_schema(payload: object) -> bool:
+    return isinstance(payload, dict) and (
+        "cursor_version" in payload or "conversation_id" in payload
+    )
+
+
+def _event_name(payload: dict) -> str:
+    return str(payload.get("hook_event_name") or payload.get("hookEventName") or "")
+
+
+def _session_id(payload: dict, provider: str) -> str | None:
+    keys = ("session_id", "sessionId", "conversation_id") if provider == "grok" else ("session_id",)
+    for key in keys:
+        value = payload.get(key)
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def _block_prompt(reason: str, provider: str, cursor_schema: bool) -> dict:
+    if provider == "grok" and cursor_schema:
+        return {"continue": False, "user_message": reason}
+    return {"decision": "block", "reason": reason}
+
+
+def _allow_prompt(provider: str, cursor_schema: bool) -> dict:
+    if provider == "grok" and cursor_schema:
+        return {"continue": True}
+    return {}
 
 
 def invocation(payload: dict, provider: str) -> str | None:
     if (provider == "claude" and payload.get("hook_event_name") == "UserPromptExpansion"
             and payload.get("command_name") == COMMAND[1:]):
         return str(payload.get("command_args") or "").strip()
-    if payload.get("hook_event_name") != "UserPromptSubmit":
+    event = _event_name(payload) if provider == "grok" else payload.get("hook_event_name")
+    prompt_events = {"UserPromptSubmit", "beforeSubmitPrompt"} if provider == "grok" else {"UserPromptSubmit"}
+    if event not in prompt_events:
         return None
     words = str(payload.get("prompt") or "").split(maxsplit=1)
     commands = {COMMAND}
     if provider == "chatgpt":
         commands.add("$" + COMMAND[1:])
+    elif provider == "grok":
+        commands.add("@" + COMMAND[1:])
     if words and words[0] in commands:
         return words[1].strip() if len(words) > 1 else ""
     return None
@@ -41,7 +76,21 @@ def preview(text: str, limit: int) -> str:
 
 
 def session_title(payload: dict, provider: str) -> str:
-    session = payload["session_id"]
+    session = _session_id(payload, provider) or ""
+    if provider == "grok":
+        for key in ("workspaceRoot", "workspace_root"):
+            value = payload.get(key)
+            if isinstance(value, str) and value.strip() and Path(value).name:
+                return Path(value).name
+        roots = payload.get("workspace_roots")
+        if isinstance(roots, list):
+            for entry in roots:
+                if isinstance(entry, str) and entry.strip() and Path(entry).name:
+                    return Path(entry).name
+        cwd = payload.get("cwd")
+        if isinstance(cwd, str) and cwd.strip() and Path(cwd).name:
+            return Path(cwd).name
+        return session
     if provider == "chatgpt":
         root = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").expanduser()
         path, identity, title_key = root / "session_index.jsonl", "id", "thread_name"
@@ -68,31 +117,58 @@ def session_title(payload: dict, provider: str) -> str:
 
 
 def handle(payload: dict, provider: str) -> dict:
-    event = payload.get("hook_event_name")
+    event = _event_name(payload) if provider == "grok" else payload.get("hook_event_name")
+    cursor_schema = provider == "grok" and _is_cursor_schema(payload)
     args = invocation(payload, provider)
     if args is not None:
         if args not in {"", "--disable"}:
-            return {"decision": "block", "reason": f"Usage: {COMMAND} [--disable]"}
-        session = payload.get("session_id")
-        if not isinstance(session, str) or not session:
-            return {"decision": "block", "reason": "Cannot enable notifications: session ID is unavailable."}
+            return _block_prompt(f"Usage: {COMMAND} [--disable]", provider, cursor_schema)
+        session = _session_id(payload, provider)
+        if not session:
+            return _block_prompt(
+                "Cannot enable notifications: session ID is unavailable.", provider, cursor_schema
+            )
         path = session_state(provider, session)
         if args == "--disable":
             path.unlink(missing_ok=True)
-            return {"decision": "block", "reason": "Desktop notifications disabled for this session."}
+            return _block_prompt(
+                "Desktop notifications disabled for this session.", provider, cursor_schema
+            )
         if not backend_available():
-            return {"decision": "block", "reason": "Cannot enable notifications: no desktop notification backend is available."}
+            return _block_prompt(
+                "Cannot enable notifications: no desktop notification backend is available.",
+                provider,
+                cursor_schema,
+            )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("{}", encoding="utf-8")
-        return {"decision": "block", "reason": "Desktop notifications enabled for this session."}
+        return _block_prompt(
+            "Desktop notifications enabled for this session.", provider, cursor_schema
+        )
 
-    session = payload.get("session_id")
-    if event != "Stop" or not isinstance(session, str) or not session:
+    if provider == "grok" and event in {"UserPromptSubmit", "beforeSubmitPrompt"}:
+        return _allow_prompt(provider, cursor_schema)
+
+    session = _session_id(payload, provider)
+    stop_events = {"Stop", "stop"} if provider == "grok" else {"Stop"}
+    if event not in stop_events or not session:
         return {}
+    if provider == "grok":
+        if str(payload.get("reason") or "").strip().lower() == "shutdown":
+            return {}
+        if str(payload.get("status") or "").strip().lower() == "aborted":
+            return {}
     if not session_state(provider, session).is_file():
         return {}
     message = payload.get("last_assistant_message")
-    body = preview(message, 240) if isinstance(message, str) and message.strip() else "Turn completed."
+    if not isinstance(message, str) and provider == "grok":
+        message = payload.get("lastAssistantMessage")
+    if isinstance(message, str) and message.strip():
+        body = preview(message, 240)
+    elif provider == "grok" and str(payload.get("status") or "").strip().lower() == "error":
+        body = "Turn failed."
+    else:
+        body = "Turn completed."
     title = preview(session_title(payload, provider), 64)
     send_notification(f"{PRODUCTS[provider]}: {title}", body)
     return {}
@@ -100,15 +176,25 @@ def handle(payload: dict, provider: str) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    provider = "chatgpt" if "--chatgpt" in args else "claude"
-    if hasattr(sys.stdin, "reconfigure"):
-        sys.stdin.reconfigure(encoding="utf-8", errors="strict")
-    payload = json.load(sys.stdin)
+    provider = "grok" if "--grok" in args else "chatgpt" if "--chatgpt" in args else "claude"
+    payload: object = {}
     try:
-        output = handle(payload, provider)
+        if hasattr(sys.stdin, "reconfigure"):
+            sys.stdin.reconfigure(encoding="utf-8", errors="strict")
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict):
+            output = {}
+        else:
+            output = handle(payload, provider)
     except Exception as exc:
-        if invocation(payload, provider) is not None:
-            output = {"decision": "block", "reason": f"Desktop notification command failed: {exc}"}
+        cursor_schema = provider == "grok" and _is_cursor_schema(payload)
+        if isinstance(payload, dict) and invocation(payload, provider) is not None:
+            output = _block_prompt(
+                f"Desktop notification command failed: {exc}", provider, cursor_schema
+            )
+        elif provider == "grok":
+            print(f"Desktop notification failed: {exc}", file=sys.stderr)
+            output = {}
         else:
             output = {"systemMessage": f"Desktop notification failed: {exc}"}
     print(json.dumps(output, ensure_ascii=True))

@@ -1,6 +1,6 @@
 # Writing ADRs
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install writing-adrs`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Provide the agreed behavior, values, limits, and trade-offs. The skill does not 
 | ChatGPT | `$writing-adrs [decision or ADR path]` |
 | Pi | `/skill:writing-adrs [decision or ADR path]` |
 | Antigravity | `/writing-adrs [decision or ADR path]` |
+| Grok Build | `/writing-adrs [decision or ADR path]` |
 
 ## What happens
 
@@ -29,7 +30,7 @@ When an agreed decision changes or reverses, the agent updates the existing ADR 
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. ADRs live under `docs/adr/NNNN-kebab-case-title.md` with an index table in `docs/adr/README.md`. The package installs the authoring skill, not a template in the target project.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. ADRs live under `docs/adr/NNNN-kebab-case-title.md` with an index table in `docs/adr/README.md`. The package installs the authoring skill, not a template in the target project.
 
 ## Example
 

@@ -30,6 +30,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skills-root", type=Path, required=True)
     parser.add_argument("--runtime", type=Path, required=True)
-    parser.add_argument("--provider", choices=("claude", "chatgpt", "pi", "antigravity"), required=True)
+    parser.add_argument("--provider", choices=("claude", "chatgpt", "pi", "antigravity", "grok"), required=True)
     args = parser.parse_args()
     stage(args.skills_root, args.runtime, args.provider)

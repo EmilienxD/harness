@@ -1,6 +1,6 @@
 # Get started
 
-Harness lets you choose the tools you want for Claude Code, ChatGPT, Pi, and Antigravity. Install them for one project or make them available across all your projects.
+Harness lets you choose the tools you want for Claude Code, ChatGPT, Pi, Antigravity, and Grok Build. Install them for one project or make them available across all your projects.
 
 ## Before you start
 
@@ -17,7 +17,7 @@ uvx --from "git+https://github.com/EmilienxD/harness" harness
 1. Choose your agent or agents.
 2. Choose project scope for this repository or user scope for all your projects.
 3. Select the tools you want and review the installation plan before applying it.
-4. Restart your agent. In Pi, restart or run `/reload` and approve project resources when asked.
+4. Restart your agent. In Pi, restart or run `/reload` and approve project resources when asked. In Grok Build, reload or start a new session (and run `/hooks-trust` in the Terminal UI when installing project hooks).
 
 Each tool is independently selectable. You can reopen the catalogue whenever you want to change your selection.
 
@@ -33,7 +33,7 @@ Use these options to control the installation:
 
 | Option | Purpose |
 | --- | --- |
-| `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform antigravity` | Choose one agent |
+| `--platform claude`, `--platform chatgpt`, `--platform pi`, `--platform antigravity`, or `--platform grok` (alias `cursor`) | Choose one agent |
 | `--scope user` | Install across your projects |
 | `--root <path>` | Choose another project |
 | `--dry-run` | Preview changes without applying them |
@@ -50,6 +50,7 @@ Skill commands depend on your agent:
 | ChatGPT | `$tool-name` |
 | Pi | `/skill:tool-name` |
 | Antigravity | `/tool-name` |
+| Grok Build | `/tool-name` |
 
 Some tools provide shorter commands or work automatically. Follow their individual guides.
 

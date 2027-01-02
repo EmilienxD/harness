@@ -1,6 +1,6 @@
 # TODO(HITL)
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Mark deferred code work that needs a human decision with `TODO(HITL)` comments, then investigate and resolve them deliberately one at a time.
 
@@ -25,6 +25,7 @@ Both skills are developer-invoked only.
 | --- | --- | --- |
 | Claude Code | `/mark-as-todo-hitl [deferred work]` | `/address-todo-hitl [marker or scope]` |
 | Antigravity | `/mark-as-todo-hitl [deferred work]` | `/address-todo-hitl [marker or scope]` |
+| Grok Build | `/mark-as-todo-hitl [deferred work]` | `/address-todo-hitl [marker or scope]` |
 | ChatGPT | `$mark-as-todo-hitl [deferred work]` | `$address-todo-hitl [marker or scope]` |
 | Pi | `/skill:mark-as-todo-hitl [deferred work]` | `/skill:address-todo-hitl [marker or scope]` |
 

@@ -82,3 +82,15 @@ def test_nested_routes_recovery_and_mismatches(runtime, tmp_path):
     call(0, tool, "send", *pair(parent), data="follow-up after cancelled wait")
     assert [m["body"] for m in call(1, connect, "recover", child["receipt"])["messages"]][3:] == [
         "follow-up after cancelled wait"]
+
+
+def test_stage_script_supports_grok_provider(runtime, tmp_path):
+    env = {k: os.environ[k] for k in ("PATH", "SystemRoot", "WINDIR", "ComSpec") if k in os.environ}
+    skills = tmp_path / "grok-skills"
+    subprocess.run(
+        [sys.executable, STAGED / "stage.py", "--skills-root", skills, "--runtime", runtime, "--provider", "grok"],
+        check=True,
+        env=env,
+    )
+    assert sorted(f.name for f in skills.iterdir()) == ["connect-agent", "reply-to-agent", "subagents-toolkit"]
+    assert not (skills / "connect-agent/agents/openai.yaml").exists()

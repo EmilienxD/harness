@@ -14,19 +14,26 @@ class Platform(str, Enum):
     CHATGPT = "chatgpt"
     PI = "pi"
     ANTIGRAVITY = "antigravity"
+    GROK = "grok"
 
     @classmethod
     def parse(cls, value: "Platform | str") -> "Platform":
         if isinstance(value, cls):
             return value
+        if isinstance(value, str) and value in PLATFORM_ALIASES:
+            return PLATFORM_ALIASES[value]
         try:
             return cls(value)
         except ValueError as exc:
             raise ValueError(f"unknown platform '{value}'") from exc
 
 
+PLATFORM_ALIASES: dict[str, Platform] = {
+    "cursor": Platform.GROK,
+}
 DESTINATION_ROOTS = frozenset({"platform", "skills", "hooks", "workspace", "extensions", "support"})
 AVAILABLE_PLATFORMS = tuple(Platform)
+PLATFORM_CLI_CHOICES = (*(platform.value for platform in AVAILABLE_PLATFORMS), *PLATFORM_ALIASES)
 DEFAULT_PLATFORMS = (Platform.CLAUDE, Platform.CHATGPT)
 
 
@@ -90,6 +97,15 @@ class PlatformAdapter:
         return settings_merge.merge(base, fragment)
 
     def unmerge_config(self, base: dict, fragment: dict) -> dict:
+        return settings_merge.unmerge(base, fragment)
+
+    def companion_config_path(self, scope_root: Path, is_user: bool) -> Path | None:
+        return None
+
+    def companion_merge_config(self, base: dict, fragment: dict) -> dict:
+        return settings_merge.merge(base, fragment)
+
+    def companion_unmerge_config(self, base: dict, fragment: dict) -> dict:
         return settings_merge.unmerge(base, fragment)
 
 
@@ -207,6 +223,11 @@ class AntigravityAdapter(PlatformAdapter):
         return values
 
 
+class GrokAdapter(PlatformAdapter):
+    def companion_config_path(self, scope_root: Path, is_user: bool) -> Path | None:
+        return scope_root / ".cursor" / "hooks.json"
+
+
 ADAPTERS: dict[Platform, PlatformAdapter] = {
     Platform.CLAUDE: ClaudeAdapter(
         platform=Platform.CLAUDE,
@@ -251,6 +272,20 @@ ADAPTERS: dict[Platform, PlatformAdapter] = {
         config_name="hooks.json",
         supports_local_config=False,
         restart_guidance="Start a new Antigravity session to pick up the changes.",
+    ),
+    Platform.GROK: GrokAdapter(
+        platform=Platform.GROK,
+        product_name="Grok Build",
+        project_platform_dir=".grok",
+        user_platform_dir=".grok",
+        project_skills_dir=".agents/skills",
+        user_skills_dir=".agents/skills",
+        config_name="hooks/harness.json",
+        supports_local_config=False,
+        restart_guidance=(
+            "Run /hooks-trust in the Grok Build Terminal UI for project hooks, "
+            "and reload or start a new Grok Build session to pick up the changes."
+        ),
     ),
 }
 

@@ -2,7 +2,7 @@
 
 # Harness
 
-Harness is a catalogue and installer for small, independently selectable skills, hooks, CLI tools, guards, Pi extensions, and the optional Aboard VS Code extension for **Claude Code**, **ChatGPT**, **Pi**, and **Antigravity**.
+Harness is a catalogue and installer for small, independently selectable skills, hooks, CLI tools, guards, Pi extensions, and the optional Aboard VS Code extension for **Claude Code**, **ChatGPT**, **Pi**, **Antigravity**, and **Grok Build**.
 
 Pick only the tools you want. Most skills run only when you invoke them, hooks act at narrow lifecycle boundaries with editable TOML policies, and you can install per project or across all your projects.
 
@@ -22,8 +22,8 @@ For scripts and automation, use the non-interactive commands:
 # Install packages for Claude Code and ChatGPT (default platforms)
 uvx --from "git+https://github.com/EmilienxD/harness" harness install audit issue-writers
 
-# Target Pi or Antigravity explicitly, or preview with --dry-run
-uvx --from "git+https://github.com/EmilienxD/harness" harness install command-guard --platform antigravity --dry-run
+# Target Pi, Antigravity, or Grok Build (--platform grok, alias cursor) explicitly, or preview with --dry-run
+uvx --from "git+https://github.com/EmilienxD/harness" harness install audit --platform grok --dry-run
 
 # Inspect, upgrade, or remove selections
 uvx --from "git+https://github.com/EmilienxD/harness" harness list
@@ -32,7 +32,7 @@ uvx --from "git+https://github.com/EmilienxD/harness" harness upgrade
 uvx --from "git+https://github.com/EmilienxD/harness" harness uninstall audit
 ```
 
-Invoke skills as `/skill-name` in Claude Code and Antigravity, `$skill-name` in ChatGPT, or `/skill:skill-name` in Pi. Use `--scope user` to install across all projects, `--root <path>` to target another directory, or `--json` for machine-readable output. See [Get started](docs/user/getting-started.md) and [Configuration](docs/user/configuration.md) for scopes, shared roots, and options.
+Invoke skills as `/skill-name` in Claude Code, Antigravity, and Grok Build, `$skill-name` in ChatGPT, or `/skill:skill-name` in Pi. Use `--platform grok` (alias `cursor`) to target Grok Build, `--scope user` to install across all projects, `--root <path>` to target another directory, or `--json` for machine-readable output. See [Get started](docs/user/getting-started.md) and [Configuration](docs/user/configuration.md) for scopes, shared roots, and options.
 
 ## Tools
 

@@ -1,6 +1,6 @@
 # Grill me in cloud
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 Portable skill payload: works in any coding agent runtime that loads `SKILL.md` and can run Python 3.11+.
 
 Turn a plan or design into a visual interview on your own private board. Compare options, explore explanations, and answer questions from your computer or phone. Each round builds on your answers until you and the agent agree on what to build.
@@ -15,20 +15,21 @@ If you prefer to keep the interview entirely in your conversation, use [grill-me
 
 You need your own private board, a Vercel account, and a Supabase project. Follow the [private deployment setup](https://github.com/EmilienxD/harness/tree/main/apps/grill#personal-deployment) before connecting the tool. There is no shared public instance. Keep your deployment address and access code private.
 
-Install for the supported Harness target you use. Run the matching command below, not all four. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
+Install for the supported Harness target you use. Run the matching command below, not all five. See [Get started](../../getting-started.md) for the full installer command and user-wide installation.
 
 ```bash
 harness install grill-me-in-cloud --platform claude
 harness install grill-me-in-cloud --platform chatgpt
 harness install grill-me-in-cloud --platform pi
 harness install grill-me-in-cloud --platform antigravity
+harness install grill-me-in-cloud --platform grok
 ```
 
 The package installs only the shared skill and its helper CLI (plus provider discovery metadata for ChatGPT). It installs no hooks, no Pi extension, no background daemon, and requires neither Aboard nor Paseo. Restart Claude Code or ChatGPT after installation if needed; in Pi, restart or run `/reload`.
 
 ### Using the portable payload in other runtimes
 
-Harness officially installs and tracks receipts for Claude Code, ChatGPT, Pi, and Antigravity (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.gemini/config/skills/grill-me-in-cloud/` at user scope). Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory also works directly in other runtimes that support skills, without installing hooks or depending on Paseo:
+Harness officially installs and tracks receipts for Claude Code, ChatGPT, Pi, Antigravity (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.gemini/config/skills/grill-me-in-cloud/` at user scope), and Grok Build (`.agents/skills/grill-me-in-cloud/` at project scope, `~/.agents/skills/grill-me-in-cloud/` at user scope). Because `grill-me-in-cloud` is a self-contained skill plus Python CLI, the exact same directory also works directly in other runtimes that support skills, without installing hooks or depending on Paseo:
 
 - **Other runtimes:** copy the installed `grill-me-in-cloud` skill directory into the runtime's skill folder and configure `HARNESS_GRILL_URL` and `HARNESS_GRILL_CODE`.
 
@@ -44,6 +45,7 @@ Invoke the skill manually and give the agent your proposal and the constraints y
 - **ChatGPT:** `$grill-me-in-cloud Review the checkout redesign`
 - **Pi:** `/skill:grill-me-in-cloud Review the checkout redesign`
 - **Antigravity:** `/grill-me-in-cloud Review the checkout redesign`
+- **Grok Build:** `/grill-me-in-cloud Review the checkout redesign`
 
 The agent starts an interview, prepares round files and any media outside your project checkout, publishes the round, and shows you the round number, question count, and clickable board link before waiting for your answers. Open the link and enter your access code.
 

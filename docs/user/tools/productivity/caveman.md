@@ -1,6 +1,6 @@
 # Caveman
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Switch the agent to an ultra-compressed communication style that cuts filler words while keeping technical details, code, and exact error messages intact.
 
@@ -24,6 +24,7 @@ Use `caveman` when you want shorter, faster-to-scan replies (and fewer output to
 | --- | --- |
 | Claude Code | `/caveman [request]` |
 | Antigravity | `/caveman [request]` |
+| Grok Build | `/caveman [request]` |
 | ChatGPT | `$caveman [request]` |
 | Pi | `/skill:caveman [request]` |
 

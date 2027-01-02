@@ -21,7 +21,8 @@ CLAUDE = "claude"
 CHATGPT = "chatgpt"
 PI = "pi"
 ANTIGRAVITY = "antigravity"
-COMMAND_PREFIX = {CLAUDE: "/", CHATGPT: "$", PI: "/", ANTIGRAVITY: "/"}
+GROK = "grok"
+COMMAND_PREFIX = {CLAUDE: "/", CHATGPT: "$", PI: "/", ANTIGRAVITY: "/", GROK: "/"}
 
 PROVIDER = CLAUDE
 
@@ -94,7 +95,48 @@ def _configuration(root: Path) -> tuple[tuple[re.Pattern[str], ...], tuple[re.Pa
     return tuple(protected), tuple(unprotected)
 
 
+def _is_cursor_schema(payload: object) -> bool:
+    return isinstance(payload, dict) and (
+        "cursor_version" in payload or "conversation_id" in payload
+    )
+
+
+def _event_name(payload: dict[str, Any]) -> str:
+    return str(payload.get("hook_event_name") or payload.get("hookEventName") or "")
+
+
+def _session_id(payload: dict[str, Any]) -> str:
+    return str(
+        payload.get("session_id")
+        or payload.get("sessionId")
+        or payload.get("conversation_id")
+        or "unknown"
+    )
+
+
+def _grok_root(payload: dict[str, Any]) -> Path:
+    for key in ("workspaceRoot", "workspace_root"):
+        value = payload.get(key)
+        if isinstance(value, str) and value.strip():
+            return Path(value).resolve()
+    roots = payload.get("workspace_roots")
+    if isinstance(roots, list):
+        for entry in roots:
+            if isinstance(entry, str) and entry.strip():
+                return Path(entry).resolve()
+    cwd = payload.get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        return Path(cwd).resolve()
+    for env_key in ("GROK_WORKSPACE_ROOT", "CURSOR_PROJECT_DIR"):
+        env_value = os.environ.get(env_key)
+        if isinstance(env_value, str) and env_value.strip():
+            return Path(env_value).resolve()
+    return Path.cwd().resolve()
+
+
 def _root(payload: dict[str, Any]) -> Path:
+    if PROVIDER == GROK:
+        return _grok_root(payload)
     project = os.environ.get("CLAUDE_PROJECT_DIR") if PROVIDER == CLAUDE else None
     if project:
         return Path(project).resolve()
@@ -238,6 +280,12 @@ def draft_guidance(path: str, root: Path, provider: str, *, tool_cwd: Path | Non
         else ""
     )
     prefix = COMMAND_PREFIX[provider]
+    if provider == GROK:
+        return (
+            f"New doc `{path}` needs approval. Write a draft at `{draft}` instead "
+            f"(do not move/copy it). {existing}Tell the user: "
+            f"`{prefix}approve-doc-draft {path}` or `{prefix}reject-doc-draft {path}`."
+        )
     return (
         f"Creating the new document `{path}` requires the user's approval. Write it as a "
         f"draft at `{draft}` instead. {existing}Never move or copy the draft into place "
@@ -249,11 +297,21 @@ def draft_guidance(path: str, root: Path, provider: str, *, tool_cwd: Path | Non
     )
 
 
-def _deny(path: str, root: Path, tool_cwd: Path) -> None:
-    _deny_reason(draft_guidance(path, root, PROVIDER, tool_cwd=tool_cwd))
+def _deny(path: str, root: Path, tool_cwd: Path, *, cursor_schema: bool = False) -> None:
+    _deny_reason(draft_guidance(path, root, PROVIDER, tool_cwd=tool_cwd), cursor_schema=cursor_schema)
 
 
-def _deny_reason(reason: str) -> None:
+def _deny_reason(reason: str, *, cursor_schema: bool = False) -> None:
+    if PROVIDER == GROK:
+        if cursor_schema:
+            print(json.dumps({
+                "permission": "deny",
+                "user_message": reason,
+                "agent_message": reason,
+            }))
+        else:
+            print(json.dumps({"decision": "deny", "reason": reason}))
+        return
     print(json.dumps({
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -261,6 +319,11 @@ def _deny_reason(reason: str) -> None:
             "permissionDecisionReason": reason,
         }
     }))
+
+
+def _allow_tool(*, cursor_schema: bool = False) -> None:
+    if PROVIDER == GROK:
+        print(json.dumps({"permission": "allow"} if cursor_schema else {}))
 
 
 def new_document(
@@ -291,45 +354,91 @@ def new_document(
 
 
 def guard_tool(payload: dict[str, Any]) -> int:
+    cursor_schema = _is_cursor_schema(payload)
     tool_input = payload.get("tool_input")
+    if tool_input is None and PROVIDER == GROK and "toolInput" in payload:
+        tool_input = payload.get("toolInput")
     if not isinstance(tool_input, dict):
         raise ValueError("file action must contain tool_input")
     tool_name = payload.get("tool_name")
+    if tool_name is None and PROVIDER == GROK:
+        tool_name = payload.get("toolName")
     if not isinstance(tool_name, str):
         raise ValueError("file action must contain a tool name")
     root = _root(payload)
-    tool_cwd = root / (tool_input.get("workdir") or tool_input.get("cwd") or payload.get("cwd") or ".")
+    raw_cwd = (
+        tool_input.get("workdir")
+        or tool_input.get("working_directory")
+        or tool_input.get("cwd")
+        or payload.get("cwd")
+        or "."
+    )
+    tool_cwd = root / (raw_cwd if isinstance(raw_cwd, str) and raw_cwd else ".")
     candidates: list[str] = []
-    if tool_name == "Write":
-        file_path = tool_input.get("file_path")
+    if tool_name in {"Write", "write", "Edit", "StrReplace", "search_replace"}:
+        file_path = tool_input.get("file_path") or tool_input.get("path")
         if not isinstance(file_path, str) or not file_path:
-            raise ValueError("Write input must contain a file path")
+            raise ValueError(f"{tool_name} input must contain a file path")
         candidates.append(file_path)
     elif tool_name == "apply_patch":
         command = tool_input.get("command") or tool_input.get("patch")
         if not isinstance(command, str):
             raise ValueError("apply_patch input must contain a patch")
         candidates.extend(match.group(1).strip() for match in ADD_FILE.finditer(command))
-    elif tool_name in {"Bash", "PowerShell"}:
+    elif tool_name in {"Bash", "PowerShell", "Shell", "run_terminal_command"}:
         command = tool_input.get("command")
+        if command is None and "cmd" in tool_input:
+            command = tool_input.get("cmd")
         if not isinstance(command, str):
             raise ValueError("shell input must contain a command")
         candidates.extend(_shell_candidates(command, tool_cwd))
     if not candidates:
+        _allow_tool(cursor_schema=cursor_schema)
         return 0
     patterns = _configuration(root)
     path = new_document([str(tool_cwd / candidate) for candidate in candidates], root, patterns)
     if path is not None:
-        _deny(path, root, tool_cwd)
+        _deny(path, root, tool_cwd, cursor_schema=cursor_schema)
+    else:
+        _allow_tool(cursor_schema=cursor_schema)
     return 0
 
 
-def _block_prompt(message: str) -> int:
+def _block_prompt(message: str, *, cursor_schema: bool = False) -> int:
+    if PROVIDER == GROK:
+        if cursor_schema:
+            print(json.dumps({"continue": False, "user_message": message}))
+        else:
+            print(json.dumps({"decision": "block", "reason": message}))
+        return 0
     if PROVIDER == CHATGPT:
         print(json.dumps({"decision": "block", "reason": message}))
         return 0
     sys.stderr.write(f"\n\n{message}")
     return 2
+
+
+def _allow_prompt(*, cursor_schema: bool = False) -> int:
+    if PROVIDER == GROK:
+        print(json.dumps({"continue": True} if cursor_schema else {}))
+    return 0
+
+
+def _emit_post_context(context: str | None, *, cursor_schema: bool = False) -> int:
+    if PROVIDER == GROK:
+        if context:
+            if cursor_schema:
+                print(json.dumps({"additional_context": context}))
+            else:
+                print(json.dumps({
+                    "hookSpecificOutput": {
+                        "hookEventName": "PostToolUse",
+                        "additionalContext": context,
+                    }
+                }))
+        else:
+            print(json.dumps({}))
+    return 0
 
 
 def _safe_child(path: Path, root: Path) -> bool:
@@ -502,15 +611,18 @@ def _pending_notice(root: Path) -> str | None:
 
 
 def handle_prompt(payload: dict[str, Any]) -> int:
+    cursor_schema = _is_cursor_schema(payload)
     text = payload.get("prompt")
     match = DRAFT_COMMAND.search(text) if isinstance(text, str) else None
     if match is None:
+        if PROVIDER == GROK:
+            return _allow_prompt(cursor_schema=cursor_schema)
         try:
             root = _root(payload)
         except (OSError, UnicodeError, ValueError):
             return 0
         try:
-            notices = _notice_path(root, str(payload.get("session_id") or "unknown"))
+            notices = _notice_path(root, _session_id(payload))
             notice = _flush_notice(notices)
         except Exception:  # noqa: BLE001
             notice = None
@@ -528,34 +640,63 @@ def handle_prompt(payload: dict[str, Any]) -> int:
             }))
         return 0
     root = _root(payload)
-    notices = _notice_path(root, str(payload.get("session_id") or "unknown"))
+    notices = _notice_path(root, _session_id(payload))
     message, outcomes = draft_command(root, match.group(1), match.group(2))
     if outcomes:
         try:
             _record_outcomes(notices, outcomes)
         except OSError:
             message += "\nThe agent could not be told about this; mention it in your next message."
-    return _block_prompt(message)
+    return _block_prompt(message, cursor_schema=cursor_schema)
+
+
+def handle_post_tool(payload: dict[str, Any]) -> int:
+    cursor_schema = _is_cursor_schema(payload)
+    if PROVIDER != GROK:
+        return 0
+    try:
+        root = _root(payload)
+    except (OSError, UnicodeError, ValueError):
+        return _emit_post_context(None, cursor_schema=cursor_schema)
+    try:
+        notices = _notice_path(root, _session_id(payload))
+        notice = _flush_notice(notices)
+    except Exception:  # noqa: BLE001
+        notice = None
+    return _emit_post_context(notice, cursor_schema=cursor_schema)
 
 
 def main() -> int:
     global PROVIDER
-    PROVIDER = PI if "--pi" in sys.argv[1:] else CHATGPT if "--" + CHATGPT in sys.argv[1:] else CLAUDE
-    payload = {}
+    args = sys.argv[1:]
+    PROVIDER = (
+        GROK if "--grok" in args
+        else PI if "--pi" in args
+        else CHATGPT if "--" + CHATGPT in args
+        else CLAUDE
+    )
+    payload: object = {}
     try:
         if callable(getattr(sys.stdin, "reconfigure", None)):
             sys.stdin.reconfigure(encoding="utf-8", errors="strict")
         payload = json.load(sys.stdin)
         if not isinstance(payload, dict):
             raise ValueError("hook input must be a JSON object")
-        if payload.get("hook_event_name") == "UserPromptSubmit":
+        event = _event_name(payload)
+        if event in {"UserPromptSubmit", "beforeSubmitPrompt"}:
             return handle_prompt(payload)
+        if event in {"PostToolUse", "postToolUse"}:
+            return handle_post_tool(payload)
         return guard_tool(payload)
     except Exception as error:
         reason = f"Document guard could not check this action ({type(error).__name__}): {error}"
-        if isinstance(payload, dict) and payload.get("hook_event_name") == "UserPromptSubmit":
-            return _block_prompt(reason)
-        _deny_reason(reason)
+        cursor_schema = _is_cursor_schema(payload)
+        event = _event_name(payload) if isinstance(payload, dict) else ""
+        if event in {"UserPromptSubmit", "beforeSubmitPrompt"}:
+            return _block_prompt(reason, cursor_schema=cursor_schema)
+        if event in {"PostToolUse", "postToolUse"}:
+            return _emit_post_context(None, cursor_schema=cursor_schema)
+        _deny_reason(reason, cursor_schema=cursor_schema)
         return 0
 
 

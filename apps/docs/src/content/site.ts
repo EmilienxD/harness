@@ -3,7 +3,7 @@ import type { IconName, ToolMeta } from "@/components/docs/content";
 export const siteConfig = {
   name: "Harness",
   title: "Harness documentation",
-  description: "Install and configure Harness skills, hooks, CLI tools, guards, and extensions for Claude Code, ChatGPT, Pi, and Antigravity.",
+  description: "Install and configure Harness skills, hooks, CLI tools, guards, and extensions for Claude Code, ChatGPT, Pi, Antigravity, and Grok Build.",
   repositoryUrl: "https://github.com/EmilienxD/harness",
   repositoryLabel: "Repository",
   editBaseUrl: "https://github.com/EmilienxD/harness/blob/main/docs/user/",

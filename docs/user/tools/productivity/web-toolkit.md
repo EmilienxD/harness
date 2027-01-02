@@ -1,12 +1,12 @@
 # Web toolkit
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Search the web and fetch readable web pages, PDFs, and text documents (including local or private URLs) without leaving your agent.
 
 Harness offers two packages:
 
-- **`web-toolkit`** (Claude Code, ChatGPT/Codex, Pi, Antigravity): a shared skill backed by the `web-toolkit` CLI.
+- **`web-toolkit`** (Claude Code, ChatGPT/Codex, Pi, Antigravity, Grok Build): a shared skill backed by the `web-toolkit` CLI.
 - **`web-toolkit-native`** (Pi only): native `web_search` and `web_fetch` tools instead of the skill, or alongside it.
 
 ## Install
@@ -29,6 +29,7 @@ See [Get started](../../getting-started.md) for provider and scope options.
 | ChatGPT/Codex | `$web-toolkit` |
 | Pi | `/skill:web-toolkit` (or native `web_search` / `web_fetch` with `web-toolkit-native`) |
 | Antigravity | `/web-toolkit` |
+| Grok Build | `/web-toolkit` |
 
 Ask a research question or paste the URL you want read. When long pages exceed the inline preview, the full text is saved locally so the agent can read or search the rest without fetching it again.
 

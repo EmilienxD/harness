@@ -18,8 +18,8 @@ from harness_cli.receipts import ReceiptStore
 
 ROOT = Path(__file__).resolve().parents[2]
 GRILL_PACKAGE = ROOT / "harness" / "planning" / "grill-me-in-cloud"
-PROVEN_SKILL_SHA256 = "ffb6754e7952eac217e9cb2550c1fce4531c60c0d4c3d62d9c5666864e1b5a19"
-PROVEN_CLI_SHA256 = "7d5d644f45089b2145fe11fca51c52eaa752873861cb3f994ebcaa499a482729"
+PROVEN_SKILL_SHA256 = "340e605cba3acd22ff676f415f20189e3346260c4cd24446f910af1c6696047a"
+PROVEN_CLI_SHA256 = "c7c6c507862bde88fdbcfab3bce3c90a6b81d92846c0e3f52c1c60d27cae426b"
 
 
 def _sha256(path: Path) -> str:
@@ -197,7 +197,7 @@ def test_shipped_portable_payload_matches_proven_hashes():
     assert _sha256(cli) == PROVEN_CLI_SHA256
 
 
-@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY))
+@pytest.mark.parametrize("platform", (Platform.CLAUDE, Platform.CHATGPT, Platform.PI, Platform.ANTIGRAVITY, Platform.GROK))
 @pytest.mark.parametrize("scope", ("project", "user"))
 def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope, tmp_path, monkeypatch):
     monkeypatch.setenv("PI_CODING_AGENT_DIR", str(tmp_path / "pi-agent"))
@@ -238,6 +238,11 @@ def test_clean_install_reinstall_and_uninstall_across_platforms(platform, scope,
         assert not (skill.parent / "agents" / "openai.yaml").exists()
         assert not (target.install_root / "hooks").exists()
         assert not (target.install_root / "hooks.json").exists()
+    elif platform is Platform.GROK:
+        assert skill == (target.scope_root / ".agents" / "skills" / "grill-me-in-cloud" / "SKILL.md")
+        assert not (skill.parent / "agents" / "openai.yaml").exists()
+        assert not (target.scope_root / ".grok").exists()
+        assert not (target.scope_root / ".cursor").exists()
 
     assert installer.reconcile({"grill-me-in-cloud"}) == []
 
@@ -303,7 +308,7 @@ def test_receipt_driven_upgrade_from_baseline_retires_relays_and_preserves_user_
 
     packages = installed_packages(target, reloaded)
     assert set(packages) == {"grill-me-in-cloud"}
-    assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
+    assert packages["grill-me-in-cloud"]["version"] == "3.1.1"
 
     assert not target.destination_path("skills", "grill-me-in-cloud/scripts/download_grill_image.py").exists()
     assert _sha256(target.destination_path("skills", "grill-me-in-cloud/SKILL.md")) == PROVEN_SKILL_SHA256
@@ -347,7 +352,7 @@ def test_pi_upgrade_preserves_pi_transport_when_command_guard_still_requires_it(
 
     packages = installed_packages(target, reloaded)
     assert "grill-me-in-cloud" in packages
-    assert packages["grill-me-in-cloud"]["version"] == "3.1.0"
+    assert packages["grill-me-in-cloud"]["version"] == "3.1.1"
     assert "command-guard" in packages
     assert "pi-transport" in packages
     assert not package_root(target.install_root, "grill-me-in-cloud").exists()

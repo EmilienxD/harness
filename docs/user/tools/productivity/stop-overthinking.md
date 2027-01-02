@@ -1,6 +1,6 @@
 # Stop overthinking
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Cut through analysis paralysis with a short, practical go/no-go call and clear next steps.
 
@@ -28,6 +28,7 @@ Use `stop-overthinking` after the main options and risks are already in the conv
 | --- | --- |
 | Claude Code | `/stop-overthinking [decision or question]` |
 | Antigravity | `/stop-overthinking [decision or question]` |
+| Grok Build | `/stop-overthinking [decision or question]` |
 | ChatGPT | `$stop-overthinking [decision or question]` |
 | Pi | `/skill:stop-overthinking [decision or question]` |
 

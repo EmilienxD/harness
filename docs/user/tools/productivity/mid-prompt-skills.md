@@ -45,6 +45,10 @@ When you write something like `Investigate this change, then /decisions`, consec
 
 See Google's documentation for [PreInvocation hooks](https://antigravity.google/docs/hooks/), [ACP hook working directory](https://antigravity.google/docs/ide/extensions/acp/), [agent skills](https://antigravity.google/docs/skills/), and [CLI discovery precedence](https://antigravity.google/docs/customization-discovery/?tab=cli).
 
+### Grok Build (unsupported)
+
+Grok Build prompt hooks (`UserPromptSubmit` and `beforeSubmitPrompt`) discard allowing stdout, so mid-prompt skill injection is not supported on Grok Build. Invoke skills at the start of a prompt with `/skill-name`.
+
 ## Practical tips
 
 - If a mid-prompt mention stays plain text, confirm the skill is in one of the searched locations (or select it with ChatGPT's skill picker).

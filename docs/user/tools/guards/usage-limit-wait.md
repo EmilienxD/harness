@@ -25,3 +25,4 @@ Usage Limit Wait has no TOML policy file or editable wait schedule. It operates 
 - Depends on the provider's usage reader supplying a usable reset signal.
 - If reading usage state fails, the hook fails open instead of stalling the session.
 - **Pi:** Not supported. Token and cost telemetry does not provide a subscription quota reset signal.
+- **Grok Build:** Not supported. Usage-limit waiting is not supported for Grok Build.

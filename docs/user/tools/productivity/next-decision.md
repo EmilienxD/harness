@@ -1,6 +1,6 @@
 # Next decision
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Work through a plan's open decisions one at a time, with four focused options and a clear recommendation in each round.
 
@@ -28,6 +28,7 @@ Use `next-decision` when a plan or design has several unresolved questions and y
 | --- | --- |
 | Claude Code | `/next-decision [plan or topic]` |
 | Antigravity | `/next-decision [plan or topic]` |
+| Grok Build | `/next-decision [plan or topic]` |
 | ChatGPT | `$next-decision [plan or topic]` |
 | Pi | `/skill:next-decision [plan or topic]` |
 

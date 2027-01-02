@@ -373,7 +373,9 @@ def test_tui_offers_antigravity_explicitly_and_marks_unsupported_packages(antigr
 
     assert cli.catalogue_menu(root=antigravity_env.project) == 0
     provider_step = next(e for e in events if e[0] == "multiselect" and e[1] == "Select providers")
-    assert [label for label, _ in provider_step[2]] == ["Claude Code", "ChatGPT", "Pi", "Antigravity"]
+    assert [label for label, _ in provider_step[2]] == [
+        "Claude Code", "ChatGPT", "Pi", "Antigravity", "Grok Build",
+    ]
     pkg_step = next(e for e in events if e[0] == "multiselect" and e[1] == "Select packages")
     badges = dict(pkg_step[2])
     assert badges["caveman"] == ""

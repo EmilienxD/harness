@@ -91,6 +91,10 @@ class Target:
         return self.adapter.config_path(self.scope_root, self.is_user, False)
 
     @property
+    def companion_settings_path(self) -> Path | None:
+        return self.adapter.companion_config_path(self.scope_root, self.is_user)
+
+    @property
     def gitignore_path(self) -> Path:
         return self.install_root / ".gitignore" if self.is_user else self.scope_root / ".gitignore"
 
@@ -116,16 +120,24 @@ class Target:
             current = current.parent
         return path
 
-    def read_settings(self) -> dict[str, Any]:
-        if not self.settings_path.is_file():
+    def _read_json_config(self, path: Path) -> dict[str, Any]:
+        if not path.is_file():
             return {}
         try:
-            value = json.loads(self.settings_path.read_text(encoding="utf-8-sig"))
+            value = json.loads(path.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as exc:
-            raise InstallError(f"{self.settings_path} is not valid JSON: {exc}") from exc
+            raise InstallError(f"{path} is not valid JSON: {exc}") from exc
         if not isinstance(value, dict):
-            raise InstallError(f"{self.settings_path} must contain a JSON object")
+            raise InstallError(f"{path} must contain a JSON object")
         return value
+
+    def read_settings(self) -> dict[str, Any]:
+        return self._read_json_config(self.settings_path)
+
+    def read_companion_settings(self) -> dict[str, Any]:
+        if self.companion_settings_path is None:
+            return {}
+        return self._read_json_config(self.companion_settings_path)
 
 
 def _python_command() -> tuple[str, list[str]]:
@@ -183,11 +195,12 @@ def _substitute(value: Any, target: Target, python: tuple[str, list[str]] | None
             if python is None:
                 raise InstallError("this package requires Python 3.11+")
             command = [python[0], *python[1]]
-            if target.platform is Platform.CHATGPT and os.name == "nt":
+            if target.platform in (Platform.CHATGPT, Platform.GROK) and os.name == "nt":
                 launcher = Path(python[0]).as_posix()
                 if any(char.isspace() for char in launcher):
+                    product = "Codex" if target.platform is Platform.CHATGPT else target.adapter.product_name
                     raise InstallError(
-                        f"Codex hooks require a Python path without spaces on Windows: {launcher}"
+                        f"{product} hooks require a Python path without spaces on Windows: {launcher}"
                     )
             else:
                 launcher = subprocess.list2cmdline(command) if os.name == "nt" else shlex.join(command)
@@ -573,6 +586,18 @@ class CatalogueInstaller:
             return settings_merge.merge(fragment, {"packages": [entry]})
         return fragment
 
+    def _companion_fragment(self, tool: Tool) -> dict:
+        return tool.companion_fragment_for(self.target.platform)
+
+    def _prune_empty_parents(self, path: Path) -> None:
+        current = path.parent
+        while current != self.target.scope_root and self.target.scope_root in current.parents:
+            try:
+                current.rmdir()
+            except OSError:
+                break
+            current = current.parent
+
     def _skill_links(self, tool: Tool) -> dict[Path, Path]:
         if self.target.platform is not Platform.CLAUDE or self.skill_mode != "symlink":
             return {}
@@ -888,6 +913,8 @@ class CatalogueInstaller:
     def _local_paths(self, resolved: list[ResolvedPackage]) -> set[Path]:
         packages = self.installation["packages"]
         paths = {self.target.settings_path}
+        if self.target.companion_settings_path is not None:
+            paths.add(self.target.companion_settings_path)
         if any(isinstance(receipt.get("gitignoreBlock"), str) for receipt in packages.values()):
             paths.add(self.target.gitignore_path)
         paths.update(
@@ -1275,8 +1302,18 @@ class CatalogueInstaller:
         payloads = self._payloads(tool)
         cache = self._pi_caches.get((tool.name, tool.version))
         raw_fragment = self._fragment(tool, pi_package)
-        python = _python_command() if "${PYTHON}" in json.dumps(raw_fragment) else None
+        raw_companion = self._companion_fragment(tool)
+        if raw_companion and self.target.companion_settings_path is None:
+            raise InstallError(
+                f"{tool.name}: companion_fragment is not supported for {self.target.adapter.product_name}"
+            )
+        needs_python = (
+            "${PYTHON}" in json.dumps(raw_fragment)
+            or "${PYTHON}" in json.dumps(raw_companion)
+        )
+        python = _python_command() if needs_python else None
         fragment = _substitute(raw_fragment, self.target, python)
+        companion_fragment = _substitute(raw_companion, self.target, python)
         before = self.target.read_settings()
         style = self.target.settings_path.read_bytes() if self.target.settings_path.is_file() else b""
         base = before
@@ -1289,6 +1326,12 @@ class CatalogueInstaller:
                 fragment["packages"] = [{**previous, "source": self._pi_source(tool)}]
             base = self.target.adapter.unmerge_config(before, prior_receipt.get("fragment", {}))
         merged = self.target.adapter.merge_config(base, fragment) if fragment else base
+        companion_before = self.target.read_companion_settings() if companion_fragment else {}
+        companion_merged = (
+            self.target.adapter.companion_merge_config(companion_before, companion_fragment)
+            if companion_fragment
+            else companion_before
+        )
         if cache:
             archive, destination = cache
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -1451,6 +1494,26 @@ class CatalogueInstaller:
                 if cache and prior_receipt.get("piPackage") != self._pi_source(tool):
                     previous_fragment.pop("packages", None)
                 fragment = settings_merge.merge(previous_fragment, fragment)
+        if companion_fragment and self.target.companion_settings_path is not None:
+            _write_json(self.target.companion_settings_path, companion_merged)
+            recorded_companion = settings_merge.additions(companion_before, companion_fragment)
+            if (
+                "version" in companion_fragment
+                and "version" not in recorded_companion
+                and companion_before.get("version") == companion_fragment["version"]
+                and any(
+                    isinstance(other_receipt.get("companion_fragment"), dict)
+                    and other_receipt["companion_fragment"].get("version") == companion_fragment["version"]
+                    for other_name, other_receipt in self.installation["packages"].items()
+                    if other_name != tool.name
+                )
+            ):
+                recorded_companion = {"version": companion_fragment["version"], **recorded_companion}
+            if prior_receipt and isinstance(prior_receipt.get("companion_fragment"), dict):
+                recorded_companion = settings_merge.merge(
+                    deepcopy(prior_receipt["companion_fragment"]), recorded_companion
+                )
+            companion_fragment = recorded_companion
         block = f"{tool.name}:{self.target.platform.value}"
         ignore_files = []
         for path, patterns in self._ignore_locations(tool).items():
@@ -1503,6 +1566,7 @@ class CatalogueInstaller:
                 and any(payload.root == "skills" for payload in self._payloads(tool))
             ) else "copy",
             "fragment": fragment,
+            **({"companion_fragment": companion_fragment} if companion_fragment else {}),
             "gitignoreFiles": ignore_files,
             "actions": [{"type": action.type, **action.data} for action in tool.actions],
             **({"piPackage": self._pi_source(tool)} if cache else {}),
@@ -1555,13 +1619,7 @@ class CatalogueInstaller:
                 and sha256(path) == record.get("digest")
             ):
                 path.unlink()
-                current = path.parent
-                while current != self.target.scope_root and self.target.scope_root in current.parents:
-                    try:
-                        current.rmdir()
-                    except OSError:
-                        break
-                    current = current.parent
+                self._prune_empty_parents(path)
         for record in receipt.get("links", []):
             link = Path(record["path"])
             if (
@@ -1597,10 +1655,51 @@ class CatalogueInstaller:
             if not fragment:
                 fragment = None
         if isinstance(fragment, dict) and fragment and self.target.settings_path.is_file():
-            _write_json(
-                self.target.settings_path,
-                self.target.adapter.unmerge_config(self.target.read_settings(), fragment),
-            )
+            updated = self.target.adapter.unmerge_config(self.target.read_settings(), fragment)
+            if self.target.platform is Platform.GROK and not updated:
+                self.target.settings_path.unlink()
+                self._prune_empty_parents(self.target.settings_path)
+            else:
+                _write_json(self.target.settings_path, updated)
+        companion_path = self.target.companion_settings_path
+        companion_fragment = receipt.get("companion_fragment")
+        if (
+            companion_path is not None
+            and isinstance(companion_fragment, dict)
+            and companion_fragment
+            and companion_path.is_file()
+        ):
+            if companion_path.is_symlink():
+                raise InstallError(f"refusing to modify symlink {companion_path}")
+            shared_companion: list[dict] = []
+            for other_name, other_receipt in self.installation["packages"].items():
+                if other_name == name:
+                    continue
+                other_companion = other_receipt.get("companion_fragment")
+                tool = self.available.get(other_name)
+                if tool is not None:
+                    raw = self._companion_fragment(tool)
+                    if raw:
+                        try:
+                            other_companion = _substitute(
+                                raw,
+                                self.target,
+                                _python_command() if "${PYTHON}" in json.dumps(raw) else None,
+                            )
+                        except InstallError:
+                            pass
+                if isinstance(other_companion, dict) and other_companion:
+                    shared_companion.append(other_companion)
+            companion_fragment = settings_merge.remove_shared(companion_fragment, shared_companion)
+            if isinstance(companion_fragment, dict) and companion_fragment:
+                updated_companion = self.target.adapter.companion_unmerge_config(
+                    self.target.read_companion_settings(), companion_fragment
+                )
+                if updated_companion:
+                    _write_json(companion_path, updated_companion)
+                else:
+                    companion_path.unlink()
+                    self._prune_empty_parents(companion_path)
         replacement_paths = {
             path.parent / pattern
             for path, patterns in (replacement_ignores or {}).items()

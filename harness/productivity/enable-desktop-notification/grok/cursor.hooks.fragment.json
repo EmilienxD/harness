@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "${PYTHON} \"${HOOKS_DIR}/enable_desktop_notification_hook.py\" --grok",
+        "timeout": 15
+      }
+    ],
+    "stop": [
+      {
+        "command": "${PYTHON} \"${HOOKS_DIR}/enable_desktop_notification_hook.py\" --grok",
+        "timeout": 15
+      }
+    ]
+  }
+}

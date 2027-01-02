@@ -11,7 +11,7 @@ from pathlib import Path
 
 VERSION = "3.4.0"
 SKILLS = ("subagents-toolkit", "connect-agent", "reply-to-agent")
-PROVIDERS = ("claude", "chatgpt", "pi", "antigravity")
+PROVIDERS = ("claude", "chatgpt", "pi", "antigravity", "grok")
 
 
 def build(wheel: Path, destination: Path, tool_dir: Path):

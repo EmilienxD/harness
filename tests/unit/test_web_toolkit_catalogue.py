@@ -147,3 +147,24 @@ def test_antigravity_installs_shared_skill_without_changing_hooks_or_openai_meta
 
     assert not target.destination_path("skills", "web-toolkit/SKILL.md").exists()
     assert hooks.read_text(encoding="utf-8") == original
+
+
+def test_grok_installs_shared_skill_without_changing_hooks_or_openai_metadata(tmp_path, installed_actions):
+    target, catalogue = installer(tmp_path, Platform.GROK)
+    hooks = target.settings_path
+    hooks.parent.mkdir(parents=True)
+    original = '{"hooks": {}}\n'
+    hooks.write_text(original, encoding="utf-8")
+
+    catalogue.reconcile({"web-toolkit"})
+
+    assert target.destination_path("skills", "web-toolkit/SKILL.md").is_file()
+    assert not target.destination_path("skills", "web-toolkit/agents/openai.yaml").exists()
+    assert hooks.read_text(encoding="utf-8") == original
+    assert not target.companion_settings_path.exists()
+    assert installed_actions == []
+
+    catalogue.reconcile(set())
+
+    assert not target.destination_path("skills", "web-toolkit/SKILL.md").exists()
+    assert hooks.read_text(encoding="utf-8") == original

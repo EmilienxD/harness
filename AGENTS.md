@@ -32,6 +32,8 @@ operations distinct from the persistent runtime (channel, worker and legacy reco
 - `docs/CLAUDE-REFERENCES/`: mirrored official Claude Code documentation.
 - `docs/CHATGPT-REFERENCES/`: mirrored official ChatGPT documentation.
 - `docs/PI-REFERENCES/`: mirrored official Pi documentation, API declarations, and selected extension examples.
+- `docs/ANTIGRAVITY-REFERENCES/`: mirrored official Antigravity documentation.
+- `docs/GROK-REFERENCES/`: mirrored official Grok Build (Agents Window and Terminal UI) documentation.
 - `docs/user/tools/`: per-tool guides across providers; keep support status and acceptance evidence with each tool.
 - `docs/user/configuration.md`: shared installation roots, ownership, settings and dependency packaging.
 - `scripts/update_references.py`: refreshes the mirrored upstream documentation.
@@ -115,7 +117,7 @@ uv sync
 uv run harness
 uv run harness --help
 uv run pytest
-uv run python scripts/update_references.py docs/CLAUDE-REFERENCES docs/CHATGPT-REFERENCES docs/PI-REFERENCES
+uv run python scripts/update_references.py docs/CLAUDE-REFERENCES docs/CHATGPT-REFERENCES docs/PI-REFERENCES docs/ANTIGRAVITY-REFERENCES docs/GROK-REFERENCES
 ```
 
 For Aboard commands, work from `apps/aboard/` and follow its local `AGENTS.md`.
@@ -138,4 +140,4 @@ For Aboard commands, work from `apps/aboard/` and follow its local `AGENTS.md`.
 ## References
 
 - Use the `writing-for-agents` skill when writing or updating skills, agent rules, or agent-facing references.
-- For provider skills, hooks/extensions, configuration, sessions, or permissions, consult `docs/CHATGPT-REFERENCES/`, `docs/CLAUDE-REFERENCES/`, or `docs/PI-REFERENCES/` before relying on memory. Complete your search with web searches if you cannot find what you need there.
+- For provider skills, hooks/extensions, configuration, sessions, or permissions, consult `docs/CHATGPT-REFERENCES/`, `docs/CLAUDE-REFERENCES/`, `docs/PI-REFERENCES/`, `docs/ANTIGRAVITY-REFERENCES/`, or `docs/GROK-REFERENCES/` before relying on memory. Complete your search with web searches if you cannot find what you need there.

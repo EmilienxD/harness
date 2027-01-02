@@ -1,5 +1,5 @@
 name = "read-all-adrs"
-version = "1.2.0"
+version = "1.2.1"
 description = "Reads every project ADR for complete architectural context"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/planning/read-all-adrs/SKILL.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

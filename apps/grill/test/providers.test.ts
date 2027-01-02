@@ -7,8 +7,9 @@ import {
   resolveProviderDisplay,
 } from "../src/lib/grill-providers.ts";
 
-test("known providers resolve to their branded names and icons, including Antigravity", () => {
+test("known providers resolve to their branded names and icons, including Antigravity and Grok Build", () => {
   assert.ok(KNOWN_PROVIDERS.includes("antigravity"));
+  assert.ok(KNOWN_PROVIDERS.includes("grok"));
   assert.deepEqual(resolveProviderDisplay("claude"), {
     id: "claude",
     name: "Claude",
@@ -45,6 +46,14 @@ test("known providers resolve to their branded names and icons, including Antigr
     icon: "/antigravity.svg",
     known: true,
   });
+  for (const alias of ["grok", "grok-build", "Grok Build", "cursor"]) {
+    assert.deepEqual(resolveProviderDisplay(alias), {
+      id: alias,
+      name: "Grok Build",
+      icon: "/grok.svg",
+      known: true,
+    });
+  }
 });
 
 test("unknown or missing provider metadata falls back cleanly without gating access", () => {

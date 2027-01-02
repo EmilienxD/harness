@@ -1,6 +1,6 @@
 # Setup command aliases
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Add or modify persistent shell command aliases across PowerShell, Bash, and Zsh.
 
@@ -24,6 +24,7 @@ Use `setup-command-aliases` when you want a quick shell shortcut (for example, `
 | --- | --- |
 | Claude Code | `/setup-command-aliases [alias request]` |
 | Antigravity | `/setup-command-aliases [alias request]` |
+| Grok Build | `/setup-command-aliases [alias request]` |
 | ChatGPT | `$setup-command-aliases [alias request]` |
 | Pi | `/skill:setup-command-aliases [alias request]` |
 

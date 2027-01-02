@@ -2,7 +2,7 @@
 
 <img class="harness-hero" src="assets/harness_banner.png" alt="Harness ship sailing through rough water">
 
-Harness adds independently selectable skills, hooks, CLI tools, guards, and extensions to Claude Code, ChatGPT, Pi, and Antigravity. Start with [Get started](getting-started.md) to choose your agent and install your tools.
+Harness adds independently selectable skills, hooks, CLI tools, guards, and extensions to Claude Code, ChatGPT, Pi, Antigravity, and Grok Build. Start with [Get started](getting-started.md) to choose your agent and install your tools.
 
 ## Plan with confidence
 

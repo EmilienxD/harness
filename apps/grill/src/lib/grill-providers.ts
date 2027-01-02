@@ -5,7 +5,7 @@ export type ProviderDisplay = {
   known: boolean;
 };
 
-export const KNOWN_PROVIDERS = ["claude", "chatgpt", "codex", "pi", "antigravity"] as const;
+export const KNOWN_PROVIDERS = ["claude", "chatgpt", "codex", "pi", "antigravity", "grok"] as const;
 
 const KNOWN_PROVIDER_DISPLAY: Record<string, { name: string; icon: string }> = {
   claude: { name: "Claude", icon: "/anthropic.svg" },
@@ -17,6 +17,10 @@ const KNOWN_PROVIDER_DISPLAY: Record<string, { name: string; icon: string }> = {
   pi: { name: "Pi", icon: "/pi.svg" },
   antigravity: { name: "Antigravity", icon: "/antigravity.svg" },
   agy: { name: "Antigravity", icon: "/antigravity.svg" },
+  grok: { name: "Grok Build", icon: "/grok.svg" },
+  "grok-build": { name: "Grok Build", icon: "/grok.svg" },
+  "grok build": { name: "Grok Build", icon: "/grok.svg" },
+  cursor: { name: "Grok Build", icon: "/grok.svg" },
 };
 
 export const GENERIC_PROVIDER_ICON = "/provider-generic.svg";

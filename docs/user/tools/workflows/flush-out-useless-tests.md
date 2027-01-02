@@ -1,6 +1,6 @@
 # Flush out useless tests
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install flush-out-useless-tests`. See [installation and scope](../../getting-started.md).
 
@@ -18,6 +18,7 @@ This skill is developer-invoked only; agents do not trigger it automatically.
 | ChatGPT | `$flush-out-useless-tests [path or module]` |
 | Pi | `/skill:flush-out-useless-tests [path or module]` |
 | Antigravity | `/flush-out-useless-tests [path or module]` |
+| Grok Build | `/flush-out-useless-tests [path or module]` |
 
 ## What happens
 
@@ -28,7 +29,7 @@ This skill is developer-invoked only; agents do not trigger it automatically.
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs only the skill and uses your project's existing test runner.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The package installs only the skill and uses your project's existing test runner.
 
 ## Example
 

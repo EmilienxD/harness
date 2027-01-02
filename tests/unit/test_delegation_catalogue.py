@@ -66,7 +66,7 @@ def test_shared_subagents_skill_is_model_invocable(provider) -> None:
         assert yaml.safe_load(interface.read_text(encoding="utf-8"))["policy"]["allow_implicit_invocation"] is True
 
 
-@pytest.mark.parametrize("provider", ["claude", "chatgpt", "pi", "antigravity"])
+@pytest.mark.parametrize("provider", ["claude", "chatgpt", "pi", "antigravity", "grok"])
 def test_subagents_installs_skills_without_communication_hooks(provider) -> None:
     tool = discover()["subagents"]
     assert not tool.fragment_for(provider)

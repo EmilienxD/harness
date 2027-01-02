@@ -184,3 +184,71 @@ def test_empty_args_commands_are_identified_by_command():
     b = {"hooks": {"PreToolUse": [group(hook("make test"), matcher="Edit")]}}
     merged = merge(a, b)
     assert len(merged["hooks"]["PreToolUse"][0]["hooks"]) == 2
+
+
+def test_flat_cursor_hooks_keep_same_script_with_different_matchers_distinct():
+    first = {
+        "version": 1,
+        "hooks": {
+            "preToolUse": [
+                {"command": "python /repo/.grok/hooks/guard.py --grok", "matcher": "Shell"},
+            ]
+        },
+    }
+    second = {
+        "version": 1,
+        "hooks": {
+            "preToolUse": [
+                {"command": "python /repo/.grok/hooks/guard.py --grok", "matcher": "Write"},
+            ]
+        },
+    }
+    merged = merge(first, second)
+    assert merged["version"] == 1
+    assert [entry["matcher"] for entry in merged["hooks"]["preToolUse"]] == ["Shell", "Write"]
+
+    after_remove_first = unmerge(merged, first)
+    assert after_remove_first == second
+
+
+def test_flat_cursor_hook_normalizes_grok_and_cursor_hook_paths_across_interpreters():
+    installed = {
+        "version": 1,
+        "hooks": {
+            "preToolUse": [
+                {"command": "C:/Python312/python.exe C:/proj/.grok/hooks/guard.py --grok", "matcher": "Shell"},
+                {"command": "/usr/bin/python3 /repo/.cursor/hooks/other.py --grok", "matcher": "Write"},
+            ]
+        },
+    }
+    updated = {
+        "version": 1,
+        "hooks": {
+            "preToolUse": [
+                {"command": "/opt/python3/bin/python /other/.grok/hooks/guard.py --grok", "matcher": "Shell"},
+                {"command": "python3 .cursor/hooks/other.py --grok", "matcher": "Write"},
+            ]
+        },
+    }
+    merged = merge(installed, updated)
+    assert merged == updated
+    assert unmerge(installed, updated) == {}
+
+
+def test_unmerge_preserves_cursor_version_while_user_hooks_remain_and_drops_when_empty():
+    fragment = {
+        "version": 1,
+        "hooks": {
+            "preToolUse": [
+                {"command": "python /repo/.grok/hooks/guard.py --grok", "matcher": "Shell"},
+            ]
+        },
+    }
+    user_hook = {"command": "./hooks/format.sh"}
+    with_user = merge({"version": 1, "hooks": {"afterFileEdit": [user_hook]}}, fragment)
+
+    after_with_user = unmerge(with_user, fragment)
+    assert after_with_user == {"version": 1, "hooks": {"afterFileEdit": [user_hook]}}
+
+    standalone = merge({}, fragment)
+    assert unmerge(standalone, fragment) == {}

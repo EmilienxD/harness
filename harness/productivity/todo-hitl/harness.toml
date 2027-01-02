@@ -1,5 +1,5 @@
 name = "todo-hitl"
-version = "1.2.0"
+version = "1.2.1"
 description = "Mark deferred code work for human review and address it deliberately"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/todo-hitl.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

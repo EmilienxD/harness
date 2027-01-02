@@ -1,6 +1,6 @@
 # Test-driven development
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install tdd`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Include the observable behavior you expect.
 | ChatGPT | `$tdd <feature or bug>` |
 | Pi | `/skill:tdd <feature or bug>` |
 | Antigravity | `/tdd <feature or bug>` |
+| Grok Build | `/tdd <feature or bug>` |
 
 ## What happens
 
@@ -29,7 +30,7 @@ When a failing test would need expensive or brittle setup, the agent uses the cl
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs the skill and testing/mocking guidelines, with no test runner or project configuration. The agent uses your project's existing tests, ADRs, and repository instructions when present.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The package installs the skill and testing/mocking guidelines, with no test runner or project configuration. The agent uses your project's existing tests, ADRs, and repository instructions when present.
 
 ## Example
 

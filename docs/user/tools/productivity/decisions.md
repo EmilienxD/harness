@@ -1,6 +1,6 @@
 # Decisions
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Review choices already made in the current conversation and surface only the important ones where confidence remains low.
 
@@ -28,6 +28,7 @@ Run `decisions` after an implementation task or design discussion to catch shaky
 | --- | --- |
 | Claude Code | `/decisions [focus]` |
 | Antigravity | `/decisions [focus]` |
+| Grok Build | `/decisions [focus]` |
 | ChatGPT | `$decisions [focus]` |
 | Pi | `/skill:decisions [focus]` |
 

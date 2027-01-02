@@ -18,7 +18,13 @@ from harness_cli.installer import (
 )
 from harness_cli.installer_cli import UsageError, run as run_installer_command
 from harness_cli.manifest import ManifestError, SupportStatus, Tool, discover
-from harness_cli.platforms import AVAILABLE_PLATFORMS, DEFAULT_PLATFORMS, Platform, get_adapter
+from harness_cli.platforms import (
+    AVAILABLE_PLATFORMS,
+    DEFAULT_PLATFORMS,
+    PLATFORM_CLI_CHOICES,
+    Platform,
+    get_adapter,
+)
 from harness_cli.receipts import ReceiptStore, installation_lock, package_ownership
 from harness_cli.tui import Line, MenuOption, TerminalUI, terminal_keys
 
@@ -489,7 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     install.add_argument("packages", nargs="*", metavar="PACKAGE")
     install.add_argument("--all", action="store_true", help="install every supported package")
     install.add_argument(
-        "--platform", action="append", choices=[item.value for item in PLATFORMS],
+        "--platform", action="append", choices=list(PLATFORM_CLI_CHOICES),
         help="target platform; repeat to select several (default: Claude Code and ChatGPT)",
     )
     install.add_argument(
@@ -519,7 +525,7 @@ def build_parser() -> argparse.ArgumentParser:
     uninstall.add_argument("packages", nargs="*", metavar="PACKAGE")
     uninstall.add_argument("--all", action="store_true", help="remove every selected or retained package")
     uninstall.add_argument(
-        "--platform", action="append", choices=[item.value for item in PLATFORMS],
+        "--platform", action="append", choices=list(PLATFORM_CLI_CHOICES),
         help="target platform; repeat to select several (default: Claude Code and ChatGPT)",
     )
     uninstall.add_argument(
@@ -535,7 +541,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Reconcile every installed selection to the versions in this pinned catalogue.",
     )
     upgrade.add_argument(
-        "--platform", action="append", choices=[item.value for item in PLATFORMS],
+        "--platform", action="append", choices=list(PLATFORM_CLI_CHOICES),
         help="target platform; repeat to select several (default: Claude Code and ChatGPT)",
     )
     upgrade.add_argument(
@@ -561,7 +567,7 @@ def build_parser() -> argparse.ArgumentParser:
     list_parser = commands.add_parser("list", help="list catalogue packages and installation state")
     list_parser.add_argument("--installed", action="store_true", help="show only installed packages")
     list_parser.add_argument(
-        "--platform", action="append", choices=[item.value for item in PLATFORMS],
+        "--platform", action="append", choices=list(PLATFORM_CLI_CHOICES),
         help="target platform; repeat to select several (default: Claude Code and ChatGPT)",
     )
     list_parser.add_argument(

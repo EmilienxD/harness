@@ -1,6 +1,6 @@
 # Writing for agents
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Write or revise documents that instruct AI agents, such as skills, `AGENTS.md`, `CLAUDE.md`, and agent-facing reference docs, so agents follow them reliably.
 
@@ -24,6 +24,7 @@ Unlike most skills in this pack, `writing-for-agents` can also be activated auto
 | --- | --- |
 | Claude Code | `/writing-for-agents [document or request]` |
 | Antigravity | `/writing-for-agents [document or request]` |
+| Grok Build | `/writing-for-agents [document or request]` |
 | ChatGPT | `$writing-for-agents [document or request]` |
 | Pi | `/skill:writing-for-agents [document or request]` |
 

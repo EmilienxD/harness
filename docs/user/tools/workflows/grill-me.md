@@ -1,6 +1,6 @@
 # Grill me
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install grill-me`. See [installation and scope](../../getting-started.md).
 
@@ -22,6 +22,7 @@ Give your current proposal and any constraints you already know.
 | ChatGPT | `$grill-me [plan or design]` |
 | Pi | `/skill:grill-me [plan or design]` |
 | Antigravity | `/grill-me [plan or design]` |
+| Grok Build | `/grill-me [plan or design]` |
 
 ## What happens
 
@@ -29,7 +30,7 @@ The agent organizes decisions into a branching tree. Each round asks all questio
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The interview stays entirely in chat and installs no project files, hooks, or external services. Its output is an agreed solution summary, not implementation.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The interview stays entirely in chat and installs no project files, hooks, or external services. Its output is an agreed solution summary, not implementation.
 
 ## Example
 

@@ -29,8 +29,11 @@ def hook_sources(tool) -> list[str]:
 def fragment_handlers(fragment: dict):
     for groups in (fragment.get("hooks") or {}).values():
         for group in groups:
-            for handler in group.get("hooks", []):
-                yield handler
+            if "hooks" in group:
+                for handler in group.get("hooks", []):
+                    yield handler
+            else:
+                yield group
 
 
 def handler_text(handler: dict) -> str:
@@ -54,7 +57,7 @@ def test_every_hook_payload_is_one_provider_neutral_file_named_for_its_tool():
             assert "/" not in src, (
                 f"{tool.name}: hook payload '{src}' must live at the package root"
             )
-            assert not re.search(r"claude|chatgpt|codex", src, re.IGNORECASE), (
+            assert not re.search(r"claude|chatgpt|codex|grok|cursor", src, re.IGNORECASE), (
                 f"{tool.name}: hook payload '{src}' names a product"
             )
 
@@ -67,7 +70,10 @@ def test_every_installed_hook_command_passes_its_provider_flag():
     checked = 0
     for tool in discover().values():
         payloads = set(hook_sources(tool))
-        for platform, fragment in tool.platform_fragments.items():
+        for platform, fragment in (
+            *tool.platform_fragments.items(),
+            *tool.platform_companion_fragments.items(),
+        ):
             for handler in fragment_handlers(fragment):
                 text = handler_text(handler)
                 if not invokes_a_hook(text, payloads):
@@ -83,12 +89,15 @@ def test_every_installed_hook_command_passes_its_provider_flag():
 def test_no_fragment_still_passes_a_provider_as_a_bare_word():
     for tool in discover().values():
         payloads = set(hook_sources(tool))
-        for fragment in tool.platform_fragments.values():
+        for fragment in (
+            *tool.platform_fragments.values(),
+            *tool.platform_companion_fragments.values(),
+        ):
             for handler in fragment_handlers(fragment):
                 if not invokes_a_hook(handler_text(handler), payloads):
                     continue
                 tokens = [*str(handler.get("command", "")).split(), *map(str, handler.get("args", []))]
-                bare = [token for token in tokens if token in ("claude", "chatgpt")]
+                bare = [token for token in tokens if token in ("claude", "chatgpt", "grok", "cursor")]
                 assert not bare, f"{tool.name}: provider passed as a bare word {bare}"
 
 
@@ -115,7 +124,7 @@ def test_first_party_tools_use_root_shared_shallow_platform_overlays():
         shared_skills = [
             path
             for path in tool.root.rglob("SKILL.md")
-            if not {"claude", "chatgpt", "runtime"}.intersection(
+            if not {"claude", "chatgpt", "grok", "runtime"}.intersection(
                 path.relative_to(tool.root).parts
             )
         ]
@@ -136,9 +145,19 @@ def test_first_party_tools_use_root_shared_shallow_platform_overlays():
                     "claude": "claude/settings.fragment.json",
                     "chatgpt": "chatgpt/hooks.fragment.json",
                     "antigravity": "antigravity/hooks.fragment.json",
+                    "grok": "grok/hooks.fragment.json",
                 }[platform]
                 assert normalized == expected, (
                     f"{tool.name}: {platform} fragment must be {expected}"
+                )
+            companion = declaration.get("companion_fragment")
+            if companion:
+                normalized = str(companion).replace("\\", "/")
+                expected_companion = {
+                    "grok": "grok/cursor.hooks.fragment.json",
+                }[platform]
+                assert normalized == expected_companion, (
+                    f"{tool.name}: {platform} companion_fragment must be {expected_companion}"
                 )
 
         metadata_specs = [

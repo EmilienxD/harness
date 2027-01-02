@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|StrReplace|Bash|Shell|PowerShell|write|search_replace|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} \"${HOOKS_DIR}/prefer_fewer_comments_hook.py\" --grok",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

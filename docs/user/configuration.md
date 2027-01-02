@@ -7,15 +7,16 @@ Install only the tools you need. Most skills work as soon as you install them. C
 ```bash
 harness install grill-me-in-cloud --platform pi
 harness install audit --platform antigravity
+harness install audit --platform grok
 harness install command-guard --platform claude --scope user
 harness install subagents --platform chatgpt --root <project-directory>
 ```
 
 - Replace the tool name with the package you want.
-- Use `--platform claude`, `--platform chatgpt`, `--platform pi`, or `--platform antigravity` to select your agent.
+- Use `--platform claude`, `--platform chatgpt`, `--platform pi`, `--platform antigravity`, or `--platform grok` (alias `cursor`) to select your agent.
 - Without a platform option, installer commands select Claude Code and ChatGPT.
 - Use `--dry-run` to preview changes.
-- Restart your agent (or start a new Antigravity session) after installation. In Pi, you can use `/reload` instead.
+- Restart your agent (or start a new Antigravity or Grok Build session) after installation. In Pi, you can use `/reload` instead. In the Grok Build Terminal UI, run `/hooks-trust` to approve project hooks.
 
 ## Installation roots and ownership
 
@@ -27,8 +28,9 @@ Each provider uses its native skill and configuration roots:
 | ChatGPT / Codex (`chatgpt`) | `.agents/skills/` | `~/.agents/skills/` | `.codex/hooks.json`, `~/.codex/hooks.json` |
 | Pi (`pi`) | `.pi/skills/` | `~/.pi/agent/skills/` (or `$PI_CODING_AGENT_DIR/skills/`) | `.pi/settings.json`, `~/.pi/agent/settings.json` |
 | Antigravity (`antigravity`) | `.agents/skills/` | `~/.gemini/config/skills/` | `.agents/hooks.json`, `~/.gemini/config/hooks.json` |
+| Grok Build (`grok`, alias `cursor`) | `.agents/skills/` | `~/.agents/skills/` | `.grok/hooks/harness.json`, `.cursor/hooks.json` (user: `~/.grok/hooks/harness.json`, `~/.cursor/hooks.json`) |
 
-At project scope, Codex (`chatgpt`) and Antigravity (`antigravity`) share `.agents/skills/` (and Claude Code can also link there with `--skill-mode symlink`). Harness manages shared files safely across providers, preserves user-modified starters and files, and removes a shared file only when the last provider using it is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `no-new-documents`, `prefer-fewer-comments`, `enable-desktop-notification`, and [`mid-prompt-skills`](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched.
+At project scope, Codex (`chatgpt`), Antigravity (`antigravity`), and Grok Build (`grok`) share `.agents/skills/` (and at user scope, Codex and Grok Build share `~/.agents/skills/`; Claude Code can also link to `.agents/skills/` with `--skill-mode symlink`). Harness manages shared files safely across providers, preserves user-modified starters and files, and removes a shared file only when the last provider using it is uninstalled. `--local` settings files are supported only for Claude Code. Native Antigravity hooks (`command-guard`, `no-new-documents`, `prefer-fewer-comments`, `enable-desktop-notification`, and [`mid-prompt-skills`](tools/productivity/mid-prompt-skills.md)) merge named groups into `.agents/hooks.json` or `~/.gemini/config/hooks.json` while leaving unrelated user hook groups untouched. Grok Build hook installations (`command-guard`, `no-new-documents`, `prefer-fewer-comments`, and `enable-desktop-notification`) write Terminal UI hook registrations to `.grok/hooks/harness.json` (requiring `/hooks-trust` at project scope) and Agents Window registrations to `.cursor/hooks.json`.
 
 ## Hosted Grill board
 

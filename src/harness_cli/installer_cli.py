@@ -33,7 +33,7 @@ class UsageError(Exception):
 
 def _selected_platforms(args: Namespace) -> tuple[Platform, ...]:
     selected = args.platform or [platform.value for platform in DEFAULT_PLATFORMS]
-    return tuple(Platform.parse(value) for value in dict.fromkeys(selected))
+    return tuple(dict.fromkeys(Platform.parse(value) for value in selected))
 
 
 def _targets(args: Namespace, platforms: tuple[Platform, ...]) -> list[Target]:

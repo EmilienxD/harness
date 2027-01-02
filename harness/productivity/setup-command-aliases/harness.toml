@@ -1,5 +1,5 @@
 name = "setup-command-aliases"
-version = "1.2.0"
+version = "1.2.1"
 description = "Add or modify cross-platform shell command aliases (PowerShell, Bash, Zsh)"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/setup-command-aliases.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

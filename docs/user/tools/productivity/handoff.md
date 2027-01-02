@@ -1,6 +1,6 @@
 # Handoff
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Compact the current conversation into a temporary handoff document so a fresh agent or session can pick up where you left off.
 
@@ -27,6 +27,7 @@ Use `handoff` when switching sessions, handing work to another agent, or startin
 | --- | --- |
 | Claude Code | `/handoff [next-session focus]` |
 | Antigravity | `/handoff [next-session focus]` |
+| Grok Build | `/handoff [next-session focus]` |
 | ChatGPT | `$handoff [next-session focus]` |
 | Pi | `/skill:handoff [next-session focus]` |
 

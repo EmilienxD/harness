@@ -1,6 +1,6 @@
 # Setup help
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install setup-help`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ Give the target system and any current screen or setup state you can describe.
 | ChatGPT | `$setup-help [what to set up]` |
 | Pi | `/skill:setup-help [what to set up]` |
 | Antigravity | `/setup-help [what to set up]` |
+| Grok Build | `/setup-help [what to set up]` |
 
 ## What happens
 
@@ -27,7 +28,7 @@ The agent builds a complete checklist from your outline, project docs, the curre
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs only the skill and adds no project configuration. Actual commands, files, accounts, and prerequisites depend on the setup task.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The package installs only the skill and adds no project configuration. Actual commands, files, accounts, and prerequisites depend on the setup task.
 
 ## Example
 

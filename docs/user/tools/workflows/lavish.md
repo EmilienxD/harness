@@ -1,6 +1,6 @@
 # Lavish
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 > **External tool:** Lavish is an external tool created by Kun Chen ([`kunchenguid/lavish-axi`](https://github.com/kunchenguid/lavish-axi)), included in the Harness catalogue for convenience and not authored by Harness.
 
@@ -18,6 +18,7 @@ Use `lavish` to create interactive HTML artifacts that you can inspect and revie
 | ChatGPT | `$lavish [request]` |
 | Pi | `/skill:lavish [request]` |
 | Antigravity | `/lavish [request]` |
+| Grok Build | `/lavish [request]` |
 
 ## Prerequisites and limits
 

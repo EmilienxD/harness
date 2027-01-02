@@ -1,5 +1,5 @@
 name = "enable-desktop-notification"
-version = "1.2.1"
+version = "1.3.0"
 description = "Enable desktop notifications for final responses in the current session without a model call"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/enable-desktop-notification.md"
 
@@ -17,6 +17,11 @@ status = "supported"
 [platforms.antigravity]
 status = "supported"
 fragment = "antigravity/hooks.fragment.json"
+
+[platforms.grok]
+status = "supported"
+fragment = "grok/hooks.fragment.json"
+companion_fragment = "grok/cursor.hooks.fragment.json"
 
 [[dependencies]]
 name = "pi-transport"
@@ -41,7 +46,7 @@ src = "enable_desktop_notification_hook.py"
 dest = "enable_desktop_notification_hook.py"
 root = "hooks"
 executable = true
-platforms = ["claude", "chatgpt"]
+platforms = ["claude", "chatgpt", "grok"]
 
 [[files]]
 src = "enable_desktop_notification_antigravity.py"
@@ -54,7 +59,7 @@ platforms = ["antigravity"]
 src = "desktop_notification.py"
 dest = "desktop_notification.py"
 root = "hooks"
-platforms = ["claude", "chatgpt", "antigravity"]
+platforms = ["claude", "chatgpt", "antigravity", "grok"]
 
 [[files]]
 src = "desktop_notification.py"
@@ -66,7 +71,7 @@ platforms = ["pi"]
 src = "SKILL.md"
 dest = "enable-desktop-notification/SKILL.md"
 root = "skills"
-platforms = ["claude", "chatgpt", "antigravity"]
+platforms = ["claude", "chatgpt", "antigravity", "grok"]
 
 [[files]]
 src = "chatgpt/openai.yaml"

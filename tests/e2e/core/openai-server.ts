@@ -38,6 +38,8 @@ export async function startFakeOpenAiServer(options: {
   readonly diagnosticsPath?: string;
   readonly scenarioCatalogHash: string;
   readonly transition: (request: OpenAiResponsesRequest) => OpenAiScenarioResponse | Promise<OpenAiScenarioResponse>;
+  readonly grokCompat?: boolean;
+  readonly grokModels?: readonly string[];
 }) {
   const authToken = `harness-e2e-${randomBytes(24).toString("hex")}`;
   const sessionSalt = randomBytes(32);
@@ -61,14 +63,27 @@ export async function startFakeOpenAiServer(options: {
     let raw: Buffer = Buffer.alloc(0);
     let body: OpenAiResponsesRequest | undefined;
     try {
-      if (request.method !== "POST" || url.pathname !== "/v1/responses") {
-        throw new OpenAiProtocolError("request.path", "expected POST /v1/responses");
-      }
       if (request.headers.authorization !== `Bearer ${authToken}`) {
         throw new OpenAiProtocolError("headers.authorization", "missing or invalid dummy bearer credential");
       }
+      if (options.grokCompat && request.method === "GET" && url.pathname === "/v1/models") {
+        const models = options.grokModels ?? ["grok-e2e"];
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ object: "list", data: models.map((id) => ({ id, object: "model" })) }));
+        return;
+      }
+      if (request.method !== "POST" || url.pathname !== "/v1/responses") {
+        throw new OpenAiProtocolError("request.path", "expected POST /v1/responses");
+      }
       raw = await readBody(request);
       body = parseRequest(JSON.parse(raw.toString("utf8")) as unknown);
+      if (options.grokCompat && isGrokSessionTitleRequest(body)) {
+        const titleOutput: OpenAiResponseOutput = body.tools.length === 1
+          ? { type: "function_call", id: "fc_grok_session_title", call_id: "call_grok_session_title", name: "session_title", arguments: JSON.stringify({ title: "Grok E2E" }), status: "completed" }
+          : { type: "message", id: "msg_grok_session_title", role: "assistant", status: "completed", content: [{ type: "output_text", text: "Grok E2E", annotations: [] }] };
+        writeResponse(response, body.model, raw, titleOutput);
+        return;
+      }
       inferenceRequests += 1;
       const result = await options.transition(body);
       checkpoints.add(result.checkpoint);
@@ -217,3 +232,14 @@ async function persist(path: string | undefined, observations: readonly Record<s
 }
 
 function hash(value: string | Buffer): string { return createHash("sha256").update(value).digest("hex"); }
+
+function isGrokSessionTitleRequest(body: OpenAiResponsesRequest): boolean {
+  if (body.tools.length === 1 && body.tools[0]?.name === "session_title") return true;
+  if (body.tools.length !== 0) return false;
+  const systemText = body.input
+    .filter((item) => item.role === "system")
+    .map((item) => (typeof item.content === "string" ? item.content : JSON.stringify(item.content ?? "")))
+    .join("\n")
+    .toLowerCase();
+  return systemText.includes("generate a session title") || systemText.includes("generating the session title");
+}

@@ -1,6 +1,6 @@
 # Audit
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install audit`. See [installation and scope](../../getting-started.md).
 
@@ -18,6 +18,7 @@ Invoke the skill alone for a general audit of the current codebase, or add natur
 | ChatGPT | `$audit` | `$audit architecture review of apps/api using 2 explorers` |
 | Pi | `/skill:audit` | `/skill:audit check reliability and error handling in src/worker` |
 | Antigravity | `/audit` | `/audit focus on security in src/auth, work solo` |
+| Grok Build | `/audit` | `/audit focus on security in src/auth, work solo` |
 
 `audit` is developer-invoked only; agents do not trigger it automatically.
 
@@ -31,7 +32,7 @@ Invoke the skill alone for a general audit of the current codebase, or add natur
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The skill installs no project configuration or hooks and makes no source edits or automatic issue/follow-up actions. Saved reports live under `.harness/audits/` and are locally Git-ignored. Explorer delegation depends on your agent's available delegation tools; on Pi, install [subagents](../productivity/subagents.md) when you want Harness persistent explorers. When delegation tools are unavailable, the audit runs in the current session and discloses any limitations.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The skill installs no project configuration or hooks and makes no source edits or automatic issue/follow-up actions. Saved reports live under `.harness/audits/` and are locally Git-ignored. Explorer delegation depends on your agent's available delegation tools; on Pi, install [subagents](../productivity/subagents.md) when you want Harness persistent explorers. When delegation tools are unavailable, the audit runs in the current session and discloses any limitations.
 
 ## Examples
 

@@ -1,5 +1,5 @@
 name = "setup-git-worktree-maker"
-version = "1.2.0"
+version = "1.2.1"
 description = "Creates a project-native command for fully initialized Git worktrees"
 docs = "https://github.com/EmilienxD/harness/blob/main/harness/engineering/setup-git-worktree-maker/SKILL.md"
 
@@ -13,6 +13,9 @@ status = "supported"
 status = "supported"
 
 [platforms.antigravity]
+status = "supported"
+
+[platforms.grok]
 status = "supported"
 
 [[files]]

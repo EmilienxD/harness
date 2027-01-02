@@ -14,13 +14,15 @@ def identity(item: Json) -> tuple:
         if "hooks" in item:
             return ("matcher", item.get("matcher", ""))
         if "command" in item:
+            matcher = item.get("matcher")
+            matcher_key = () if matcher in (None, "", "*", ".*") else (matcher,)
             args = item.get("args")
             if isinstance(args, list) and args:
-                return ("command", item.get("type", "command"), _operand_tail(args))
+                return ("command", item.get("type", "command"), _operand_tail(args), *matcher_key)
             operands = _command_operand_tail(item["command"])
             if operands is not None:
-                return ("command", item.get("type", "command"), operands)
-            return ("command", item.get("type", "command"), item["command"])
+                return ("command", item.get("type", "command"), operands, *matcher_key)
+            return ("command", item.get("type", "command"), item["command"], *matcher_key)
         return ("obj", json.dumps(item, sort_keys=True))
     if isinstance(item, (list, dict)):
         return ("obj", json.dumps(item, sort_keys=True))
@@ -51,7 +53,7 @@ def _command_operand_tail(command) -> tuple | None:
         normalized = token.replace("\\", "/")
         if not normalized.lower().endswith((".py", ".sh", ".js", ".ts", ".ps1", ".bash")):
             continue
-        for root in (".codex/hooks/", ".claude/hooks/"):
+        for root in (".codex/hooks/", ".claude/hooks/", ".grok/hooks/", ".cursor/hooks/"):
             marker = f"/{root}"
             if marker in normalized:
                 normalized = root + normalized.rsplit(marker, 1)[1]
@@ -187,6 +189,14 @@ def unmerge(base: dict, fragment: dict) -> dict:
                 del out[key]
         elif current == value:
             del out[key]
+    if (
+        "version" in fragment
+        and "version" in base
+        and "version" not in out
+        and isinstance(out.get("hooks"), dict)
+        and out["hooks"]
+    ):
+        out = {"version": base["version"], **out}
     return out
 
 

@@ -29,6 +29,7 @@ class PlatformSupport:
     reason: str | None = None
     replacement: str | None = None
     fragment_name: str | None = None
+    companion_fragment_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +88,7 @@ class Tool:
     workspace_gitignore: tuple[str, ...] = ()
     platform_support: dict[Platform, PlatformSupport] = field(default_factory=dict)
     platform_fragments: dict[Platform, dict] = field(default_factory=dict)
+    platform_companion_fragments: dict[Platform, dict] = field(default_factory=dict)
     docs: str | None = None
     dependencies: tuple[PackageDependency, ...] = ()
     actions: tuple[HostAction, ...] = ()
@@ -110,6 +112,9 @@ class Tool:
 
     def fragment_for(self, platform: Platform | str = Platform.CLAUDE) -> dict:
         return self.platform_fragments.get(Platform.parse(platform), {})
+
+    def companion_fragment_for(self, platform: Platform | str = Platform.CLAUDE) -> dict:
+        return self.platform_companion_fragments.get(Platform.parse(platform), {})
 
     def expand(
         self, platform: Platform | str = Platform.CLAUDE, scope: str = "project"
@@ -325,11 +330,15 @@ def _parse_platforms(data: dict, manifest_path: Path, *, local: bool) -> dict[Pl
             raise ManifestError(
                 f"{manifest_path}: platforms.{name} replacement status needs 'replacement'"
             )
+        companion_fragment = entry.get("companion_fragment")
+        if companion_fragment is not None and not isinstance(companion_fragment, str):
+            raise ManifestError(f"{manifest_path}: platforms.{name}.companion_fragment must be a string")
         parsed[platform] = PlatformSupport(
             status=SupportStatus.SUPPORTED if local and preview else status,
             reason=None if local and preview else entry.get("reason"),
             replacement=replacement,
             fragment_name=entry.get("fragment"),
+            companion_fragment_name=companion_fragment,
         )
     return parsed
 
@@ -402,13 +411,20 @@ def load_tool(directory: Path, *, local: bool = False) -> Tool:
         raise ManifestError(f"{manifest_path}: at least one [platforms.<name>] table is required")
 
     fragments: dict[Platform, dict] = {}
+    companion_fragments: dict[Platform, dict] = {}
     for platform, declaration in support.items():
-        if not declaration.fragment_name:
-            continue
-        fragment_path = directory / declaration.fragment_name
-        if not fragment_path.is_file():
-            raise ManifestError(f"{manifest_path}: fragment '{declaration.fragment_name}' does not exist")
-        fragments[platform] = _read_fragment(fragment_path)
+        if declaration.fragment_name:
+            fragment_path = directory / declaration.fragment_name
+            if not fragment_path.is_file():
+                raise ManifestError(f"{manifest_path}: fragment '{declaration.fragment_name}' does not exist")
+            fragments[platform] = _read_fragment(fragment_path)
+        if declaration.companion_fragment_name:
+            companion_path = directory / declaration.companion_fragment_name
+            if not companion_path.is_file():
+                raise ManifestError(
+                    f"{manifest_path}: companion_fragment '{declaration.companion_fragment_name}' does not exist"
+                )
+            companion_fragments[platform] = _read_fragment(companion_path)
 
     def ignore_entries(field: str) -> tuple[str, ...]:
         ignores = []
@@ -442,6 +458,7 @@ def load_tool(directory: Path, *, local: bool = False) -> Tool:
         workspace_gitignore=workspace_ignores,
         platform_support=support,
         platform_fragments=fragments,
+        platform_companion_fragments=companion_fragments,
         docs=data.get("docs"),
         dependencies=_parse_dependencies(data, manifest_path),
         actions=_parse_actions(data, manifest_path, local=local),

@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Shell|PowerShell|run_terminal_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${PYTHON} \"${HOOKS_DIR}/command_guard_hook.py\" --grok",
+            "timeout": 15,
+            "failClosed": true
+          }
+        ]
+      }
+    ]
+  }
+}

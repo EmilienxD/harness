@@ -1,6 +1,6 @@
 # Setup text replacements
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity** (requires **Windows** and **AutoHotkey**).
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build** (requires **Windows** and **AutoHotkey**).
 
 Add or update always-on, system-wide AutoHotkey text replacements (hotstrings) from a single request.
 
@@ -24,6 +24,7 @@ Use `setup-text-replacements` on Windows when you want a short trigger (for exam
 | --- | --- |
 | Claude Code | `/setup-text-replacements [trigger and expansion]` |
 | Antigravity | `/setup-text-replacements [trigger and expansion]` |
+| Grok Build | `/setup-text-replacements [trigger and expansion]` |
 | ChatGPT | `$setup-text-replacements [trigger and expansion]` |
 | Pi | `/skill:setup-text-replacements [trigger and expansion]` |
 

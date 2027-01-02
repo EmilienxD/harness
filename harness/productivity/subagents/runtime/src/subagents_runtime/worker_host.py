@@ -26,6 +26,7 @@ def stderr_code(pipe, evidence):
                 "provider_auth_required",
                 (
                     b"not logged in",
+                    b"not signed in",
                     b"authentication required",
                     b"missing environment variable",
                     b"unauthorized",

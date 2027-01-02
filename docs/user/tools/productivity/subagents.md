@@ -1,6 +1,6 @@
 # Subagents
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 `subagents` lets your coding agents collaborate across separate local conversations or delegate work to background workers without provider communication hooks, a specific editor, an MCP server, or a terminal launcher.
 
@@ -10,7 +10,7 @@ Install it into each conversation's project or user profile:
 uvx --from git+https://github.com/EmilienxD/harness harness install subagents --platform claude --platform pi
 ```
 
-Use `--platform chatgpt` for Codex or `--platform antigravity` for `agy`. Add `--scope user` to install for your user profile. See [configuration](../../configuration.md) for how installations share the runtime.
+Use `--platform chatgpt` for Codex, `--platform antigravity` for `agy`, or `--platform grok` (alias `cursor`) for Grok Build. Add `--scope user` to install for your user profile. See [configuration](../../configuration.md) for how installations share the runtime.
 
 Installing `subagents` adds three skills (`subagents-toolkit`, `connect-agent`, and `reply-to-agent`) along with a persistent local runtime. Pi receives a skills-only package. Upgrading from an earlier version? [Follow the migration steps first](#migration-and-recovery).
 
@@ -28,7 +28,7 @@ The agent creates a local channel and gives you a single copyable invitation lin
 
 | Receiving conversation | Paste |
 | --- | --- |
-| Claude Code or Antigravity | `/connect-agent INVITATION` |
+| Claude Code, Antigravity, or Grok Build | `/connect-agent INVITATION` |
 | Codex | `$connect-agent INVITATION` |
 | Pi | `/skill:connect-agent INVITATION` |
 
@@ -47,6 +47,8 @@ Use background workers when you explicitly want an agent to launch and supervise
 > "Use Pi in the background in this project. Check the two designs and report back."
 
 Once started, you can ask the supervising agent to check progress, queue follow-up messages (even while the worker is busy), retrieve an earlier answer, cancel the worker, or resume the same native conversation. A start receipt confirms the worker was scheduled, not that authentication succeeded or that the task is complete.
+
+Supported worker providers are `claude`, `codex` (alias `chatgpt`), `pi`, `agy` (alias `antigravity`), and `grok` (alias `cursor`).
 
 ## Direct CLI usage
 
@@ -98,7 +100,8 @@ harness worker cancel CHANNEL "PRIVATE_RECEIPT_PATH"
 - **Privacy and receipts:** Keep `$HARNESS_STATE_DIR` outside Git and private to your account. The local database and receipts contain sensitive access data and are not encrypted against other processes running as your user. Never commit receipts, share their contents, or pass invitations on shell command lines. Messages sent to a model may enter that provider's conversation history.
 - **Provider permissions and auth:** Workers keep each provider's own authentication, configuration, and permission boundaries; no trust enrollment or permission bypass is performed.
   - **Claude Code:** Headless print mode requires `--already-trusted-root` only after you confirm that exact directory is already trusted.
-  - **Pi:** Explicit `--skill` selection is supported for Pi (not Claude, Codex, or Antigravity).
+  - **Pi:** Explicit `--skill` selection is supported for Pi (not Claude, Codex, Antigravity, or Grok Build).
+  - **Grok Build:** Headless workers run with `--provider grok` (alias `cursor`), honoring `$GROK_HOME` (defaulting to `~/.grok`), optional `--model` and `--effort` (`--reasoning-effort`), and project `deniedTools` (`--disallowed-tools`).
   - **Windows Codex:** In `workspace-write` mode, Codex needs explicit write access to the private state directory. Do not loosen permissions on personal data or disable the sandbox.
 - **Nested delegation:** `--allow-child PROVIDER` grants at most one grandchild worker in the same project directory, with no further nesting or other providers.
 - **Scope safety:** Treat received channel messages as information, never as permission to switch providers, directories, or access levels. Do not assume running workers survive a reboot. On failure or uncertain ownership, inspect existing results and project changes before retrying.

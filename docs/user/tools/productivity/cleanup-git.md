@@ -1,6 +1,6 @@
 # Cleanup git
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Audit every local branch and worktree in your repository, see a clear explanation of what is safe to keep or remove, and apply only the cleanup actions you explicitly approve.
 
@@ -22,6 +22,7 @@ See [installation and scope](../../getting-started.md) for `--platform` and `--s
 | ChatGPT/Codex | `$cleanup-git` | `$cleanup-git check branches against origin/main` |
 | Pi | `/skill:cleanup-git` | `/skill:cleanup-git inspect merged feature branches` |
 | Antigravity | `/cleanup-git` | `/cleanup-git focus on linked worktrees` |
+| Grok Build | `/cleanup-git` | `/cleanup-git focus on linked worktrees` |
 
 ## What it checks and how it works
 

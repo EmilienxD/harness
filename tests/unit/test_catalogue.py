@@ -248,7 +248,7 @@ def test_catalogue_offers_pi_and_keeps_the_default_claude_chatgpt_flow(monkeypat
         ("outro", "Done!  Review installed packages before use."),
     ]
     provider_event = events[1]
-    assert provider_event[2] == ["Claude Code", "ChatGPT", "Pi", "Antigravity"]
+    assert provider_event[2] == ["Claude Code", "ChatGPT", "Pi", "Antigravity", "Grok Build"]
     package_event = events[3]
     assert package_event[2] == ["aboard"]
     assert [(option.label, option.detail) for option in cli._provider_options()] == [
@@ -256,6 +256,7 @@ def test_catalogue_offers_pi_and_keeps_the_default_claude_chatgpt_flow(monkeypat
         ("ChatGPT", ""),
         ("Pi", ""),
         ("Antigravity", ""),
+        ("Grok Build", ""),
     ]
     assert reconciled == {
         Platform.CLAUDE: {"aboard"},

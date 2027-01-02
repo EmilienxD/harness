@@ -1,6 +1,6 @@
 # Zoom out
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Step up a layer of abstraction to get a concise map of an unfamiliar area of the codebase and how it connects to the rest of the system.
 
@@ -24,6 +24,7 @@ Use `zoom-out` before diving into individual functions when you are unfamiliar w
 | --- | --- |
 | Claude Code | `/zoom-out [code area]` |
 | Antigravity | `/zoom-out [code area]` |
+| Grok Build | `/zoom-out [code area]` |
 | ChatGPT | `$zoom-out [code area]` |
 | Pi | `/skill:zoom-out [code area]` |
 

@@ -1,6 +1,6 @@
 # Command Guard
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Stop known dangerous Bash and PowerShell commands before they run.
 
@@ -16,7 +16,7 @@ This is a guardrail for supported agent tool calls, not a security sandbox.
 harness install command-guard
 ```
 
-Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, or select another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted).
+Add `--platform pi` for Pi, `--platform antigravity` for Antigravity, `--platform grok` (alias `cursor`) for Grok Build, or select another provider with the options in [Get started](../../getting-started.md). Restart your agent after installation (in Pi, run `/reload` and approve project resources when prompted; in the Grok Build Terminal UI, run `/hooks-trust` to approve project hooks).
 
 ## Configure the policy
 
@@ -52,3 +52,4 @@ If the policy file is missing or malformed, Command Guard denies commands until 
 - Rules inspect command text only. Commands hidden inside scripts or run through unsupported tools can bypass this check.
 - Start your session in the project whose policy you want to use.
 - On Antigravity, Command Guard intercepts native `run_command` calls via `.agents/hooks.json` (project) or `~/.gemini/config/hooks.json` (user) and returns explicit denials for policy matches and evaluable policy errors. Antigravity hooks still fail open if Python is missing or crashes before running, if the hook times out, or if workspace trust restricts `.agents/hooks.json`.
+- On Grok Build, Command Guard registers `PreToolUse` in `.grok/hooks/harness.json` (`Bash`, `Shell`, `PowerShell`, and `run_terminal_command`) for the Terminal UI and `preToolUse` in `.cursor/hooks.json` (`Shell`, `Bash`, and `PowerShell`) for Agents Window, both with `failClosed: true`. Run `/hooks-trust` in the Terminal UI to activate project hooks.

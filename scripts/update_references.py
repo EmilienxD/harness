@@ -80,6 +80,74 @@ REFERENCE_SETS = {
         ("build-plugins.md", "build-plugins.md", "https://learn.chatgpt.com/docs/build-plugins.md"),
         ("chatgpt-cli.md", "chatgpt-cli.md", "https://learn.chatgpt.com/docs/codex/cli.md"),
     ),
+    "ANTIGRAVITY-REFERENCES": (
+        (
+            "customization-discovery.md",
+            "customization-discovery.md",
+            "https://antigravity.google/docs/customization-discovery.md",
+        ),
+        ("skills.md", "skills.md", "https://antigravity.google/docs/skills.md"),
+        ("hooks.md", "hooks.md", "https://antigravity.google/docs/hooks.md"),
+        ("settings.md", "settings.md", "https://antigravity.google/docs/settings.md"),
+        ("permissions.md", "permissions.md", "https://antigravity.google/docs/permissions.md"),
+        ("subagents.md", "subagents.md", "https://antigravity.google/docs/subagents.md"),
+        ("cli-reference.md", "cli-reference.md", "https://antigravity.google/docs/cli/reference.md"),
+        ("cli-headless.md", "cli-headless.md", "https://antigravity.google/docs/cli/headless.md"),
+        ("acp.md", "acp.md", "https://antigravity.google/docs/ide/extensions/acp.md"),
+    ),
+    "GROK-REFERENCES": (
+        (
+            "agents-window/agents-window.md",
+            "agents-window/agents-window.md",
+            "https://docs.grok.com/build/agents-window/agent/agents-window.md",
+        ),
+        (
+            "agents-window/skills.md",
+            "agents-window/skills.md",
+            "https://docs.grok.com/build/agents-window/skills.md",
+        ),
+        (
+            "agents-window/hooks.md",
+            "agents-window/hooks.md",
+            "https://docs.grok.com/build/agents-window/hooks.md",
+        ),
+        (
+            "agents-window/third-party-hooks.md",
+            "agents-window/third-party-hooks.md",
+            "https://docs.grok.com/build/agents-window/reference/third-party-hooks.md",
+        ),
+        (
+            "agents-window/subagents.md",
+            "agents-window/subagents.md",
+            "https://docs.grok.com/build/agents-window/subagents.md",
+        ),
+        (
+            "tui/skills-plugins-marketplaces.md",
+            "tui/skills-plugins-marketplaces.md",
+            "https://docs.grok.com/build/features/skills-plugins-marketplaces.md",
+        ),
+        ("tui/hooks.md", "tui/hooks.md", "https://docs.grok.com/build/features/hooks.md"),
+        (
+            "tui/subagents.md",
+            "tui/subagents.md",
+            "https://docs.grok.com/build/features/subagents.md",
+        ),
+        (
+            "tui/headless-scripting.md",
+            "tui/headless-scripting.md",
+            "https://docs.grok.com/build/cli/headless-scripting.md",
+        ),
+        (
+            "tui/cli-reference.md",
+            "tui/cli-reference.md",
+            "https://docs.grok.com/build/cli/reference.md",
+        ),
+        (
+            "tui/settings-reference.md",
+            "tui/settings-reference.md",
+            "https://docs.grok.com/build/settings/reference.md",
+        ),
+    ),
 }
 
 

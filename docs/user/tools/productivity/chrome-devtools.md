@@ -1,6 +1,6 @@
 # Chrome DevTools
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 > **External tool:** Chrome DevTools is an external tool created by Google (Chrome DevTools team) ([`ChromeDevTools/chrome-devtools-mcp`](https://github.com/ChromeDevTools/chrome-devtools-mcp), Apache-2.0). It is included in the Harness catalogue for convenience and is not authored by Harness.
 
@@ -20,7 +20,7 @@ The CLI is maintained by Google and marked experimental upstream.
 
 ```bash
 harness install chrome-devtools --platform pi
-# Also supports --platform claude, --platform chatgpt, --platform antigravity, and --scope user.
+# Also supports --platform claude, --platform chatgpt, --platform antigravity, --platform grok, and --scope user.
 ```
 
 See [installation and scope](../../getting-started.md) for general options. After installing, restart your agent (or run `/reload` in Pi) to discover the skill.
@@ -33,6 +33,7 @@ See [installation and scope](../../getting-started.md) for general options. Afte
 | ChatGPT/Codex | `$chrome-devtools-cli` |
 | Pi | `/skill:chrome-devtools-cli` |
 | Antigravity | `/chrome-devtools-cli` |
+| Grok Build | `/chrome-devtools-cli` |
 
 The agent can also select the skill automatically when you ask for browser work.
 

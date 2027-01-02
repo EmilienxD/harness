@@ -814,7 +814,7 @@ def test_issue_readers_upgrades_from_1_6_9_and_uninstalls_cleanly(
     assert upgrade_result["ok"] is True
     assert "preservedStarters" not in upgrade_result["results"][0]
     changes = upgrade_result["results"][0]["changes"]
-    assert {"action": "upgrade", "package": "issue-readers", "reason": "1.6.9 -> 1.8.0"} in changes
+    assert {"action": "upgrade", "package": "issue-readers", "reason": "1.6.9 -> 1.8.1"} in changes
     if platform is Platform.PI:
         assert any(c["action"] == "remove" and c["package"] == "pi-issue-workflows" for c in changes)
 

@@ -24,6 +24,8 @@ jobs:
           docs/CLAUDE-REFERENCES
           docs/CHATGPT-REFERENCES
           docs/PI-REFERENCES
+          docs/ANTIGRAVITY-REFERENCES
+          docs/GROK-REFERENCES
 
       - name: Commit changes
         run: |
@@ -35,6 +37,6 @@ jobs:
             exit 0
           fi
 
-          git add docs/CLAUDE-REFERENCES docs/CHATGPT-REFERENCES docs/PI-REFERENCES
+          git add docs/CLAUDE-REFERENCES docs/CHATGPT-REFERENCES docs/PI-REFERENCES docs/ANTIGRAVITY-REFERENCES docs/GROK-REFERENCES
           git commit -m "Update documentation references"
           git push

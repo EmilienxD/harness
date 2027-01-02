@@ -1,6 +1,6 @@
 # Websearch
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install websearch`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ You can name preferred search tools. Otherwise the skill defaults to the Context
 | ChatGPT | `$websearch [question]` |
 | Pi | `/skill:websearch [question]` |
 | Antigravity | `/websearch [question]` |
+| Grok Build | `/websearch [question]` |
 
 ## What happens
 
@@ -27,7 +28,7 @@ Before searching, the agent reads the installed source index and checks relevant
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. The package installs a user-editable starter index at `.harness/websearch/INDEX.md` (project scope) or `~/.harness/websearch/INDEX.md` (user scope), shared across all providers. Research uses the project index when present and otherwise the home index.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. The package installs a user-editable starter index at `.harness/websearch/INDEX.md` (project scope) or `~/.harness/websearch/INDEX.md` (user scope), shared across all providers. Research uses the project index when present and otherwise the home index.
 
 Fresh research requires network access and a working search tool; the default Context7 commands run through `npx`. Missing web access is reported as a coverage gap. Source code stays unchanged.
 

@@ -18,7 +18,7 @@ def test_installed_source_index_is_a_markdown_starter() -> None:
     assert not (SOURCE_DIR / "sources.json").exists()
 
 
-@pytest.mark.parametrize("second_platform", ["chatgpt", "pi", "antigravity"])
+@pytest.mark.parametrize("second_platform", ["chatgpt", "pi", "antigravity", "grok"])
 def test_platforms_share_one_editable_project_index(tmp_path, second_platform) -> None:
     store = ReceiptStore.load(tmp_path / "receipts.json")
     project = tmp_path / "project"
@@ -45,7 +45,7 @@ def test_platforms_share_one_editable_project_index(tmp_path, second_platform) -
     assert index.read_text(encoding="utf-8") == edited
 
 
-@pytest.mark.parametrize("second_platform", ["chatgpt", "pi", "antigravity"])
+@pytest.mark.parametrize("second_platform", ["chatgpt", "pi", "antigravity", "grok"])
 def test_shared_unmodified_index_is_removed_after_both_platforms_are_uninstalled(
     tmp_path, second_platform,
 ) -> None:
@@ -106,7 +106,7 @@ def test_user_platforms_share_index_across_distinct_receipt_roots(tmp_path, monk
     store = ReceiptStore.load(tmp_path / "receipts.json")
     installers = [
         CatalogueInstaller(discover(), Target.for_user(platform), store)
-        for platform in ("pi", "claude", "chatgpt", "antigravity")
+        for platform in ("pi", "claude", "chatgpt", "antigravity", "grok")
     ]
     index = home / ".harness/websearch/INDEX.md"
     installers[0].reconcile({"websearch"})

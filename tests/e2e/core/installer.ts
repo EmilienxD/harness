@@ -3,7 +3,11 @@ import { access } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { spawnableCommand } from "./path.js";
-import type { PiWorkspace } from "./pi.js";
+
+export interface FixtureInstallerWorkspace {
+  readonly projectRoot: string;
+  readonly env: NodeJS.ProcessEnv;
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -17,9 +21,9 @@ export async function findHarnessRoot(start = process.cwd()): Promise<string> {
   }
 }
 
-export async function runFixtureInstaller(workspace: PiWorkspace, operation: "install" | "uninstall" | "upgrade" | "list" | "info", packages: readonly string[] = [], options: {
+export async function runFixtureInstaller(workspace: FixtureInstallerWorkspace, operation: "install" | "uninstall" | "upgrade" | "list" | "info", packages: readonly string[] = [], options: {
   readonly scope?: "project" | "user";
-  readonly platform?: "pi" | "chatgpt" | "claude";
+  readonly platform?: "pi" | "chatgpt" | "claude" | "grok" | "cursor";
   readonly dryRun?: boolean;
   readonly pinnedRuntimes?: boolean;
   readonly catalogueRoot?: string;

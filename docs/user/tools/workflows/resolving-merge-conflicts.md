@@ -1,6 +1,6 @@
 # Resolving merge conflicts
 
-Platforms: **Claude Code, ChatGPT, Pi, Antigravity**.
+Platforms: **Claude Code, ChatGPT, Pi, Antigravity, Grok Build**.
 
 Install with `harness install resolving-merge-conflicts`. See [installation and scope](../../getting-started.md).
 
@@ -20,6 +20,7 @@ State the merge or rebase goal if it is not obvious from history.
 | ChatGPT | `$resolving-merge-conflicts [context]` |
 | Pi | `/skill:resolving-merge-conflicts [context]` |
 | Antigravity | `/resolving-merge-conflicts [context]` |
+| Grok Build | `/resolving-merge-conflicts [context]` |
 
 ## What happens
 
@@ -27,7 +28,7 @@ The agent checks Git state, conflicting files, commits, and relevant issues or p
 
 ## Prerequisites and limits
 
-Claude Code, ChatGPT, Pi, and Antigravity are supported. Requires an in-progress Git merge or rebase and your repository's validation tools. The package installs no project configuration. Running it modifies conflicted files and Git history.
+Claude Code, ChatGPT, Pi, Antigravity, and Grok Build are supported. Requires an in-progress Git merge or rebase and your repository's validation tools. The package installs no project configuration. Running it modifies conflicted files and Git history.
 
 ## Example
 
