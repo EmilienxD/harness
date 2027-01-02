@@ -1,5 +1,5 @@
 name = "subagents"
-version = "3.4.1"
+version = "3.4.2"
 description = "Pair local agent conversations and supervise explicit background workers"
 docs = "https://github.com/EmilienxD/harness/blob/main/docs/user/tools/productivity/subagents.md"
 pi_package = true
@@ -22,7 +22,7 @@ status = "supported"
 [[actions]]
 type = "uv-tool"
 package = "harness-subagents-runtime"
-source = "git+https://github.com/EmilienxD/harness@5527af8ed5f860e4755a529f8c0dced309a611e2#subdirectory=harness/productivity/subagents/runtime"
+source = "git+https://github.com/EmilienxD/harness@9e9173a9eed99322dc3b9f613cd0f445b8eb9d6e#subdirectory=harness/productivity/subagents/runtime"
 
 [[files]]
 src = "subagents-toolkit/SKILL.md"
